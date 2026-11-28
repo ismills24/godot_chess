@@ -23,4 +23,9 @@
     <ProjectReference Include="..\..\src\RogueChess.Engine\RogueChess.Engine.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Engine-only scenarios of the feature demos (CLAUDE.md, section Demos), tested so they keep playing. -->
+    <Compile Include="..\..\experiments\demos\DemoScenarios.cs" Link="Demos\DemoScenarios.cs" />
+  </ItemGroup>
+
 </Project>

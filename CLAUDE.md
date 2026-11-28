@@ -29,14 +29,11 @@ Engine-only work with no visible result (AI, serialization, refactors, tests) ge
 
 ### How to make one
 
-- **GIFs**: add a scripted demo scene under `experiments/<feature>/` that plays the effect with the real engine. Use `experiments/tidal_wave/TidalWaveDemo.tscn` or `experiments/reinforcements/ReinforcementsDemo.tscn` as a model. Render its frames with Godot's movie writer into a scratch folder, then turn them into a GIF:
+- **GIFs of abilities, relics, consumables, tiles and board effects**: add a `DemoScenario` to `experiments/demos/DemoScenarios.cs`. Give it a small position (6x6 FEN), its setup, and a script of moves with captions. `experiments/demos/ContentDemo.tscn` plays it with the real engine and animates the trace: moves, captures, shots, blasts, spawns, promotions, tiles, statuses and clocks. `DemoScenarioTests` checks that every script stays legal. Then render it:
   ```sh
-  dotnet build GodotChess.csproj
-  <godot> --path . --resolution 1280x720 --fixed-fps 30 --write-movie <scratch>/f.png --quit-after <frames> res://experiments/<feature>/<Demo>.tscn
-  python tools/demos/make_gif.py <scratch> <demosDir>/abilities/<id>.gif --width 480 --step 2
+  tools/demos/render_demos.sh <id>   # no ids = all of them
   ```
-  Keep GIFs short (a few seconds) and under 10 MB.
-- **Stills of a scene's play view**: `<godot> --path . --resolution 1600x900 --script res://experiments/board/capture_play.gd -- <scene.tscn> <out.png> [style]`.
-- **Stills of an isolated asset**: use or add a preview scene (`experiments/wood_set/`, `experiments/shop/`, `assets/pieces/wood_hd/preview_wood_hd.gd`) and save the viewport to PNG.
+  An effect that needs its own look (like the tidal wave) gets a hand-made demo scene under `experiments/<feature>/` that quits when it's done. Add it to the `pairs+=` lines in `render_demos.sh`. Keep GIFs to a few seconds and under 10 MB.
+- **Stills of assets, scenes and menus**: `tools/demos/render_stills.sh` renders them all. For one scene's play view: `<godot> --path . --resolution 1600x900 --script res://experiments/board/capture_play.gd -- <scene.tscn> <out.png> [style]`. For any other scene: `--script res://tools/demos/capture_scene.gd -- <scene.tscn> <out.png> [frames]`. Add new assets and places to `render_stills.sh`.
 
 `<godot>` is the user's Godot 4 .NET console executable. If it isn't on PATH, check `git config --get godotchess.godot`; if that is unset too, ask the user once and save the answer there. Movie-writer renders aren't headless, and a covered or minimized window can freeze the frames. If that happens, rerun.

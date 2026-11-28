@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RogueChess.Engine.Content;
+using RogueChess.Engine.Content.Abilities;
+using RogueChess.Engine.Content.BoardEffects;
+using RogueChess.Engine.Content.Consumables;
+using RogueChess.Engine.Content.Relics;
+using RogueChess.Engine.Content.Tiles;
+using RogueChess.Engine.Core;
+using RogueChess.Engine.Notation;
+using RogueChess.Engine.Rules;
+
+namespace GodotChess.Experiments.Demos;
+
+/// <summary>
+/// One scripted step of a demo. <see cref="Move"/> is engine move text ("a1a5", "a1a5@marksman",
+/// "use:fortify-potion@a3"), or "show:&lt;square&gt;" to highlight that piece's legal moves without playing one.
+/// </summary>
+public sealed record DemoStep(string Move, string Caption = "", double Hold = 0.8);
+
+/// <summary>
+/// A feature demo: a small position, its setup (abilities, tiles, globals) and a script of moves. The real
+/// engine plays every step, so the demo shows exactly what the rules do. <see cref="Folder"/> and
+/// <see cref="Id"/> name the output file (&lt;demosDir&gt;/&lt;Folder&gt;/&lt;Id&gt;.gif).
+/// </summary>
+public sealed record DemoScenario(
+    string Id, string Folder, string Title, string Blurb, string Fen,
+    Action<GameState> Setup, DemoStep[] Steps, bool ShowClocks = false)
+{
+    public GameState Build()
+    {
+        var s = RogueChess.Engine.Notation.Fen.Parse(Fen, RuleSet.Rogue);
+        s.SeedRandom(7);
+        Setup(s);
+        s.ClearHistory();
+        return s;
+    }
+}
+
+public static class DemoScenarios
+{
+    private static int Sq(GameState s, string name) => MoveText.ParseSquare(s, name);
+
+    private static Piece At(GameState s, string name)
+        => s.PieceAt(Sq(s, name)) ?? throw new InvalidOperationException($"no piece on {name}");
+
+    private static Action<GameState> Grant(params (string Square, AbilityDef Ability)[] grants) => s =>
+    {
+        foreach (var (sq, ability) in grants) s.GrantAbility(At(s, sq), ability);
+    };
+
+    private static (int X, int Y)[] Rows(int width, params int[] ranks)
+        => ranks.SelectMany(y => Enumerable.Range(0, width).Select(x => (x, y))).ToArray();
+
+    public static readonly DemoScenario[] All =
+    {
+        // ------------------------------------------------------------------ abilities
+        new("marksman", "abilities", "Marksman", "Once per game, shoots an enemy it could capture and stays where it is.",
+            "5k/n5/6/6/6/R4K w - - 0 1", Grant(("a1", MarksmanAbility.Instance)),
+            new DemoStep[] { new("a1a5@marksman", "The rook shoots the knight from range and doesn't move."), new("f6e6") }),
+
+        new("piercing", "abilities", "Piercing", "Jumps over the piece it captures and takes the enemy behind it instead.",
+            "5k/n5/p5/6/6/R4K w - - 0 1", Grant(("a1", PiercingAbility.Instance)),
+            new DemoStep[] { new("a1a4", "The rook attacks the pawn, leaps it and takes the knight behind."), new("f6e6") }),
+
+        new("bouncer", "abilities", "Bouncer", "Knocks its target one square back; an enemy it's knocked into is destroyed.",
+            "5k/n5/p5/6/6/R4K w - - 0 1", Grant(("a1", BouncerAbility.Instance)),
+            new DemoStep[] { new("a1a4", "The pawn is bounced into the knight, which is destroyed."), new("f6e6") }),
+
+        new("phantom", "abilities", "Phantom", "Its sliding moves pass straight through friendly pieces.",
+            "5k/n5/6/6/P5/R4K w - - 0 1", Grant(("a1", PhantomAbility.Instance)),
+            new DemoStep[] { new("show:a1", "Its own pawn doesn't block it..."), new("a1a5", "...so the rook slides through and takes the knight.") }),
+
+        new("exploding", "abilities", "Exploding", "When it dies, every piece next to it dies too, friend or foe.",
+            "5k/3p2/1Pn3/6/B5/5K w - - 0 1", Grant(("c4", ExplodingAbility.Instance)),
+            new DemoStep[] { new("a2c4", "The bishop takes the exploding knight... and the blast takes everyone around it."), new("f6e6") }),
+
+        new("revenant", "abilities", "Revenant", "When it dies it leaves a tomb; an ally stepping on the tomb brings it back.",
+            "r4k/6/6/NR4/6/5K b - - 0 1", s => { s.GrantAbility(At(s, "a3"), RevenantAbility.Instance); s.GrantAbility(At(s, "a6"), MarksmanAbility.Instance); },
+            new DemoStep[] { new("a6a3@marksman", "The Revenant knight is shot and leaves a tomb."), new("b3a3", "An ally steps on the tomb: the knight rises again.", 1.2) }),
+
+        new("scapegoat", "abilities", "Scapegoat", "Dies in place of an adjacent ally.",
+            "5k/4b1/6/2N3/2P3/5K b - - 0 1", Grant(("c2", ScapegoatAbility.Instance)),
+            new DemoStep[] { new("e5c3", "The bishop goes for the knight; the Scapegoat pawn dies instead.", 1.2) }),
+
+        new("predator", "abilities", "Predator", "Each kill evolves it: Pawn → Knight → Bishop → Rook → Queen.",
+            "k5/4p1/6/2p1p1/6/1N3K w - - 0 1", Grant(("b1", PredatorAbility.Instance)),
+            new DemoStep[] { new("b1c3", "First kill: the knight becomes a bishop."), new("a6b6"),
+                new("c3e5", "Second kill: a rook."), new("b6a6"), new("e5e3", "Third kill: a queen.", 1.2) }),
+
+        new("chrono-capture", "abilities", "ChronoCapture", "Every enemy this piece kills adds 5 seconds to its owner's clock.",
+            "5k/n5/6/6/6/R4K w - - 0 1", Grant(("a1", ChronoCaptureAbility.Instance)),
+            new DemoStep[] { new("a1a5", "A kill: White's clock gains 5 seconds.", 1.2) }, ShowClocks: true),
+
+        new("cannibal", "abilities", "Cannibal", "Can only capture pieces of its own side.",
+            "5k/n5/6/P5/6/R4K w - - 0 1", Grant(("a1", CannibalAbility.Instance)),
+            new DemoStep[] { new("show:a1", "It can't attack the knight, only its own pawn."), new("a1a3", "The rook eats its own pawn.", 1.2) }),
+
+        new("fire-mage", "abilities", "Fire Mage (and On Fire)", "Instead of moving, sets a square within 2 on fire. A piece that enters burns to death after 3 of its turns.",
+            "k5/4n1/6/6/2B3/5K w - - 0 1", Grant(("c2", CasterAbility.FireMage)),
+            new DemoStep[] { new("c2c4@fire-mage", "The bishop casts fire on c4."), new("e5c4", "The knight walks into the fire and catches alight."),
+                new("f1e1"), new("c4b6", "It still moves, but it's burning..."), new("e1f1"), new("a6a5", "...and it burns to death.", 1.4) }),
+
+        new("freeze-mage", "abilities", "Freeze Mage (and Frozen)", "Instead of moving, freezes a square within 2. A piece that enters can't move or capture for 3 of its turns.",
+            "k5/4n1/6/6/2B3/5K w - - 0 1", Grant(("c2", CasterAbility.FreezeMage)),
+            new DemoStep[] { new("c2c4@freeze-mage", "The bishop freezes c4."), new("e5c4", "The knight walks onto the ice and freezes."),
+                new("show:c4", "Frozen: it has no moves for 3 turns.", 1.2) }),
+
+        new("wall-placement", "abilities", "Wall Placement", "Instead of moving, raises a wall on a square within 2.",
+            "5k/6/r5/6/6/1R3K w - - 0 1", Grant(("b1", CasterAbility.WallPlacement)),
+            new DemoStep[] { new("b1a2@wall-placement", "The rook raises a wall on a2."), new("show:a4", "The black rook's slide now stops at the wall.", 1.2) }),
+
+        // ------------------------------------------------------------------ relics
+        new("time-bank", "relics", "Hourglass Cache", "Relic: gain 3 seconds on your clock after each of your moves.",
+            "5k/6/6/6/6/R4K w - - 0 1", s => s.AddGlobal(TimeBankRelic.White),
+            new DemoStep[] { new("a1a3", "+3 s for White."), new("f6e6"), new("a3c3", "+3 s again.", 1.2) }, ShowClocks: true),
+
+        new("royal-promotion", "relics", "Crown of Ascension", "Relic: any friendly piece that reaches the last rank becomes a Queen.",
+            "k5/6/1N4/6/6/5K w - - 0 1", s => s.AddGlobal(RoyalPromotionRelic.White),
+            new DemoStep[] { new("b4c6", "The knight reaches the last rank and is crowned a Queen.", 1.4) }),
+
+        // ------------------------------------------------------------------ consumables
+        new("extra-turn-potion", "consumables", "Haste Draught", "Consumable: take an extra turn without passing play to the opponent.",
+            "5k/6/6/6/P5/R4K w - - 0 1", s => ExtraTurnPotion.Instance.Give(s, 1, 0),
+            new DemoStep[] { new("use:extra-turn-potion", "White drinks the Haste Draught..."), new("a2a3", "...moves once..."), new("a1b1", "...and moves again.", 1.2) }),
+
+        new("fortify-potion", "consumables", "Fortify Potion", "Consumable: every empty square in the chosen row becomes a wall.",
+            "5k/2p3/6/6/6/R4K w - - 0 1", s => FortifyPotion.Instance.Give(s, 1, 0),
+            new DemoStep[] { new("use:fortify-potion@a3", "White fortifies row 3: every empty square becomes a wall.", 1.4) }),
+
+        // ------------------------------------------------------------------ tiles
+        new("wall", "tiles", "Wall", "Sliding pieces stop at a wall. A piece that lands on it breaks it.",
+            "5k/6/6/6/6/R4K w - - 0 1", s => s.SetTile(Sq(s, "a4"), WallTile.Instance),
+            new DemoStep[] { new("show:a1", "The rook can't slide past the wall..."), new("a1a4", "...but it can land on it and smash it.", 1.2) }),
+
+        new("guardian", "tiles", "Guardian", "The first capture of the piece standing here is cancelled and the guardian is used up.",
+            "5k/n5/6/6/6/R4K w - - 0 1", s => s.SetTile(Sq(s, "a5"), GuardianTile.Instance),
+            new DemoStep[] { new("a1a5", "The guardian blocks the capture; the rook stays put."), new("f6e6"), new("a1a5", "Now the guardian is gone.", 1.2) }),
+
+        new("fog", "tiles", "Fog", "A piece standing in fog can't be captured by a move.",
+            "5k/6/6/p5/6/R2n1K w - - 0 1", s => s.SetTile(Sq(s, "d1"), FogTile.Instance),
+            new DemoStep[] { new("show:a1", "The pawn on a3 is a target; the knight in the fog isn't.", 1.0), new("a1a3", "", 1.0) }),
+
+        new("slippery", "tiles", "Slippery (beer)", "A piece that moves onto it slides one more square the same way. Knights just land.",
+            "5k/6/6/6/6/R4K w - - 0 1", s => s.SetTile(Sq(s, "a3"), SlipperyTile.Instance),
+            new DemoStep[] { new("a1a3", "The rook stops on the beer and skids one square further.", 1.2) }),
+
+        // ------------------------------------------------------------------ board effects
+        new("random-tiles", "board-effects", "Random Tiles (beer spill)", "Every turn, spills beer on random empty squares, which stay slippery for a while.",
+            "5k/6/6/6/6/R4K w - - 0 1",
+            s => s.AddGlobal(new BoardEffectDef(new TurnIntervalCondition(1),
+                new RandomTilesEffect(3, new[] { new TileChoice(SlipperyTile.Instance, Duration: 6) }))),
+            new DemoStep[] { new("a1b1", "Beer spills on 3 random squares."), new("f6e6", "And again."), new("b1c1", "", 1.2) }),
+
+        new("wind-gust", "board-effects", "Wind Gust", "In each file, the side's furthest-forward piece is blown one square toward rank 1. Pieces that collide both freeze.",
+            "5k/pp1p2/2pP2/6/6/K5 w - - 0 1",
+            s => s.AddGlobal(new BoardEffectDef(new TurnIntervalCondition(2), new WindGustEffect(Side.Black, 2))),
+            new DemoStep[] { new("a1b1"), new("f6e6", "The wind blows the black pieces down; d5 is blocked and both freeze.", 1.4) }),
+
+        new("checkerboard-wipe", "board-effects", "Checkerboard Wipe", "Freezes every piece, on both sides, standing on one colour of square.",
+            "5k/1p1p2/2p1p1/1P1P2/2P3/K5 w - - 0 1",
+            s => s.AddGlobal(new BoardEffectDef(new TurnIntervalCondition(2), new CheckerboardWipeEffect(SquareColor.Black, 2))),
+            new DemoStep[] { new("a1b1"), new("f6e6", "Every piece on a dark square freezes.", 1.4) }),
+
+        new("walls-placement", "board-effects", "Walls Placement", "Raises walls on random empty squares.",
+            "5k/6/6/6/6/R4K w - - 0 1",
+            s => s.AddGlobal(new BoardEffectDef(new TurnIntervalCondition(1), new WallsPlacementEffect(3))),
+            new DemoStep[] { new("a1b1", "Three walls rise."), new("f6e6", "Three more.", 1.2) }),
+    };
+
+    public static DemoScenario? Find(string id) => All.FirstOrDefault(d => d.Id == id);
+
+    public static IEnumerable<string> Ids => All.Select(d => d.Id);
+}

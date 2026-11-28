@@ -29,3 +29,6 @@ mono_crash.*.json
 # Generated concept art stays local; keep Godot's import exclusion in version control.
 /output/imagegen/*
 !/output/imagegen/.gdignore
+
+# Feature demos (CLAUDE.md, section Demos) when saved inside the repo
+/demos/

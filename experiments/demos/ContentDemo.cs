@@ -1,0 +1,631 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using GodotChess.Sandbox;
+using GodotChess.Sandbox.Visuals;
+using RogueChess.Engine.Content;
+using RogueChess.Engine.Core;
+using RogueChess.Engine.Notation;
+using RogueChess.Engine.Resolution;
+using RogueChess.Engine.Rules;
+using Side = RogueChess.Engine.Core.Side;
+
+namespace GodotChess.Experiments.Demos;
+
+/// <summary>
+/// Plays one <see cref="DemoScenario"/> with the real engine on the street board and animates each turn's trace
+/// wave by wave: moves, captures, shots, explosions, spawns, promotions, tiles, statuses and clock changes. One
+/// scene serves every ability, relic, consumable, tile and board effect demo.
+/// Render: Godot --path . --resolution 1280x720 --fixed-fps 30 --write-movie out\f.png res://experiments/demos/ContentDemo.tscn -- --demo=marksman
+/// The demo quits by itself when its script ends. tools/demos/render_demos.sh renders them all.
+/// </summary>
+public partial class ContentDemo : Node3D
+{
+    private const float Cell = 1.45f;
+
+    private static readonly Color Ice = new(0.62f, 0.86f, 1f, 0.42f);
+    private static readonly Color Flame = new(1f, 0.45f, 0.08f, 0.85f);
+
+    private DemoScenario _demo = null!;
+    private GameState _state = null!;
+    private Camera3D _camera = null!;
+    private readonly Dictionary<int, Node3D> _pieces = new();
+    private readonly Dictionary<int, (string Id, Node3D Node)> _tiles = new();
+    private readonly List<Node3D> _markers = new();
+    private Node3D? _beer;
+    private Control _hud = null!;
+    private Label _caption = null!, _turn = null!, _clocks = null!;
+    private readonly Dictionary<int, Label> _badges = new();
+    private readonly Dictionary<int, Label> _tileLabels = new();
+
+    public override void _Ready()
+    {
+        string id = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--demo="))?["--demo=".Length..] ?? "marksman";
+        _demo = DemoScenarios.Find(id) ?? throw new ArgumentException($"no demo '{id}'; known: {string.Join(", ", DemoScenarios.Ids)}");
+        _state = _demo.Build();
+
+        var root = GetParent().GetParent();
+        var display = root.GetNode<ColorRect>("Display");
+        ((ShaderMaterial)display.Material).SetShaderParameter("stage_texture", GetViewport().GetTexture());
+
+        var setting = GD.Load<PackedScene>("res://stages/street/StreetSetting.tscn").Instantiate<Node3D>();
+        AddChild(setting);
+        var board = GD.Load<PackedScene>("res://stages/street/StreetBoard.tscn").Instantiate<Node3D>();
+        board.Set("board_width", _state.Width);
+        board.Set("board_height", _state.Height);
+        AddChild(board);
+        setting.Call("fit", _state.Width, _state.Height);
+
+        var resolver = new PieceVisualResolver();
+        foreach (var p in _state.PiecesOnBoard()) AddPiece(p, resolver);
+
+        _camera = new Camera3D { Fov = 40, Current = true };
+        AddChild(_camera);
+        float depth = _state.Height * Cell;
+        _camera.Position = new Vector3(0, depth * 1.42f, depth * 1.28f);
+        _camera.LookAt(new Vector3(0, 0, 0.75f));
+
+        var layer = new CanvasLayer { Layer = 2 };
+        root.CallDeferred(Node.MethodName.AddChild, layer);
+        _hud = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _hud.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        layer.AddChild(_hud);
+        var box = new VBoxContainer { Position = new Vector2(28, 20) };
+        _hud.AddChild(box);
+        box.AddChild(MakeLabel(_demo.Title, 42, Colors.White));
+        var blurb = MakeLabel(_demo.Blurb, 24, new Color("e4e4e4"));
+        blurb.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        blurb.CustomMinimumSize = new Vector2(620, 0);
+        box.AddChild(blurb);
+        _turn = MakeLabel("", 22, new Color("bfe3ff"));
+        box.AddChild(_turn);
+        _clocks = MakeLabel("", 26, new Color("bfe3ff"));
+        _clocks.Visible = _demo.ShowClocks;
+        box.AddChild(_clocks);
+        _caption = MakeLabel("", 32, new Color("ffe08a"));
+        _caption.HorizontalAlignment = HorizontalAlignment.Center;
+        _caption.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _caption.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide);
+        _caption.OffsetTop = -110; _caption.OffsetBottom = -28; _caption.OffsetLeft = 80; _caption.OffsetRight = -80;
+        _hud.AddChild(_caption);
+
+        SyncTiles(animate: false);
+        SyncStatuses();
+        _ = RunGuarded();
+    }
+
+    /// <summary>An exception in the script would otherwise vanish and leave the movie writer running forever.</summary>
+    private async Task RunGuarded()
+    {
+        try { await Run(); }
+        catch (Exception e)
+        {
+            GD.PushError($"demo {_demo.Id} failed: {e}");
+            GetTree().Quit(1);
+        }
+    }
+
+    public override void _Process(double delta) => PlaceLabels();
+
+    // ------------------------------------------------------------------ script
+
+    private async Task Run()
+    {
+        await Wait(0.1);
+        UpdateHud();
+        await Wait(1.4);
+        foreach (var step in _demo.Steps)
+        {
+            _caption.Text = step.Caption;
+            if (step.Caption.Length > 0) await Wait(0.5);
+            if (step.Move.StartsWith("show:"))
+            {
+                await ShowTargets(MoveText.ParseSquare(_state, step.Move[5..]), step.Hold + 0.8);
+                continue;
+            }
+            var move = MoveText.FindLegal(_state, step.Move) ?? throw new InvalidOperationException($"{_demo.Id}: {step.Move} is not legal");
+            var result = Game.PlayTurn(_state, move, new ResolveOptions(Trace: true));
+            if (!result.Accepted) throw new InvalidOperationException($"{_demo.Id}: {step.Move} rejected: {result.RejectReason}");
+            foreach (var resolution in result.Trace!.Resolutions.Where(r => !r.RolledBack))
+                foreach (var wave in resolution.Waves)
+                    await Animate(wave);
+            UpdateHud();
+            await Wait(step.Hold);
+        }
+        await Wait(1.2);
+        GetTree().Quit();
+    }
+
+    private async Task Animate(WaveTrace wave)
+    {
+        double busy = 0;
+        bool capture = wave.Facts.Any(f => f.Kind == FactKinds.Moved) && wave.Facts.Any(f => f.Kind == FactKinds.Died && f.Cause != Causes.Ranged);
+        var blasts = new HashSet<int>();
+        foreach (var f in wave.Facts)
+        {
+            switch (f.Kind)
+            {
+                case FactKinds.Moved when _pieces.TryGetValue(f.Piece!.Id, out var node):
+                    int dx = Math.Abs(_state.FileOf(f.From) - _state.FileOf(f.To)), dy = Math.Abs(_state.RankOf(f.From) - _state.RankOf(f.To));
+                    if (f.Jump || dx * dy == 2) Hop(node, Center(f.To)); else Slide(node, Center(f.To));
+                    busy = Math.Max(busy, 0.5);
+                    break;
+                case FactKinds.Collided when _pieces.TryGetValue(f.Piece!.Id, out var node):
+                    Bump(node, Center(f.To));
+                    busy = Math.Max(busy, 0.55);
+                    break;
+                case FactKinds.Died when _pieces.TryGetValue(f.Piece!.Id, out var node):
+                    _pieces.Remove(f.Piece.Id);
+                    double delay = 0;
+                    if (f.Cause == Causes.Ranged && f.Source.Piece is { } shooter && _pieces.TryGetValue(shooter.Id, out var gun))
+                    {
+                        Tracer(gun.Position, node.Position);
+                        delay = 0.3;
+                    }
+                    else if (f.Cause == Causes.Explosion)
+                    {
+                        if (blasts.Add(f.Source.Square)) Blast(Center(f.Source.Square));
+                        delay = 0.1;
+                    }
+                    else if (capture) delay = 0.32;
+                    Die(node, delay, f.Cause == "burned");
+                    busy = Math.Max(busy, delay + 0.6);
+                    break;
+                case FactKinds.Spawned:
+                    var spawned = AddPiece(f.Piece!, new PieceVisualResolver());
+                    spawned.Position = Center(f.To);
+                    Rise(spawned);
+                    busy = Math.Max(busy, 0.7);
+                    break;
+                case FactKinds.PieceChanged when f.NewDef != null && _pieces.ContainsKey(f.Piece!.Id):
+                    Evolve(f.Piece, f.NewDef);
+                    busy = Math.Max(busy, 0.75);
+                    break;
+                case FactKinds.ClockChanged:
+                    Floater(f.Side, f.NewValue);
+                    busy = Math.Max(busy, 0.6);
+                    break;
+            }
+        }
+        if (wave.Facts.Any(f => f.Kind == FactKinds.TileChanged))
+        {
+            SyncTiles(animate: true);
+            busy = Math.Max(busy, 0.65);
+        }
+        if (busy > 0) await Wait(busy);
+        SyncStatuses();
+        UpdateHud();
+    }
+
+    // ------------------------------------------------------------------ pieces
+
+    private Node3D AddPiece(Piece p, PieceVisualResolver resolver)
+    {
+        var node = PieceVisualAssembler.Assemble(resolver.Resolve(p));
+        node.Position = Center(p.Square);
+        AddChild(node);
+        _pieces[p.Id] = node;
+        return node;
+    }
+
+    private void Hop(Node3D node, Vector3 to)
+    {
+        var t = CreateTween();
+        var mid = (node.Position + to) / 2 + Vector3.Up * 0.8f;
+        t.TweenProperty(node, "position", mid, 0.22).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+        t.TweenProperty(node, "position", to, 0.22).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
+    }
+
+    private void Slide(Node3D node, Vector3 to)
+    {
+        float time = 0.22f + 0.07f * node.Position.DistanceTo(to) / Cell;
+        CreateTween().TweenProperty(node, "position", to, Math.Min(time, 0.5f)).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.InOut);
+    }
+
+    /// <summary>A blocked move: lunge part of the way toward the target and spring back.</summary>
+    private void Bump(Node3D node, Vector3 toward)
+    {
+        var home = node.Position;
+        var t = CreateTween();
+        t.TweenProperty(node, "position", home.Lerp(toward, 0.45f), 0.2).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        t.TweenCallback(Callable.From(() => Ring(toward, new Color(1f, 0.85f, 0.3f), 0.5f)));
+        t.TweenProperty(node, "position", home, 0.3).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+    }
+
+    private void Die(Node3D node, double delay, bool burned)
+    {
+        var t = CreateTween();
+        t.TweenInterval(delay);
+        t.TweenCallback(Callable.From(() => Ring(node.Position, burned ? Flame : new Color(1f, 0.3f, 0.25f), 0.45f)));
+        t.TweenProperty(node, "scale", new Vector3(1.25f, 0.2f, 1.25f), 0.28).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.In);
+        t.Parallel().TweenProperty(node, "position:y", -0.2f, 0.28);
+        t.TweenCallback(Callable.From(node.QueueFree));
+    }
+
+    private void Rise(Node3D node)
+    {
+        node.Scale = new Vector3(0.01f, 0.01f, 0.01f);
+        Ring(node.Position, new Color(0.7f, 1f, 0.75f), 0.6f);
+        CreateTween().TweenProperty(node, "scale", Vector3.One, 0.45).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+    }
+
+    /// <summary>A promotion or evolution: a golden flash, and the new model grows out of the old one.</summary>
+    private void Evolve(Piece piece, PieceDef def)
+    {
+        var old = _pieces[piece.Id];
+        var t = CreateTween();
+        t.TweenInterval(0.15);
+        t.TweenCallback(Callable.From(() =>
+        {
+            Ring(old.Position, new Color(1f, 0.82f, 0.25f), 0.7f);
+            var resolved = new PieceVisualResolver().Resolve(piece);
+            var fresh = PieceVisualAssembler.Assemble(resolved);
+            fresh.Position = old.Position;
+            AddChild(fresh);
+            _pieces[piece.Id] = fresh;
+            old.QueueFree();
+            fresh.Scale = new Vector3(0.6f, 0.6f, 0.6f);
+            CreateTween().TweenProperty(fresh, "scale", Vector3.One, 0.4).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        }));
+    }
+
+    /// <summary>Frozen pieces stand in a block of ice; burning ones flicker with flames.</summary>
+    private void SyncStatuses()
+    {
+        foreach (var p in _state.PiecesOnBoard())
+        {
+            if (!_pieces.TryGetValue(p.Id, out var node)) continue;
+            SetStatus(node, "Ice", p.Abilities.Any(a => a.Def.Id == "frozen"), MakeIce);
+            SetStatus(node, "Fire", p.Abilities.Any(a => a.Def.Id == "on-fire"), MakeFlames);
+        }
+    }
+
+    private void SetStatus(Node3D node, string name, bool on, Func<Node3D> make)
+    {
+        var existing = node.GetNodeOrNull<Node3D>(name);
+        if (on && existing == null)
+        {
+            var fx = make();
+            fx.Name = name;
+            node.AddChild(fx);
+            fx.Scale = new Vector3(0.01f, 0.01f, 0.01f);
+            CreateTween().TweenProperty(fx, "scale", Vector3.One, 0.35).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        }
+        else if (!on && existing != null) existing.QueueFree();
+    }
+
+    private Node3D MakeIce() => new MeshInstance3D
+    {
+        Mesh = new BoxMesh { Size = new Vector3(1.0f, 1.9f, 1.0f) },
+        Position = new Vector3(0, 0.95f, 0),
+        RotationDegrees = new Vector3(0, 12, 0),
+        MaterialOverride = Translucent(Ice, 0.25f),
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+    };
+
+    private Node3D MakeFlames()
+    {
+        var flames = new Node3D();
+        for (int i = 0; i < 5; i++)
+        {
+            float a = i * Mathf.Tau / 5;
+            var flame = new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0, BottomRadius = 0.16f, Height = 0.55f },
+                Position = new Vector3(Mathf.Cos(a) * 0.38f, 0.3f, Mathf.Sin(a) * 0.38f),
+                MaterialOverride = Translucent(Flame, 2.2f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            flames.AddChild(flame);
+            var t = flame.CreateTween().SetLoops();
+            t.TweenProperty(flame, "scale", new Vector3(1, 1.5f + 0.1f * i, 1), 0.18 + 0.03 * i).SetTrans(Tween.TransitionType.Sine);
+            t.TweenProperty(flame, "scale", new Vector3(1, 0.8f, 1), 0.2 + 0.02 * i).SetTrans(Tween.TransitionType.Sine);
+        }
+        return flames;
+    }
+
+    // ------------------------------------------------------------------ effects
+
+    private void Ring(Vector3 at, Color color, float seconds)
+    {
+        var ring = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.42f, OuterRadius = 0.56f },
+            Position = at + Vector3.Up * 0.06f,
+            MaterialOverride = Translucent(color, 1.6f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(ring);
+        var t = CreateTween();
+        t.TweenProperty(ring, "scale", new Vector3(1.6f, 1, 1.6f), seconds).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        t.Parallel().TweenProperty(ring, "transparency", 1f, seconds);
+        t.TweenCallback(Callable.From(ring.QueueFree));
+    }
+
+    /// <summary>A ranged shot: a bright streak from the shooter to its target.</summary>
+    private void Tracer(Vector3 from, Vector3 to)
+    {
+        from += Vector3.Up * 1.0f; to += Vector3.Up * 0.7f;
+        var bolt = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.14f, Height = 0.28f },
+            Position = from,
+            MaterialOverride = Translucent(new Color(1f, 0.95f, 0.6f, 1f), 4f),
+        };
+        AddChild(bolt);
+        var t = CreateTween();
+        t.TweenProperty(bolt, "position", to, 0.28).SetTrans(Tween.TransitionType.Linear);
+        t.TweenCallback(Callable.From(bolt.QueueFree));
+    }
+
+    private void Blast(Vector3 at)
+    {
+        var ball = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 0.5f, Height = 1f },
+            Position = at + Vector3.Up * 0.4f,
+            Scale = new Vector3(0.2f, 0.2f, 0.2f),
+            MaterialOverride = Translucent(new Color(1f, 0.38f, 0.04f, 0.85f), 1.3f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(ball);
+        var t = CreateTween();
+        t.TweenProperty(ball, "scale", Vector3.One * 3.4f * Cell / 1.45f, 0.35).SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out);
+        t.Parallel().TweenProperty(ball, "transparency", 1f, 0.55);
+        t.TweenCallback(Callable.From(ball.QueueFree));
+    }
+
+    /// <summary>"+3 s" rising from the clock line.</summary>
+    private void Floater(Side side, int deltaMs)
+    {
+        var label = MakeLabel($"{(side == Side.White ? "White" : "Black")} {(deltaMs >= 0 ? "+" : "")}{deltaMs / 1000.0:0.#} s", 34, new Color("9dff9d"));
+        var at = _demo.ShowClocks ? _clocks.GlobalPosition + new Vector2(_clocks.Size.X + 24, -6) : new Vector2(40, 200);
+        label.Position = at;
+        _hud.AddChild(label);
+        var t = label.CreateTween();
+        t.TweenProperty(label, "position:y", at.Y - 46, 1.1).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        t.Parallel().TweenProperty(label, "modulate:a", 0f, 1.1).SetDelay(0.4);
+        t.TweenCallback(Callable.From(label.QueueFree));
+    }
+
+    private async Task ShowTargets(int from, double seconds)
+    {
+        var moves = new List<Move>();
+        MoveGenerator.GenerateLegal(_state, moves);
+        var mine = moves.Where(m => m.From == from && m.To >= 0).ToList();
+        foreach (var m in mine)
+        {
+            bool takes = _state.PieceAt(m.To) is { } target && target.Side != _state.PieceAt(from)!.Side;
+            AddMarker(Center(m.To), takes ? new Color(1f, 0.3f, 0.25f, 0.8f) : new Color(0.35f, 1f, 0.45f, 0.65f), takes);
+        }
+        AddMarker(Center(from), mine.Count == 0 ? new Color(1f, 0.25f, 0.2f, 0.85f) : new Color(1f, 0.9f, 0.4f, 0.7f), ring: true);
+        await Wait(seconds);
+        foreach (var marker in _markers) marker.QueueFree();
+        _markers.Clear();
+    }
+
+    private void AddMarker(Vector3 at, Color color, bool ring)
+    {
+        var marker = new MeshInstance3D
+        {
+            Mesh = ring ? new TorusMesh { InnerRadius = 0.5f, OuterRadius = 0.62f } : new CylinderMesh { TopRadius = 0.2f, BottomRadius = 0.2f, Height = 0.03f },
+            Position = at + Vector3.Up * 0.04f,
+            MaterialOverride = Translucent(color, 1.2f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(marker);
+        _markers.Add(marker);
+    }
+
+    // ------------------------------------------------------------------ tiles
+
+    private void SyncTiles(bool animate)
+    {
+        var beer = new Godot.Collections.Dictionary();
+        for (int sq = 0; sq < _state.Area; sq++)
+        {
+            string id = _state.TileAt(sq).Def.Id;
+            if (id == "slippery") beer[sq] = Center(sq);
+            string shown = _tiles.TryGetValue(sq, out var entry) ? entry.Id : "standard";
+            if (shown == id) continue;
+            if (entry.Node != null)
+            {
+                var old = entry.Node;
+                var t = CreateTween();
+                t.TweenProperty(old, "scale", new Vector3(1, 0.01f, 1), animate ? 0.3 : 0.01);
+                t.TweenCallback(Callable.From(old.QueueFree));
+                _tiles.Remove(sq);
+            }
+            var node = MakeTile(id);
+            if (node == null) continue;
+            node.Position = Center(sq);
+            AddChild(node);
+            _tiles[sq] = (id, node);
+            if (animate)
+            {
+                node.Scale = new Vector3(1, 0.01f, 1);
+                CreateTween().TweenProperty(node, "scale", Vector3.One, 0.4).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            }
+        }
+        if (beer.Count > 0 || _beer != null) Beer().Call("sync", beer, animate);
+    }
+
+    private Node3D? MakeTile(string id) => id switch
+    {
+        "wall" => MakeWall(),
+        "guardian" => Plate(new Color(1f, 0.82f, 0.25f, 0.5f), 0.9f, new Color(1f, 0.82f, 0.25f, 0.9f)),
+        "fog" => MakeFog(),
+        "fire" => Plate(new Color(1f, 0.35f, 0.05f, 0.62f), 1.6f, Flame),
+        "freeze" => Plate(new Color(0.55f, 0.85f, 1f, 0.6f), 0.7f, new Color(0.85f, 0.97f, 1f, 0.9f)),
+        "tomb" => MakeTomb(),
+        _ => null,
+    };
+
+    private Node3D Plate(Color fill, float emission, Color rim)
+    {
+        var plate = new Node3D();
+        plate.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(Cell * 0.92f, 0.05f, Cell * 0.92f) },
+            Position = new Vector3(0, 0.03f, 0),
+            MaterialOverride = Translucent(fill, emission),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        plate.AddChild(new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.5f, OuterRadius = 0.58f },
+            Position = new Vector3(0, 0.07f, 0),
+            MaterialOverride = Translucent(rim, emission + 0.5f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        return plate;
+    }
+
+    private Node3D MakeWall()
+    {
+        var stone = new StandardMaterial3D { AlbedoColor = new Color("6b6157"), Roughness = 0.95f };
+        var wall = new Node3D();
+        for (int layer = 0; layer < 3; layer++)
+            for (int i = 0; i < 2; i++)
+                wall.AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = new Vector3(0.62f, 0.3f, 1.25f) },
+                    Position = new Vector3((layer % 2 == 0 ? -0.32f : -0.22f) + i * 0.64f, 0.16f + layer * 0.31f, 0),
+                    RotationDegrees = new Vector3(0, (layer * 7 + i * 3) % 5 - 2, 0),
+                    MaterialOverride = stone,
+                });
+        return wall;
+    }
+
+    private Node3D MakeFog()
+    {
+        var fog = new Node3D();
+        var mat = Translucent(new Color(0.88f, 0.92f, 1f, 0.38f), 0.2f);
+        for (int i = 0; i < 6; i++)
+        {
+            float a = i * Mathf.Tau / 6;
+            var puff = new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.42f, Height = 0.6f },
+                Position = new Vector3(Mathf.Cos(a) * 0.32f, 0.3f + (i % 2) * 0.25f, Mathf.Sin(a) * 0.32f),
+                MaterialOverride = mat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            fog.AddChild(puff);
+            var t = puff.CreateTween().SetLoops();
+            t.TweenProperty(puff, "position:y", puff.Position.Y + 0.12f, 1.1 + 0.15 * i).SetTrans(Tween.TransitionType.Sine);
+            t.TweenProperty(puff, "position:y", puff.Position.Y, 1.1 + 0.15 * i).SetTrans(Tween.TransitionType.Sine);
+        }
+        return fog;
+    }
+
+    private Node3D MakeTomb()
+    {
+        var stone = new StandardMaterial3D { AlbedoColor = new Color("8d8d93"), Roughness = 0.9f };
+        var tomb = new Node3D();
+        tomb.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(1.0f, 0.12f, 1.15f) }, Position = new Vector3(0, 0.06f, 0), MaterialOverride = stone });
+        tomb.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.7f, 0.85f, 0.16f) }, Position = new Vector3(0, 0.5f, -0.42f), MaterialOverride = stone });
+        tomb.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.35f, BottomRadius = 0.35f, Height = 0.16f }, Position = new Vector3(0, 0.92f, -0.42f), RotationDegrees = new Vector3(90, 0, 0), MaterialOverride = stone });
+        return tomb;
+    }
+
+    private Node3D Beer()
+    {
+        if (_beer != null) return _beer;
+        _beer = (Node3D)GD.Load<GDScript>("res://common/beer_spill.gd").New().AsGodotObject();
+        _beer.Set("square_size", Cell);
+        _beer.Set("lift", 0.005f);
+        AddChild(_beer);
+        return _beer;
+    }
+
+    // ------------------------------------------------------------------ HUD
+
+    private void UpdateHud()
+    {
+        _turn.Text = $"Turn {_state.Ply + 1} · {(_state.SideToMove == Side.White ? "White" : "Black")} to move";
+        _clocks.Text = $"Clock bonus · White {_state.ClockMs(Side.White) / 1000.0:+0.#;-0.#;0} s · Black {_state.ClockMs(Side.Black) / 1000.0:+0.#;-0.#;0} s";
+        foreach (var p in _state.PiecesOnBoard())
+        {
+            string text = string.Join("  ", p.Abilities.Select(a =>
+                a.VarCount > 0 && a.Var(0) != 0 ? $"{a.Def.Name} {a.Var(0)}" : a.Def.Name));
+            if (!_badges.TryGetValue(p.Id, out var badge))
+            {
+                badge = MakeLabel("", 21, Colors.White);
+                _hud.AddChild(badge);
+                _badges[p.Id] = badge;
+            }
+            badge.Text = text;
+            var color = p.Abilities.Count > 0 ? BoardView.BadgeColor(p.Abilities[0].Def.Id).Lightened(0.45f) : Colors.White;
+            badge.AddThemeColorOverride("font_color", color);
+        }
+        foreach (int id in _badges.Keys.Where(id => !_pieces.ContainsKey(id) || _state.PiecesOnBoard().All(p => p.Id != id)).ToArray())
+        {
+            _badges[id].QueueFree();
+            _badges.Remove(id);
+        }
+        for (int sq = 0; sq < _state.Area; sq++)
+        {
+            var def = _state.TileAt(sq).Def;
+            bool labelled = !def.IsDefault && def.Id is not ("wall" or "slippery");
+            if (labelled && !_tileLabels.ContainsKey(sq))
+            {
+                var label = MakeLabel(def.Name, 19, new Color("e8f0ff"));
+                _hud.AddChild(label);
+                _tileLabels[sq] = label;
+            }
+            else if (!labelled && _tileLabels.Remove(sq, out var gone)) gone.QueueFree();
+            if (labelled) _tileLabels[sq].Text = def.Name;
+        }
+    }
+
+    /// <summary>Keeps the badges over their pieces and the tile names at the front edge of their squares.</summary>
+    private void PlaceLabels()
+    {
+        if (_hud == null || !_hud.IsInsideTree()) return;
+        var scale = _hud.Size / GetViewport().GetVisibleRect().Size;
+        foreach (var (id, badge) in _badges)
+        {
+            if (!_pieces.TryGetValue(id, out var node) || !IsInstanceValid(node)) { badge.Visible = false; continue; }
+            var at = _camera.UnprojectPosition(node.Position + Vector3.Up * 2.1f) * scale;
+            badge.Visible = badge.Text.Length > 0;
+            badge.Position = at - new Vector2(badge.Size.X / 2, badge.Size.Y);
+        }
+        foreach (var (sq, label) in _tileLabels)
+        {
+            var at = _camera.UnprojectPosition(Center(sq) + new Vector3(0, 0, Cell * 0.42f)) * scale;
+            label.Position = at - new Vector2(label.Size.X / 2, 0);
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private Vector3 Center(int sq) => new(
+        (_state.FileOf(sq) - (_state.Width - 1) * 0.5f) * Cell, 0,
+        ((_state.Height - 1) * 0.5f - _state.RankOf(sq)) * Cell);
+
+    private static Label MakeLabel(string text, int size, Color color)
+    {
+        var label = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore };
+        label.AddThemeFontSizeOverride("font_size", size);
+        label.AddThemeColorOverride("font_color", color);
+        label.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
+        label.AddThemeConstantOverride("outline_size", 7);
+        return label;
+    }
+
+    private static StandardMaterial3D Translucent(Color color, float emission) => new()
+    {
+        AlbedoColor = color,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        Roughness = 0.2f,
+        EmissionEnabled = emission > 0,
+        Emission = new Color(color.R, color.G, color.B),
+        EmissionEnergyMultiplier = emission,
+    };
+
+
+    private SignalAwaiter Wait(double seconds) => ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+}
