@@ -22,6 +22,9 @@ const STYLES := "res://assets/pieces/wood_hd/styles/"
 ## "grain" (boxwood/rosewood), "plastic", "cel" (outlined), "marble", "metal" (brass/pewter),
 ## "porcelain" (white/cobalt).
 @export_enum("wood", "grain", "plastic", "cel", "marble", "metal", "porcelain") var style := "wood"
+## The fat build (a Bouncer's): a pot belly with fat rolls and a double chin, and a puffed-out
+## head (meshes/<kind>_body_fat and _head_fat).
+@export var fat := false
 ## Visual layers for the piece's meshes; set_render_layers() changes them later.
 @export_flags_3d_render var render_layers := 1
 
@@ -57,14 +60,15 @@ func _ready() -> void:
 	var base_type: String = base_kind if base_kind in KINDS else piece_kind
 	seat_height = SEATS[body_type]
 	_module(self, base_type + "_base", true)
-	_module(self, body_type + "_body", false)
+	var build := "_fat" if fat else ""
+	_module(self, body_type + "_body" + build, false)
 	head = Node3D.new()
 	head.name = "Head"
 	head.position.y = seat_height
 	add_child(head)
-	_module(head, head_type + "_head", false)
+	_module(head, head_type + "_head" + build, false)
 	_foot = (load(MESHES + base_type + "_base.res") as Mesh).get_aabb().size.x * 0.5
-	_height = seat_height + (load(MESHES + head_type + "_head.res") as Mesh).get_aabb().end.y
+	_height = seat_height + (load(MESHES + head_type + "_head" + build + ".res") as Mesh).get_aabb().end.y
 	_make_shadow()
 
 

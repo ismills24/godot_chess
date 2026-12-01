@@ -201,12 +201,18 @@ public class CaptureAbilityTests
     // ------------------------------------------------------------------ Bouncer
 
     [Fact]
-    public void Bouncer_knocks_the_target_one_square_back_and_takes_its_square()
+    public void Bouncer_knocks_the_target_one_square_back_then_destroys_it()
     {
         var s = Setup("4k3/8/8/8/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance));
-        Play(s, "a1a4");
+        var pawn = Must(s, "a4");
+        var facts = Play(s, "a1a4").Trace!.AllFacts.ToList();
+        Assert.False(pawn.IsOnBoard);
+        Assert.Null(s.PieceAt(Sq(s, "a5")));
         AssertPiece(s, "a4", StandardPieces.Rook, Side.White);
-        AssertPiece(s, "a5", StandardPieces.Pawn, Side.Black);
+        // The knock happens before the death: the pawn moves to a5, then dies there.
+        int moved = facts.FindIndex(f => f.Kind == FactKinds.Moved && f.Piece == pawn && f.To == Sq(s, "a5"));
+        int died = facts.FindIndex(f => f.Kind == FactKinds.Died && f.Piece == pawn);
+        Assert.True(moved >= 0 && died > moved);
     }
 
     [Fact]
@@ -214,33 +220,67 @@ public class CaptureAbilityTests
     {
         // The prototype sent the pawn as far again as the rook travelled (a4 + 3 = a7) and destroyed the rook there.
         var s = Setup("4k3/r7/8/8/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance));
+        var pawn = Must(s, "a4");
         Play(s, "a1a4");
-        AssertPiece(s, "a5", StandardPieces.Pawn, Side.Black);
+        Assert.False(pawn.IsOnBoard);
         AssertPiece(s, "a7", StandardPieces.Rook, Side.Black);
         AssertPiece(s, "a4", StandardPieces.Rook, Side.White);
     }
 
+    [Theory]
+    [InlineData("b1c3", "d3")] // up two, right one: knocked right
+    [InlineData("b1d2", "d3")] // right two, up one: knocked up
+    [InlineData("d4c2", "b2")] // down two, left one: knocked left
+    [InlineData("d4b5", "b6")] // left two, up one: knocked up
+    public void Bouncing_knight_knocks_the_target_along_the_last_leg_of_its_L(string move, string knockedTo)
+    {
+        string from = move[..2], to = move[2..];
+        var s = Setup("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+        s.Place(StandardPieces.Knight, Side.White, Sq(s, from));
+        var target = s.Place(StandardPieces.Pawn, Side.Black, Sq(s, to));
+        var behind = s.Place(StandardPieces.Bishop, Side.Black, Sq(s, knockedTo));
+        s.GrantAbility(Must(s, from), BouncerAbility.Instance);
+        s.ClearHistory();
+        var facts = Play(s, move).Trace!.AllFacts.ToList();
+        Assert.Contains(facts, f => f.Kind == FactKinds.Moved && f.Piece == target && f.To == Sq(s, knockedTo));
+        Assert.False(target.IsOnBoard);
+        Assert.False(behind.IsOnBoard);
+        AssertPiece(s, to, StandardPieces.Knight, Side.White);
+    }
+
     [Fact]
-    public void Bouncer_destroys_an_enemy_on_the_square_behind_and_gets_the_kill()
+    public void Bouncer_destroys_both_the_target_and_an_enemy_behind_it_and_gets_both_kills()
     {
         var s = Setup("4k3/8/8/n7/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance), ("a1", PredatorAbility.Instance));
         var knight = Must(s, "a5");
+        var pawn = Must(s, "a4");
         Play(s, "a1a4");
         Assert.False(knight.IsOnBoard);
-        AssertPiece(s, "a5", StandardPieces.Pawn, Side.Black);
-        AssertPiece(s, "a4", StandardPieces.Queen, Side.White); // Predator: rook → queen for the kill
+        Assert.False(pawn.IsOnBoard);
+        Assert.Null(s.PieceAt(Sq(s, "a5")));
+        AssertPiece(s, "a4", StandardPieces.Queen, Side.White); // Predator: rook → queen
     }
 
-    [Theory]
-    [InlineData("p3k3/8/8/8/8/8/8/R3K3 w - - 0 1", "a1a8")]  // target on the edge
-    [InlineData("4k3/8/8/N7/p7/8/8/R3K3 w - - 0 1", "a1a4")] // friendly piece behind
-    public void Bouncer_captures_normally_when_the_target_cannot_be_knocked_back(string fen, string move)
+    [Fact]
+    public void Bouncer_destroys_a_friendly_piece_behind_the_target_too()
     {
-        var s = Setup(fen, ("a1", BouncerAbility.Instance));
-        var target = s.PieceAt(Sq(s, move[2..]))!;
-        Play(s, move);
+        var s = Setup("4k3/8/8/N7/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance));
+        var ally = Must(s, "a5");
+        var pawn = Must(s, "a4");
+        Play(s, "a1a4");
+        Assert.False(ally.IsOnBoard);
+        Assert.False(pawn.IsOnBoard);
+        AssertPiece(s, "a4", StandardPieces.Rook, Side.White);
+    }
+
+    [Fact]
+    public void Bouncer_captures_normally_when_the_target_is_on_the_edge()
+    {
+        var s = Setup("p3k3/8/8/8/8/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance));
+        var target = Must(s, "a8");
+        Play(s, "a1a8");
         Assert.False(target.IsOnBoard);
-        AssertPiece(s, move[2..], StandardPieces.Rook, Side.White);
+        AssertPiece(s, "a8", StandardPieces.Rook, Side.White);
     }
 
     [Fact]
@@ -256,70 +296,74 @@ public class CaptureAbilityTests
     }
 
     [Fact]
-    public void Legacy_bouncer_map_captures_normally_because_its_own_king_is_behind_the_target()
+    public void Legacy_bouncer_map_knocks_the_target_into_its_own_king()
     {
-        // Rook b1 takes d1; e1 holds the white king, so there's no bounce. The prototype bounced to f1 instead.
+        // Rook b1 takes d1; e1 holds the white king, which the knocked rook now crushes.
         var s = LoadLegacy("bouncer test.json");
         Assert.True(Must(s, "b1").HasAbility(BouncerAbility.Instance));
         Game.BeginGame(s);
+        var king = Must(s, "e1");
+        var target = Must(s, "d1");
         Play(s, "b1d1");
+        Assert.False(king.IsOnBoard);
+        Assert.False(target.IsOnBoard);
         AssertPiece(s, "d1", StandardPieces.Rook, Side.White);
-        AssertPiece(s, "f1", StandardPieces.Rook, Side.Black);
-        AssertPiece(s, "e1", StandardPieces.King, Side.White);
-        Assert.Equal(5, Enumerable.Range(0, s.Area).Count(sq => s.PieceAt(sq) != null));
     }
 
     [Fact]
-    public void Bounced_exploding_target_does_not_explode_but_one_bounced_into_does()
+    public void Bounced_exploding_target_explodes_where_it_lands()
     {
-        var push = Setup("4k3/8/8/8/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance), ("a4", ExplodingAbility.Instance));
-        Play(push, "a1a4");
-        AssertPiece(push, "a5", StandardPieces.Pawn, Side.Black);
-        AssertPiece(push, "a4", StandardPieces.Rook, Side.White);
-
-        var into = Setup("4k3/8/8/n7/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance), ("a5", ExplodingAbility.Instance));
-        var rook = Must(into, "a1");
-        var pawn = Must(into, "a4");
-        Play(into, "a1a4");
-        Assert.False(rook.IsOnBoard); // the knight blew up next to its new square
-        Assert.False(pawn.IsOnBoard);
+        // Pawn a4 is knocked to a5 and explodes there: the knight on b6 and the bouncer on a4 die with it.
+        var s = Setup("4k3/8/1n6/8/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance), ("a4", ExplodingAbility.Instance));
+        var rook = Must(s, "a1");
+        var knight = Must(s, "b6");
+        Play(s, "a1a4");
+        Assert.False(rook.IsOnBoard);
+        Assert.False(knight.IsOnBoard);
+        Assert.Null(s.PieceAt(Sq(s, "a5")));
     }
 
     [Fact]
     public void Guardian_does_not_stop_a_bounce()
     {
-        // Under the target: it isn't captured, so the guardian stays. Under the piece bounced into: not a move capture.
+        // Neither death is a move capture, so guardians under either square stay unused.
         var s = Setup("4k3/8/8/n7/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance));
         s.SetTile(Sq(s, "a4"), GuardianTile.Instance);
         s.SetTile(Sq(s, "a5"), GuardianTile.Instance);
         s.ClearHistory();
+        var pawn = Must(s, "a4");
+        var knight = Must(s, "a5");
         Play(s, "a1a4");
         AssertPiece(s, "a4", StandardPieces.Rook, Side.White);
-        AssertPiece(s, "a5", StandardPieces.Pawn, Side.Black);
+        Assert.False(pawn.IsOnBoard);
+        Assert.False(knight.IsOnBoard);
         Assert.Same(GuardianTile.Instance, s.TileAt(Sq(s, "a4")).Def);
         Assert.Same(GuardianTile.Instance, s.TileAt(Sq(s, "a5")).Def);
     }
 
     [Fact]
-    public void Scapegoat_saving_the_piece_bounced_into_blocks_the_whole_bounce()
+    public void Scapegoat_saving_the_piece_bounced_into_blocks_the_knock_but_the_target_still_dies()
     {
         var s = Setup("4k3/8/1b6/n7/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance), ("b6", ScapegoatAbility.Instance));
         var goat = Must(s, "b6");
+        var pawn = Must(s, "a4");
         Play(s, "a1a4");
         Assert.False(goat.IsOnBoard);
+        Assert.False(pawn.IsOnBoard);
         AssertPiece(s, "a5", StandardPieces.Knight, Side.Black);
-        AssertPiece(s, "a4", StandardPieces.Pawn, Side.Black);
+        Assert.Null(s.PieceAt(Sq(s, "a4")));
         AssertPiece(s, "a1", StandardPieces.Rook, Side.White);
     }
 
     [Fact]
-    public void Frozen_target_is_knocked_back_and_stays_frozen()
+    public void Frozen_target_is_knocked_back_and_dies()
     {
         var s = Setup("4k3/8/8/8/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance));
-        s.GrantAbility(Must(s, "a4"), FrozenAbility.Instance, 3);
+        var pawn = Must(s, "a4");
+        s.GrantAbility(pawn, FrozenAbility.Instance, 3);
         s.ClearHistory();
         Play(s, "a1a4");
-        Assert.True(Must(s, "a5").HasAbility(FrozenAbility.Instance));
+        Assert.False(pawn.IsOnBoard);
     }
 
     [Fact]

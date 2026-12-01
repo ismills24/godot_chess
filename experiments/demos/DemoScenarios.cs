@@ -64,9 +64,9 @@ public static class DemoScenarios
             "5k/n5/p5/6/6/R4K w - - 0 1", Grant(("a1", PiercingAbility.Instance)),
             new DemoStep[] { new("a1a4", "The rook attacks the pawn, leaps it and takes the knight behind."), new("f6e6") }),
 
-        new("bouncer", "abilities", "Bouncer", "Knocks its target one square back; an enemy it's knocked into is destroyed.",
-            "5k/n5/p5/6/6/R4K w - - 0 1", Grant(("a1", BouncerAbility.Instance)),
-            new DemoStep[] { new("a1a4", "The pawn is bounced into the knight, which is destroyed."), new("f6e6") }),
+        new("bouncer", "abilities", "Bouncer", "Knocks its target one square along its last step, then destroys it, and whatever it hits.",
+            "5k/6/6/2pb2/6/1N3K w - - 0 1", Grant(("b1", BouncerAbility.Instance)),
+            new DemoStep[] { new("b1c3", "Up two, then right: the pawn is knocked right into the bishop. Both die.", 1.4), new("f6e6") }),
 
         new("phantom", "abilities", "Phantom", "Its sliding moves pass straight through friendly pieces.",
             "5k/n5/6/6/P5/R4K w - - 0 1", Grant(("a1", PhantomAbility.Instance)),

@@ -2,7 +2,11 @@ extends SceneTree
 ## Bakes the high-resolution wood set: the same shapes as assets/pieces/wood (its lathe
 ## profiles and carved head distance fields, from wood_shapes.gd), as smooth triangle meshes
 ## instead of splat clouds. Writes meshes/<kind>_<module>.res.
-## Run: Godot --headless --path . --script res://assets/pieces/wood_hd/bake_wood_hd.gd
+## Also bakes each kind's fat build (meshes/<kind>_body_fat.res and <kind>_head_fat.res, worn
+## by a piece with the Bouncer ability): a pot belly with fat rolls and a double chin, and the
+## carved head puffed out, from the slim head already baked.
+## Run: Godot --headless --path . --script res://assets/pieces/wood_hd/bake_wood_hd.gd [-- kinds] [fat]
+## ("fat" alone rebakes only the fat builds.)
 
 const Shapes = preload("res://assets/pieces/wood/wood_shapes.gd")
 const OUT := "res://assets/pieces/wood_hd/meshes/"
@@ -19,14 +23,19 @@ const HEAD_SIZE := Vector3(1.04, 1.36, 1.04)
 
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	var only := OS.get_cmdline_user_args()
+	var only := Array(OS.get_cmdline_user_args())
+	var fat_only := "fat" in only
+	only.erase("fat")
 	for kind: String in Shapes.KINDS:
 		if not only.is_empty() and not kind in only:
 			continue
 		var started := Time.get_ticks_msec()
-		_save(_lathe(_base_profile(kind)), kind + "_base")
-		_save(_lathe(_body_profile(kind), 0.19), kind + "_body")
-		_save(_head(kind), kind + "_head")
+		if not fat_only:
+			_save(_lathe(_base_profile(kind)), kind + "_base")
+			_save(_lathe(_body_profile(kind), 0.19), kind + "_body")
+			_save(_head(kind), kind + "_head")
+		_save(_fat_body(kind), kind + "_body_fat")
+		_save(_fat_head(kind), kind + "_head_fat")
 		print("[wood_hd] %s baked in %.1f s" % [kind, (Time.get_ticks_msec() - started) / 1000.0])
 	quit()
 
@@ -53,6 +62,151 @@ func _body_profile(kind: String) -> Array:
 	var profile: Array = Shapes.body_profile(r, Shapes.SEATS[kind])
 	profile.push_front(Vector2(r * 0.86, 0.11))
 	return profile
+
+
+## The fat body: the same foot and neck, but a pot belly that swells out over the plinth's
+## edge a third of the way up, sagging fat rolls round it (two, three on the tall pieces, one
+## on the knight's short body) that hang lower and fold deeper in front than behind, and a
+## thick double chin under the head instead of the slim collar bead. Front is +Z, the way a
+## piece faces its own player.
+func _fat_body(kind: String) -> ArrayMesh:
+	const NECK = 0.185
+	const AROUND_FAT := 96
+	var r: float = Shapes.RADII[kind]
+	var seat: float = Shapes.SEATS[kind]
+	var bottom := 0.145
+	var collar := seat - 0.1
+	var belly := r * 1.14
+	var shoulder := NECK + 0.065
+	var peak := 0.3
+	var height := collar - bottom
+	var rolls := 1 if height < 0.4 else (2 if height < 0.8 else 3)
+	# The rolls hang over the lower belly; above them the chest eases into the chin.
+	var roll_top := 0.62 if rolls > 1 else 0.7
+	var roll_bottom := 0.06
+	# Rings: [radius, height, t] (t < 0 for rings the rolls leave alone).
+	var rings := [[r * 0.86, 0.11, -1.0], [r * 0.9, bottom, -1.0]]
+	var steps := 150
+	for i in range(1, steps + 1):
+		var t := float(i) / steps
+		var radius: float
+		if t < peak:
+			radius = lerpf(r * 0.9, belly, sin(PI * 0.5 * t / peak))
+		else:
+			radius = shoulder + (belly - shoulder) * pow(cos(PI * 0.5 * (t - peak) / (1.0 - peak)), 0.8)
+		rings.append([radius, lerpf(bottom, collar, t), t])
+	# The double chin: a fat roll bulging out under the head, tucked in at the seat.
+	var chin_steps := 24
+	for i in range(1, chin_steps + 1):
+		var u := float(i) / chin_steps
+		var bulge := sin(PI * pow(u, 0.75))
+		var radius := lerpf(shoulder, NECK, smoothstep(0.55, 1.0, u)) + 0.075 * bulge
+		rings.append([radius, lerpf(collar, seat, u), -1.0])
+	rings.append([NECK, seat, -1.0])
+	var grid := []
+	for ring: Array in rings:
+		var row := PackedVector3Array()
+		var row_wear := PackedColorArray()
+		for step in AROUND_FAT:
+			var angle := TAU * step / AROUND_FAT
+			var front := 0.5 + 0.5 * sin(angle)  # 1 at +Z, 0 at -Z
+			var radius: float = ring[0]
+			var cavity := 0.0
+			var t: float = ring[2]
+			if t >= 0.0:
+				# Where this ring falls between the creases; the creases sag lower in front.
+				var sag := 0.035 * front + 0.012 * sin(angle * 3.0 + 1.3)
+				var u := (t + sag - roll_bottom) / (roll_top - roll_bottom) * rolls
+				if u > 0.0 and u < rolls:
+					var local := u - floorf(u)
+					var depth := 0.06 + 0.07 * front
+					# A roll swells low (it hangs) and folds in sharply at each crease.
+					var swell := sin(PI * pow(local, 0.65))
+					radius *= 1.0 - depth * (1.0 - swell)
+					cavity = pow(1.0 - swell, 3.0)
+			row.append(Vector3(radius * cos(angle), ring[1], radius * sin(angle)))
+			row_wear.append(Color(0, clampf(cavity * 1.2, 0, 1), 0, 1))
+		grid.append([row, row_wear])
+	var positions := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var count := grid.size()
+	for i in count:
+		var row: PackedVector3Array = grid[i][0]
+		var below: PackedVector3Array = grid[maxi(i - 1, 0)][0]
+		var above: PackedVector3Array = grid[mini(i + 1, count - 1)][0]
+		for step in AROUND_FAT:
+			var along := above[step] - below[step]
+			var around := row[(step + 1) % AROUND_FAT] - row[(step + AROUND_FAT - 1) % AROUND_FAT]
+			var normal := around.cross(along).normalized()
+			var outward := Vector3(row[step].x, 0, row[step].z)
+			if normal.dot(outward) < 0.0:
+				normal = -normal
+			positions.append(row[step])
+			normals.append(normal)
+			var wear: Color = grid[i][1][step]
+			if i == 0:
+				wear.g = maxf(wear.g, 0.8)
+			colors.append(wear)
+	for i in count - 1:
+		for step in AROUND_FAT:
+			var a := i * AROUND_FAT + step
+			var b := i * AROUND_FAT + (step + 1) % AROUND_FAT
+			var c := a + AROUND_FAT
+			var d := b + AROUND_FAT
+			indices.append_array([a, c, b, b, c, d])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = positions
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return _outward(mesh)
+
+
+## The fat head: the slim head's mesh puffed out sideways, most round its lower half. The
+## knight gets thick cheeks and a fat neck with two rolls in it.
+func _fat_head(kind: String) -> ArrayMesh:
+	var slim := load(OUT + kind + "_head.res") as ArrayMesh
+	var arrays := slim.surface_get_arrays(0)
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	const E = 0.002
+	for i in positions.size():
+		var p := positions[i]
+		var s := _fat_head_scale(kind, p.y)
+		var ds := (_fat_head_scale(kind, p.y + E) - _fat_head_scale(kind, p.y - E)) / (2.0 * E)
+		positions[i] = Vector3(p.x * s.x, p.y, p.z * s.y)
+		# Normals go through the inverse transpose of the stretch.
+		var n := normals[i]
+		var nx := n.x / s.x
+		var nz := n.z / s.y
+		normals[i] = Vector3(nx, n.y - p.x * ds.x * nx - p.z * ds.y * nz, nz).normalized()
+	arrays[Mesh.ARRAY_VERTEX] = positions
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var clean := []
+	clean.resize(Mesh.ARRAY_MAX)
+	for slot in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_INDEX]:
+		clean[slot] = arrays[slot]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, clean)
+	return _outward(mesh)
+
+
+## How much the fat head is stretched at height `y`: (across x, across z).
+func _fat_head_scale(kind: String, y: float) -> Vector2:
+	if kind == "knight":
+		var neck := exp(-pow((y - 0.32) / 0.28, 2.0))
+		var rolls := 0.0
+		for c: float in [0.2, 0.4]:
+			rolls += exp(-pow((y - c) / 0.025, 2.0))
+		var across := 1.0 + 0.22 * neck - 0.06 * rolls
+		return Vector2(across, 1.45 * (1.0 + 0.12 * neck - 0.08 * rolls))
+	var puff := 1.0 + 0.16 * exp(-pow((y - 0.3) / 0.3, 2.0))
+	return Vector2(puff, puff)
 
 
 ## A surface of revolution from `profile` (radius, height) points. Wear goes in the vertex

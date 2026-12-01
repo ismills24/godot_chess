@@ -51,4 +51,23 @@ internal static class CaptureRewrite
         int x = board.FileOf(target) + dx, y = board.RankOf(target) + dy;
         return board.InBounds(x, y) ? board.Sq(x, y) : -1;
     }
+
+    /// <summary>
+    /// The square a Bouncer knocks its target into: one step along the last leg of the attack. For straight and
+    /// diagonal attacks that is <see cref="SquareBehind"/>. For a leaper's L (any vector that is neither) the
+    /// piece is taken to travel its long leg first, then its short leg, so the knock follows the short leg: a
+    /// knight going up two then right one knocks the target right. -1 when that square is off the board.
+    /// </summary>
+    public static int KnockSquare(IBoardView board, int from, int target)
+    {
+        int dx = board.FileOf(target) - board.FileOf(from);
+        int dy = board.RankOf(target) - board.RankOf(from);
+        if (dx != 0 && dy != 0 && Math.Abs(dx) != Math.Abs(dy))
+        {
+            if (Math.Abs(dx) > Math.Abs(dy)) dx = 0;
+            else dy = 0;
+        }
+        int x = board.FileOf(target) + Math.Sign(dx), y = board.RankOf(target) + Math.Sign(dy);
+        return board.InBounds(x, y) ? board.Sq(x, y) : -1;
+    }
 }

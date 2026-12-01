@@ -22,11 +22,27 @@ public sealed record ArmySpec
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Pieces { get; init; }
 
+    /// <summary>
+    /// Pieces (ids or aliases, repeats allowed) bought right after the minimum pawns, before anything random,
+    /// e.g. ["knight", "bishop"]. With a budget that they and the pawns use up exactly, the army is fixed.
+    /// Left out of JSON when null, so older run states keep their hashes.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? RequiredPieces { get; init; }
+
     /// <summary>Abilities the budget may buy (ids). Null = every ability in the catalog.</summary>
     public IReadOnlyList<string>? Abilities { get; init; }
 
     /// <summary>If set, the most valuable non-royal piece gets one of these for free (the player's starting perk).</summary>
     public IReadOnlyList<string>? StartingAbilities { get; init; }
+
+    /// <summary>
+    /// Pieces (ids or aliases) that may carry the starting ability, e.g. the bartender's Bouncer goes on a knight
+    /// or bishop. When set, one of them is bought first (right after the minimum pawns), and the starting ability
+    /// goes on the most valuable one in the army. Left out of JSON when null, so older run states keep their hashes.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? StartingAbilityPieces { get; init; }
 }
 
 /// <summary>One battle: board size, enemy army budget and which AI plays it.</summary>
@@ -74,7 +90,8 @@ public sealed record EncounterSet
     /// <summary>Piece ids named anywhere in the set that the catalog doesn't have.</summary>
     public IReadOnlyList<string> UnknownPieces(Content.Catalog catalog) =>
         new[] { Player }.Concat(Encounters.Select(e => e.Enemy))
-            .SelectMany(a => a.Pieces ?? Array.Empty<string>())
+            .SelectMany(a => (a.Pieces ?? Array.Empty<string>()).Concat(a.StartingAbilityPieces ?? Array.Empty<string>())
+                .Concat(a.RequiredPieces ?? Array.Empty<string>()))
             .Where(id => catalog.FindPiece(id) == null)
             .Distinct()
             .ToList();

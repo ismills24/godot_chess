@@ -230,7 +230,7 @@ is settled like any other.
 | Exploding, Revenant | Trigger | `PieceDied(self)` |
 | ChronoCapture, Predator | Trigger | `Killed(source = self)` |
 | Scapegoat, Guardian, Fog | Modifier | Prevent |
-| Piercing, Bouncer | Modifier | Redirect (own capture proposals only) |
+| Piercing, Bouncer | Modifier | Redirect (own capture proposals only). Bouncer also triggers on its own knock's `Moved`/`Collided` → `Destroy` the knocked piece |
 | Fire, Freeze tiles | Trigger | `Moved`/`Spawned` onto this square, `TurnEnded` |
 | Slippery tile | Trigger | `Moved` onto this square → `Move` one more step in the direction travelled (unit step of the move). Jumps (`Moved` with `Jump`: a knight's L, Piercing's leap) don't slide; single steps and pushes do. No slide into pieces, walls, landing-blocked squares or off the board |
 | Wall tile | Trigger | `Moved` onto this square → `ChangeTile(standard)` |

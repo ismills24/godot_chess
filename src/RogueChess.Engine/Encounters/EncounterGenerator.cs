@@ -26,6 +26,9 @@ public static class EncounterGenerator
     /// A king (if requested, outside the budget), the minimum pawns, then random affordable pieces until the
     /// piece budget is spent; then random affordable abilities on random pieces until the ability budget is
     /// spent; then, if <see cref="ArmySpec.StartingAbilities"/> is set, one of those on the most valuable piece.
+    /// <see cref="ArmySpec.RequiredPieces"/> are bought right after the pawns.
+    /// With <see cref="ArmySpec.StartingAbilityPieces"/>, a carrier is bought right after the pawns and only
+    /// those pieces can get the starting ability.
     /// </summary>
     public static List<ArmyPiece> GenerateArmy(ArmySpec spec, Catalog catalog, ulong seed)
     {
@@ -51,6 +54,28 @@ public static class EncounterGenerator
 
         var buyable = catalog.Pieces.Where(p => !p.IsRoyal && p.Value > 0 && (allowed == null || allowed.Contains(p)))
             .OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
+
+        foreach (var def in (spec.RequiredPieces ?? Array.Empty<string>()).Select(catalog.FindPiece).OfType<PieceDef>())
+        {
+            if (def.IsRoyal || def.Value > budget) continue;
+            Add(def);
+            budget -= def.Value;
+        }
+
+        // The starting ability's carrier comes first, so the budget can't be spent without buying one.
+        var carriers = spec.StartingAbilityPieces?.Select(catalog.FindPiece).OfType<PieceDef>().ToHashSet();
+        if (carriers != null && spec.StartingAbilities is { Count: > 0 })
+        {
+            var affordable = carriers.Where(p => !p.IsRoyal && p.Value <= budget)
+                .OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
+            if (affordable.Count > 0)
+            {
+                var pick = affordable[rng.Next(affordable.Count)];
+                Add(pick);
+                budget -= pick.Value;
+            }
+        }
+
         while (budget > 0)
         {
             var affordable = buyable.Where(p => p.Value <= budget).ToList();
@@ -78,7 +103,8 @@ public static class EncounterGenerator
             var starting = AbilityPool(spec.StartingAbilities, catalog);
             int strongest = -1;
             for (int i = 0; i < defs.Count; i++)
-                if (!defs[i].IsRoyal && (strongest < 0 || defs[i].Value > defs[strongest].Value)) strongest = i;
+                if (!defs[i].IsRoyal && (carriers == null || carriers.Contains(defs[i]))
+                    && (strongest < 0 || defs[i].Value > defs[strongest].Value)) strongest = i;
             var options = strongest < 0 ? new List<AbilityDef>() : starting.Where(a => !abilities[strongest].Contains(a)).ToList();
             if (options.Count > 0) abilities[strongest].Add(options[rng.Next(options.Count)]);
         }

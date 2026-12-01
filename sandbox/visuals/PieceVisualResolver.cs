@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
+using RogueChess.Engine.Content.Abilities;
 using RogueChess.Engine.Core;
 using Side = RogueChess.Engine.Core.Side;
 
@@ -18,7 +19,8 @@ public sealed record PieceVisualRecipe
     public float YawDegrees { get; init; }
 }
 
-public sealed record ResolvedPieceVisual(PieceVisualRecipe? Recipe, bool Dark, string Symbol);
+/// <summary>A resolved piece's look; <paramref name="Fat"/> is the fat build a Bouncer wears.</summary>
+public sealed record ResolvedPieceVisual(PieceVisualRecipe? Recipe, bool Dark, string Symbol, bool Fat = false);
 
 public sealed class PieceVisualResolver
 {
@@ -40,5 +42,5 @@ public sealed class PieceVisualResolver
 
     public ResolvedPieceVisual Resolve(Piece piece) => new(
         _recipes.GetValueOrDefault(piece.Def.Id), piece.Side == Side.Black,
-        char.ToUpperInvariant(piece.Def.Symbol).ToString());
+        char.ToUpperInvariant(piece.Def.Symbol).ToString(), piece.HasAbility(BouncerAbility.Instance));
 }

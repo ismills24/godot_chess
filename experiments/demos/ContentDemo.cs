@@ -6,6 +6,7 @@ using Godot;
 using GodotChess.Sandbox;
 using GodotChess.Sandbox.Visuals;
 using RogueChess.Engine.Content;
+using RogueChess.Engine.Content.Abilities;
 using RogueChess.Engine.Core;
 using RogueChess.Engine.Notation;
 using RogueChess.Engine.Resolution;
@@ -143,14 +144,22 @@ public partial class ContentDemo : Node3D
         double busy = 0;
         bool capture = wave.Facts.Any(f => f.Kind == FactKinds.Moved) && wave.Facts.Any(f => f.Kind == FactKinds.Died && f.Cause != Causes.Ranged);
         var blasts = new HashSet<int>();
+        // A Bouncer knight walking its L lands first; everything else this wave (the knock, the hit) waits for it.
+        double lead = wave.Facts.Any(f => f.Kind == FactKinds.Moved && IsBouncerL(f)) ? 0.55 : 0;
         foreach (var f in wave.Facts)
         {
             switch (f.Kind)
             {
                 case FactKinds.Moved when _pieces.TryGetValue(f.Piece!.Id, out var node):
                     int dx = Math.Abs(_state.FileOf(f.From) - _state.FileOf(f.To)), dy = Math.Abs(_state.RankOf(f.From) - _state.RankOf(f.To));
-                    if (f.Jump || dx * dy == 2) Hop(node, Center(f.To)); else Slide(node, Center(f.To));
-                    busy = Math.Max(busy, 0.5);
+                    if (IsBouncerL(f))
+                    {
+                        LeapL(node, f.From, f.To);
+                        busy = Math.Max(busy, 0.75);
+                        break;
+                    }
+                    if (f.Jump || dx * dy == 2) Hop(node, Center(f.To), lead); else Slide(node, Center(f.To), lead);
+                    busy = Math.Max(busy, lead + 0.5);
                     break;
                 case FactKinds.Collided when _pieces.TryGetValue(f.Piece!.Id, out var node):
                     Bump(node, Center(f.To));
@@ -170,6 +179,7 @@ public partial class ContentDemo : Node3D
                         delay = 0.1;
                     }
                     else if (capture) delay = 0.32;
+                    delay += lead;
                     Die(node, delay, f.Cause == "burned");
                     busy = Math.Max(busy, delay + 0.6);
                     break;
@@ -210,18 +220,43 @@ public partial class ContentDemo : Node3D
         return node;
     }
 
-    private void Hop(Node3D node, Vector3 to)
+    private bool IsBouncerL(in Fact f)
+    {
+        int dx = Math.Abs(_state.FileOf(f.From) - _state.FileOf(f.To)), dy = Math.Abs(_state.RankOf(f.From) - _state.RankOf(f.To));
+        return dx * dy == 2 && f.Piece!.Def == StandardPieces.Knight && f.Piece.HasAbility(BouncerAbility.Instance);
+    }
+
+    private void Hop(Node3D node, Vector3 to, double delay = 0)
     {
         var t = CreateTween();
+        if (delay > 0) t.TweenInterval(delay);
         var mid = (node.Position + to) / 2 + Vector3.Up * 0.8f;
-        t.TweenProperty(node, "position", mid, 0.22).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+        t.TweenProperty(node, "position", mid, 0.22).From(node.Position).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
         t.TweenProperty(node, "position", to, 0.22).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
     }
 
-    private void Slide(Node3D node, Vector3 to)
+    /// <summary>A Bouncer knight walks its L: the long leg, then the short leg (the way its knock goes), hopping each.</summary>
+    private void LeapL(Node3D node, int from, int to)
+    {
+        int dx = _state.FileOf(to) - _state.FileOf(from), dy = _state.RankOf(to) - _state.RankOf(from);
+        int corner = Math.Abs(dx) > Math.Abs(dy) ? _state.Sq(_state.FileOf(to), _state.RankOf(from)) : _state.Sq(_state.FileOf(from), _state.RankOf(to));
+        Vector3 a = Center(from), b = Center(corner), c = Center(to);
+        var t = CreateTween();
+        t.TweenMethod(Callable.From<float>(k =>
+        {
+            float first = 2f / 3f;
+            float leg = k < first ? k / first : (k - first) / (1 - first);
+            var at = k < first ? a.Lerp(b, leg) : b.Lerp(c, leg);
+            node.Position = at + Vector3.Up * (0.35f * Mathf.Sin(leg * Mathf.Pi));
+        }), 0f, 1f, 0.6).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+    }
+
+    private void Slide(Node3D node, Vector3 to, double delay = 0)
     {
         float time = 0.22f + 0.07f * node.Position.DistanceTo(to) / Cell;
-        CreateTween().TweenProperty(node, "position", to, Math.Min(time, 0.5f)).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.InOut);
+        var t = CreateTween();
+        if (delay > 0) t.TweenInterval(delay);
+        t.TweenProperty(node, "position", to, Math.Min(time, 0.5f)).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.InOut);
     }
 
     /// <summary>A blocked move: lunge part of the way toward the target and spring back.</summary>

@@ -20,6 +20,8 @@ for style in wood porcelain marble metal plastic grain cel; do
   run --script res://experiments/board/preview_board.gd -- "$(win "$demos/assets/pieces-$style")" "$style"
 done
 run --script res://assets/pieces/wood_hd/preview_wood_hd.gd -- "$(win "$demos/assets/pieces-hd-vs-splat.png")"
+# The fat build every Bouncer wears.
+run --script res://assets/pieces/wood_hd/preview_fat.gd -- "$(win "$demos/assets/pieces-bouncer-fat.png")"
 
 for scene in experiments/wood_set/WoodSetPreview experiments/wood_set/WoodBoardPreview experiments/shop/ShopPreview; do
   name=$(basename "$scene" | sed -E 's/Preview$//; s/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z')

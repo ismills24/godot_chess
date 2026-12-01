@@ -180,18 +180,23 @@ func show_pieces(pieces: Array, animate := true) -> void:
 		var to := square_point(entry["square"])
 		seen[id] = true
 		var holder: Node3D = _live.get(id)
-		if holder and holder.get_meta("symbol") != symbol:
-			# Promoted: the old shape goes, the new one stands where it ends up.
+		# A Bouncer is the fat build of its piece.
+		var fat := _has_badge(entry, "bouncer")
+		if holder and (holder.get_meta("symbol") != symbol or holder.get_meta("fat", false) != fat):
+			# Promoted (or gained or lost Bouncer): the old shape goes, the new one stands where it ends up.
 			var from := holder.position
 			holder.queue_free()
-			holder = _piece(self, from, symbol)
+			holder = _piece(self, from, symbol, fat)
 			_live[id] = holder
 		if not holder:
-			holder = _piece(self, to, symbol)
+			holder = _piece(self, to, symbol, fat)
 			_live[id] = holder
 		_set_badges(holder, entry.get("badges", []))
 		if holder.position.distance_to(to) > 0.001:
-			_slide(holder, to, symbol.to_lower() == "n", animate)
+			if symbol.to_lower() == "n" and _has_badge(entry, "bouncer"):
+				_leap_l(holder, to, animate)
+			else:
+				_slide(holder, to, symbol.to_lower() == "n", animate)
 	for id: int in _live.keys():
 		if not seen.has(id):
 			var holder: Node3D = _live[id]
@@ -393,6 +398,32 @@ func _slide(holder: Node3D, to: Vector3, hop: bool, animate: bool) -> void:
 		0.0, 1.0, MOVE_SECONDS)
 
 
+## A Bouncer knight walks its L: the long leg, then the short leg (the way its knock goes),
+## hopping a little over each leg. Any other move falls back to the plain hop.
+func _leap_l(holder: Node3D, to: Vector3, animate: bool) -> void:
+	var from := holder.position
+	var d := to - from
+	if not animate or is_zero_approx(d.x) or is_zero_approx(d.z) or is_equal_approx(absf(d.x), absf(d.z)):
+		_slide(holder, to, true, animate)
+		return
+	var corner := from + (Vector3(d.x, 0, 0) if absf(d.x) > absf(d.z) else Vector3(0, 0, d.z))
+	var first := from.distance_to(corner) / (from.distance_to(corner) + corner.distance_to(to))
+	var lift := 0.05
+	var tween := holder.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(func(t: float) -> void:
+		var leg := t / first if t < first else (t - first) / (1.0 - first)
+		var at := from.lerp(corner, leg) if t < first else corner.lerp(to, leg)
+		holder.position = at + Vector3(0, lift * sin(leg * PI), 0),
+		0.0, 1.0, MOVE_SECONDS * 1.6)
+
+
+static func _has_badge(entry: Dictionary, id: String) -> bool:
+	for badge: Dictionary in entry.get("badges", []):
+		if badge.get("id", "") == id:
+			return true
+	return false
+
+
 func _make_materials() -> void:
 	if _chosen:
 		return
@@ -431,11 +462,13 @@ static func _see_through(material: StandardMaterial3D, alpha: float) -> Standard
 
 ## One piece standing at `at` (the board surface under its foot), built under its own node
 ## (returned) so it can be moved. The pieces are the high-resolution maple and walnut
-## set (assets/pieces/wood_hd), scaled from its 1.45-unit squares to this board's.
-func _piece(parent: Node3D, at: Vector3, symbol: String) -> Node3D:
+## set (assets/pieces/wood_hd), scaled from its 1.45-unit squares to this board's; `fat` is
+## its fat build (a Bouncer's).
+func _piece(parent: Node3D, at: Vector3, symbol: String, fat := false) -> Node3D:
 	var holder := Node3D.new()
 	holder.position = at
 	holder.set_meta("symbol", symbol)
+	holder.set_meta("fat", fat)
 	parent.add_child(holder)
 	var light := symbol == symbol.to_upper()
 	# Anything that isn't one of the six standard pieces stands as a pawn.
@@ -444,6 +477,7 @@ func _piece(parent: Node3D, at: Vector3, symbol: String) -> Node3D:
 	model.set("piece_kind", WOOD_KINDS[kind])
 	model.set("dark_wood", not light)
 	model.set("style", piece_style)
+	model.set("fat", fat)
 	model.render_layers = _piece_layers
 	model.scale = Vector3.ONE * (square / WOOD_SQUARE)
 	# The wood knight faces +X; turn it to look across the board at the other side.

@@ -42,6 +42,7 @@ public static class PieceVisualAssembler
             model.Set("head_kind", recipe.Head);
             model.Set("dark_wood", visual.Dark);
             model.Set("style", PieceStyle);
+            model.Set("fat", visual.Fat);
         }
 
         if (model != null && recipe != null && float.IsFinite(recipe.Scale) && recipe.Scale > 0

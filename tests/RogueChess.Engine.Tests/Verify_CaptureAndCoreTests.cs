@@ -237,57 +237,61 @@ public class Verify_CaptureAndCoreTests
         var s = Setup("8/8/8/k7/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance));
         var line = new Line(s);
         line.Play("a1a4");
-        AssertPiece(s, "a5", StandardPieces.Pawn, Side.Black);
+        Assert.Null(s.PieceAt(Sq(s, "a5")));
         AssertPiece(s, "a4", StandardPieces.Rook, Side.White);
         Assert.Equal(GameOutcome.WhiteWins, s.Rules.Evaluate(s));
         line.Unwind();
     }
 
     [Fact]
-    public void Bouncer_cannot_kill_a_king_it_hits_the_king_is_only_knocked_back()
+    public void Bouncer_hitting_the_king_knocks_it_back_and_kills_it()
     {
         var s = Setup("8/8/8/8/k7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance));
         var line = new Line(s);
         line.Play("a1a4");
-        AssertPiece(s, "a5", StandardPieces.King, Side.Black);
+        Assert.Null(s.PieceAt(Sq(s, "a5")));
         AssertPiece(s, "a4", StandardPieces.Rook, Side.White);
-        Assert.Equal(GameOutcome.Ongoing, s.Rules.Evaluate(s));
+        Assert.Equal(GameOutcome.WhiteWins, s.Rules.Evaluate(s));
         line.Unwind();
     }
 
     [Fact]
-    public void Bouncer_knocking_a_pawn_onto_its_last_rank_promotes_it()
+    public void Bouncer_knocking_a_pawn_onto_its_last_rank_kills_it_before_it_promotes()
     {
-        // The prototype's Pawn promoted after any MoveEvent onto its last rank, a knock-back included.
         var s = Setup("R3k3/8/8/8/8/8/p7/7K w - - 0 1", ("a8", BouncerAbility.Instance));
         var pawn = Must(s, "a2");
         var line = new Line(s);
         line.Play("a8a2");
-        Assert.Equal(Sq(s, "a1"), pawn.Square);
-        Assert.Same(StandardPieces.Queen, pawn.Def);
+        Assert.False(pawn.IsOnBoard);
+        Assert.Same(StandardPieces.Pawn, pawn.Def);
         AssertPiece(s, "a2", StandardPieces.Rook, Side.White);
         line.Unwind();
     }
 
     [Fact]
-    public void B5_bouncing_knight_knocks_the_target_one_diagonal_step()
+    public void B5_bouncing_knight_knocks_the_target_one_step_along_its_last_leg()
     {
+        // b1c3 is up two, right one: the pawn goes right to d3 (not d5, the prototype's full L again).
         var s = Setup("4k3/8/8/8/8/2p5/8/1N2K3 w - - 0 1", ("b1", BouncerAbility.Instance));
+        var pawn = Must(s, "c3");
         var line = new Line(s);
-        line.Play("b1c3");
+        var facts = line.Play("b1c3").Trace!.AllFacts.ToList();
         AssertPiece(s, "c3", StandardPieces.Knight, Side.White);
-        AssertPiece(s, "d4", StandardPieces.Pawn, Side.Black); // not d5 (the prototype's full L again)
+        Assert.Contains(facts, f => f.Kind == FactKinds.Moved && f.Piece == pawn && f.To == Sq(s, "d3"));
+        Assert.False(pawn.IsOnBoard);
         line.Unwind();
     }
 
     [Fact]
-    public void Bouncer_target_is_not_destroyed_so_its_scapegoat_neighbour_stays()
+    public void Scapegoat_next_to_the_knocked_target_dies_in_its_place()
     {
+        // The pawn lands on a5, next to the Scapegoat knight on b4, which dies for it.
         var s = Setup("4k3/8/8/8/pn6/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance), ("b4", ScapegoatAbility.Instance));
+        var goat = Must(s, "b4");
         var line = new Line(s);
         line.Play("a1a4");
+        Assert.False(goat.IsOnBoard);
         AssertPiece(s, "a5", StandardPieces.Pawn, Side.Black);
-        AssertPiece(s, "b4", StandardPieces.Knight, Side.Black);
         AssertPiece(s, "a4", StandardPieces.Rook, Side.White);
         line.Unwind();
     }
@@ -297,9 +301,10 @@ public class Verify_CaptureAndCoreTests
     {
         var s = Setup("4k3/8/8/8/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance));
         Tile(s, WallTile.Instance, "a5");
+        var pawn = Must(s, "a4");
         var line = new Line(s);
         line.Play("a1a4");
-        AssertPiece(s, "a5", StandardPieces.Pawn, Side.Black);
+        Assert.False(pawn.IsOnBoard);
         Assert.True(s.TileAt(Sq(s, "a5")).Def.IsDefault);
         line.Unwind();
     }
@@ -312,30 +317,31 @@ public class Verify_CaptureAndCoreTests
             var s = Setup("4k3/8/8/q7/p7/8/8/R3K3 w - - 0 1", ("a1", BouncerAbility.Instance));
             Tile(s, tile, "a5");
             var queen = Must(s, "a5");
+            var pawn = Must(s, "a4");
             var line = new Line(s);
             line.Play("a1a4");
             Assert.False(queen.IsOnBoard);
-            AssertPiece(s, "a5", StandardPieces.Pawn, Side.Black);
+            Assert.False(pawn.IsOnBoard);
             line.Unwind();
         }
     }
 
     [Fact]
-    public void Bounced_into_kill_feeds_a_predator_bouncer_but_a_plain_bounce_does_not()
+    public void Both_bounce_kills_feed_a_predator_bouncer()
     {
         var s = Setup("4k3/8/8/q7/p7/8/8/R3K3 w - - 0 1", ("a1", PredatorAbility.Instance), ("a1", BouncerAbility.Instance));
         var rook = Must(s, "a1");
         var line = new Line(s);
         line.Play("a1a4");
-        Assert.Equal(1, Kills(rook));
+        Assert.Equal(2, Kills(rook));
         Assert.Same(StandardPieces.Queen, rook.Def);
         line.Unwind();
 
         var plain = Setup("4k3/8/8/8/p7/8/8/R3K3 w - - 0 1", ("a1", PredatorAbility.Instance), ("a1", BouncerAbility.Instance));
         var rook2 = Must(plain, "a1");
         new Line(plain).Play("a1a4");
-        Assert.Equal(0, Kills(rook2));
-        Assert.Same(StandardPieces.Rook, rook2.Def);
+        Assert.Equal(1, Kills(rook2));
+        Assert.Same(StandardPieces.Queen, rook2.Def);
     }
 
     [Fact]
@@ -352,10 +358,11 @@ public class Verify_CaptureAndCoreTests
         foreach (var order in orders)
         {
             var s = Setup("r3k3/8/8/8/P7/8/8/4K3 b - - 0 1", order.Select(a => ("a8", a)).ToArray());
+            var pawn = Must(s, "a4");
             var line = new Line(s);
             line.Play("a8a4");
             AssertPiece(s, "a4", StandardPieces.Rook, Side.Black);
-            AssertPiece(s, "a3", StandardPieces.Pawn, Side.White);
+            Assert.False(pawn.IsOnBoard);
             string board = string.Join(",", s.PiecesOnBoard().OrderBy(p => p.Square).Select(p => $"{p.Square}{p.Def.Symbol}{p.Side}"));
             reference ??= board;
             Assert.Equal(reference, board);

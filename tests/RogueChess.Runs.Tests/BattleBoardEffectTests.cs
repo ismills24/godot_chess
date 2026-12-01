@@ -88,4 +88,45 @@ public class BattleBoardEffectTests
         Assert.NotNull(effects);
         Assert.Contains("RandomTiles", effects![0].GetProperty("effect").GetProperty("type").GetString());
     }
+
+    [Fact]
+    public void The_bartenders_army_has_three_pawns_no_queens_or_rooks_and_one_bouncer_on_a_knight_or_bishop()
+    {
+        string dir = System.AppContext.BaseDirectory;
+        while (!System.IO.File.Exists(System.IO.Path.Combine(dir, "run", "prototype.json"))) dir = System.IO.Path.GetDirectoryName(dir)!;
+        var definition = RunJson.Read<RunDefinition>(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "run", "prototype.json")));
+        var inn = definition.Encounters.Single(e => e.Id == "hanging-pawn");
+        var enemy = RunJson.Decode<BattleParameters>(inn.Parameters).Enemy;
+        for (ulong seed = 0; seed < 200; seed++)
+        {
+            var army = RogueChess.Engine.Encounters.EncounterGenerator.GenerateArmy(enemy, Catalog, seed);
+            Assert.True(army.Count(p => p.Def.IsPawn) >= 3);
+            Assert.DoesNotContain(army, p => p.Def == StandardPieces.Queen || p.Def == StandardPieces.Rook);
+            var powered = army.Where(p => p.Abilities.Count > 0).ToList();
+            var bouncer = Assert.Single(powered);
+            Assert.Equal("bouncer", Assert.Single(bouncer.Abilities).Id);
+            Assert.True(bouncer.Def == StandardPieces.Knight || bouncer.Def == StandardPieces.Bishop);
+        }
+    }
+
+    [Fact]
+    public void Every_prototype_encounter_gives_you_a_king_four_pawns_a_knight_and_a_bishop_with_no_abilities()
+    {
+        string dir = System.AppContext.BaseDirectory;
+        while (!System.IO.File.Exists(System.IO.Path.Combine(dir, "run", "prototype.json"))) dir = System.IO.Path.GetDirectoryName(dir)!;
+        var definition = RunJson.Read<RunDefinition>(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "run", "prototype.json")));
+        var battles = definition.Encounters.Where(e => e.Parameters.ValueKind == JsonValueKind.Object && e.Parameters.TryGetProperty("player", out _)).ToList();
+        Assert.Equal(7, battles.Count);
+        foreach (var encounter in battles)
+        {
+            var player = RunJson.Decode<BattleParameters>(encounter.Parameters).Player;
+            for (ulong seed = 0; seed < 50; seed++)
+            {
+                var army = RogueChess.Engine.Encounters.EncounterGenerator.GenerateArmy(player, Catalog, seed);
+                var kinds = army.Select(p => p.Def.Id).OrderBy(id => id).ToList();
+                Assert.Equal(new[] { "bishop", "king", "knight", "pawn", "pawn", "pawn", "pawn" }, kinds);
+                Assert.All(army, p => Assert.Empty(p.Abilities));
+            }
+        }
+    }
 }

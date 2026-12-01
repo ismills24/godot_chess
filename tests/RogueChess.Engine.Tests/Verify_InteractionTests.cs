@@ -178,35 +178,22 @@ public class Verify_InteractionTests
 
     // ------------------------------------------------------------------ capture rewrites x tiles
 
-    [Fact]
-    public void Bouncer_knocks_a_piece_onto_fire_and_it_catches_fire()
+    [Theory]
+    [InlineData("fire")]
+    [InlineData("slippery")]
+    public void Bouncer_knocks_a_piece_onto_a_live_tile_and_it_dies_there(string tile)
     {
         var s = Rogue("4k3/8/8/8/n7/8/8/R3K3 w - - 0 1");
         Grant(s, "a1", BouncerAbility.Instance);
-        s.SetTile(Sq(s, "a5"), FireTile.Instance);
+        s.SetTile(Sq(s, "a5"), tile == "fire" ? FireTile.Instance : SlipperyTile.Instance);
         var knight = Must(s, "a4");
         s.ClearHistory();
 
         Play(s, "a1a4");
 
-        Assert.Same(knight, At(s, "a5"));
-        Assert.True(knight.HasAbility(OnFireAbility.Instance));
-        Assert.Same(StandardPieces.Rook, Must(s, "a4").Def);
-    }
-
-    [Fact]
-    public void Bouncer_knocks_a_piece_onto_slippery_and_it_slides_on()
-    {
-        var s = Rogue("4k3/8/8/8/n7/8/8/R3K3 w - - 0 1");
-        Grant(s, "a1", BouncerAbility.Instance);
-        s.SetTile(Sq(s, "a5"), SlipperyTile.Instance);
-        var knight = Must(s, "a4");
-        s.ClearHistory();
-
-        Play(s, "a1a4");
-
-        Assert.Same(knight, At(s, "a6"));
+        Assert.False(knight.IsOnBoard); // the death wins over catching fire or sliding on
         Assert.Null(At(s, "a5"));
+        Assert.Null(At(s, "a6"));
         Assert.Same(StandardPieces.Rook, Must(s, "a4").Def);
     }
 
@@ -240,7 +227,7 @@ public class Verify_InteractionTests
 
         Play(s, "a1a4");
 
-        Assert.Same(knight, At(s, "a5"));
+        Assert.False(knight.IsOnBoard);
         Assert.Same(dead, TombTile.Entombed(s, Sq(s, "a5")));
     }
 

@@ -47,8 +47,14 @@ public partial class InnMatch : Node
     private static readonly BattleParameters PreviewBattle = new()
     {
         Width = 6, Height = 6,
-        Player = new() { PieceValue = 10, MinimumPawns = 2, StartingAbilities = new[] { "exploding", "phantom", "predator" } },
-        Enemy = new() { PieceValue = 8, MinimumPawns = 2, AbilityValue = 2 },
+        // Your army: king, 4 pawns, a knight and a bishop (10 points), no abilities.
+        Player = new() { PieceValue = 10, MinimumPawns = 4, RequiredPieces = new[] { "knight", "bishop" } },
+        // The bartender: no queens or rooks, one Bouncer on a knight or bishop, no other abilities.
+        Enemy = new()
+        {
+            PieceValue = 8, MinimumPawns = 3, Pieces = new[] { "pawn", "knight", "bishop" },
+            StartingAbilities = new[] { "bouncer" }, StartingAbilityPieces = new[] { "knight", "bishop" },
+        },
         BoardEffects = new() { System.Text.Json.JsonDocument.Parse(BeerSpill).RootElement.Clone() },
     };
     /// <summary>The bartender's beer spill (same as the inn encounter in run/prototype.json).</summary>
@@ -114,7 +120,7 @@ public partial class InnMatch : Node
             var badges = new Godot.Collections.Array<Godot.Collections.Dictionary>();
             foreach (var ability in p.Abilities)
                 badges.Add(new Godot.Collections.Dictionary { ["code"] = BoardView.BadgeCode(ability.Def.Id, ability.Def.Name),
-                    ["color"] = BoardView.BadgeColor(ability.Def.Id).Lightened(0.35f), ["name"] = ability.Def.Name });
+                    ["color"] = BoardView.BadgeColor(ability.Def.Id).Lightened(0.35f), ["name"] = ability.Def.Name, ["id"] = ability.Def.Id });
             list.Add(new Godot.Collections.Dictionary { ["id"] = p.Id, ["square"] = p.Square, ["badges"] = badges,
                 ["symbol"] = (p.Side == Side.White ? char.ToUpperInvariant(p.Def.Symbol) : char.ToLowerInvariant(p.Def.Symbol)).ToString() });
         }
