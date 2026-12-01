@@ -65,6 +65,9 @@ static func head_distance(p: Vector3, kind: String) -> float:
             d = ellipsoid(p - Vector3(0, 0.35, 0), Vector3(0.255, 0.43, 0.255))
             var slit := (p - Vector3(0.13, 0.64, 0)).rotated(Vector3.FORWARD, -0.65)
             d = maxf(d, -box(slit, Vector3(0.028, 0.18, 0.36)))
+            # A little cross on top of the mitre: a short stem through a narrow bar.
+            d = minf(d, box(p - Vector3(0, 0.85, 0), Vector3(0.024, 0.1, 0.024)) - 0.006)
+            d = minf(d, box(p - Vector3(0, 0.89, 0), Vector3(0.075, 0.022, 0.024)) - 0.006)
         "queen":
             var profile = [Vector2(0, 0), Vector2(0.19, 0), Vector2(0.33, 0.39),
                 Vector2(0.34, 0.44), Vector2(0.12, 0.56), Vector2(0, 0.56)]
