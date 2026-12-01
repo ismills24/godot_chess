@@ -17,6 +17,12 @@ func _init() -> void:
 func _go() -> void:
 	root.size = Vector2i(1600, 900)
 	_start = Time.get_ticks_usec()
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--shadow-quality="):
+			# What the soft shadow filter costs in compile time (project.godot has 3, ultra).
+			var quality := int(argument.get_slice("=", 1))
+			RenderingServer.positional_soft_shadow_filter_set_quality(quality)
+			RenderingServer.directional_soft_shadow_filter_set_quality(quality)
 	if "--offscreen" in OS.get_cmdline_user_args():
 		# Leave out everything never on screen from the stool or the board view.
 		var warmup = load("res://common/shader_warmup.gd")

@@ -103,6 +103,58 @@ static func warm(root: Node, progress := Callable()) -> void:
 	Engine.max_fps = cap
 
 
+## Every material a warmed scene drew with, held for the rest of the session.
+static var _kept := {}
+## Names of the scenes kept so far.
+static var _warmed := {}
+
+
+## Whether the scene called `name` was warmed and kept earlier this session, so its shaders are
+## still compiled and a new build of it can be shown straight away.
+static func warmed(name: String) -> bool:
+	return _warmed.has(name)
+
+
+## Holds on to every material under `root` (3D and 2D) for the rest of the session. The
+## Compatibility renderer frees a shader's compiled programs as soon as the last material using
+## it goes, so without this every visit to a scene compiles them all over again; with it, the
+## next build of the scene finds its shaders already compiled. Call once it has been drawn;
+## warmed(name) then answers true.
+static func keep(root: Node, name: String) -> void:
+	_warmed[name] = true
+	var window := root.get_tree().root
+	if not window.tree_exiting.is_connected(_release):
+		# Let go at quit, so Godot doesn't report them as leaked.
+		window.tree_exiting.connect(_release)
+	for node in [root] + root.find_children("*", "", true, false):
+		if node is GeometryInstance3D:
+			var mesh := node as GeometryInstance3D
+			for material: Material in [mesh.material_override, mesh.material_overlay]:
+				_hold(material)
+			for key: Variant in _materials_of(mesh):
+				if key is Material:
+					_hold(key)
+		elif node is CanvasItem:
+			_hold((node as CanvasItem).material)
+		elif node is WorldEnvironment:
+			var environment := (node as WorldEnvironment).environment
+			if environment and environment.sky:
+				_hold(environment.sky.sky_material)
+		if node is GPUParticles3D:
+			_hold((node as GPUParticles3D).process_material)
+
+
+static func _release() -> void:
+	_kept.clear()
+	_warmed.clear()
+
+
+static func _hold(material: Material) -> void:
+	while material and not _kept.has(material):
+		_kept[material] = true
+		material = material.next_pass
+
+
 ## What decides a mesh's shaders: its materials (or its class, for meshes with none of their own).
 static func _materials_of(mesh: GeometryInstance3D) -> Array:
 	if mesh.material_override:

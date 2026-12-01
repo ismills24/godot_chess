@@ -2,6 +2,8 @@ extends Node3D
 
 const AlleyWorld := preload("res://menu/alley_world.gd")
 const MenuSign := preload("res://menu/menu_sign.gd")
+const ShaderWarmup := preload("res://common/shader_warmup.gd")
+const INN_SCENE := "res://inn/Inn.tscn"
 const GAME_SCENE := "res://sandbox/Sandbox.tscn"
 const RUN_SCENE := "res://run/Run.tscn"
 const SETTINGS_FILE := "user://menu_settings.cfg"
@@ -21,6 +23,8 @@ var _selected := 0
 var _pressed := -1
 var _previous_fps_cap := 0
 var _base_fov := 46.0
+## The inn being built behind its cover at launch, to compile its shaders (see _prewarm_inn).
+var _prewarming: Node
 
 
 func _ready() -> void:
@@ -51,6 +55,22 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_frame_alley)
 	_frame_alley()
 	_show_home()
+	_prewarm_inn()
+
+
+## The inn's shaders take the Compatibility renderer about 40 s to get ready, and that can only
+## happen on the render thread, freezing whatever is on screen. So it's done once at launch,
+## behind the inn's own "Preparing the night" card, instead of when you first walk into the inn:
+## ShaderWarmup keeps them for the rest of the session and every visit then opens at once.
+func _prewarm_inn() -> void:
+	if ShaderWarmup.warmed("inn") or "--no-prewarm" in OS.get_cmdline_user_args():
+		return
+	_prewarming = (load(INN_SCENE) as PackedScene).instantiate()
+	_prewarming.set("prewarm", true)
+	_prewarming.connect("prewarmed", func() -> void:
+		_prewarming.queue_free()
+		_prewarming = null)
+	add_child(_prewarming)
 
 
 func _exit_tree() -> void:
@@ -81,6 +101,8 @@ func _pick_plaque(screen_at: Vector2) -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _prewarming:
+		return
 	if event is InputEventMouseMotion:
 		var hit := _pick_plaque(event.position)
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hit >= 0 else Input.CURSOR_ARROW)

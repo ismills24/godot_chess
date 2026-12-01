@@ -11,6 +11,8 @@ const InnMatch := preload("res://inn/InnMatch.cs")
 const SharpLayer := preload("res://common/sharp_layer.gd")
 const RunClock := preload("res://common/run_clock.gd")
 const ShaderWarmup := preload("res://common/shader_warmup.gd")
+## The inn's name with ShaderWarmup.
+const INN := "inn"
 const MENU_SCENE := "res://menu/MainMenu.tscn"
 const SETTINGS_FILE := "user://menu_settings.cfg"
 const FPS_CAP := 60
@@ -40,6 +42,11 @@ const MUG_LIP := Vector3(0, 0.27, 0)
 const BEER_TILE := "slippery"
 
 @export var skip_intro := false
+## Built only to compile the inn's shaders ahead of time (main menu, at launch): warms up behind
+## its cover, emits prewarmed, and goes no further. The owner frees it.
+var prewarm := false
+
+signal prewarmed
 
 @onready var _stage: SubViewport = $Stage
 @onready var _camera: Camera3D = $Stage/Camera
@@ -130,6 +137,9 @@ func _ready() -> void:
 	await _warm_up()
 	if not is_inside_tree():
 		return
+	if prewarm:
+		prewarmed.emit()
+		return
 	if intro:
 		_watching = true
 		_bartender.served.connect(_on_served)
@@ -150,6 +160,8 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if prewarm:
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if _playing:
@@ -205,6 +217,10 @@ func _on_served() -> void:
 ## seconds of stalls through the intro and again as play begins; done here, the intro and the
 ## game then run smoothly.
 func _warm_up() -> void:
+	if ShaderWarmup.warmed(INN) and not prewarm:
+		# Already compiled this session (at launch, or an earlier visit): nothing to wait for.
+		_sharp.hold(_board)
+		return
 	_build_cover()
 	await ShaderWarmup.warm(_stage, func(done: float) -> void: _cover_bar.value = done * 0.9)
 	if not is_inside_tree():
@@ -226,6 +242,8 @@ func _warm_up() -> void:
 	await RenderingServer.frame_post_draw
 	if not is_inside_tree():
 		return
+	# So the next visit this session finds them compiled.
+	ShaderWarmup.keep(self, INN)
 	_board.dry_beer([7 % squares], false)
 	_board.mark(-1, [], [], [])
 	_show_tiles()
@@ -252,7 +270,7 @@ func _build_cover() -> void:
 	font.font_names = PackedStringArray(["Georgia", "Liberation Serif", "Noto Serif", "DejaVu Serif"])
 	font.font_weight = 700
 	var title := Label.new()
-	title.text = "THE HANGING PAWN"
+	title.text = "PREPARING THE NIGHT" if prewarm else "THE HANGING PAWN"
 	title.add_theme_font_override("font", font)
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", Color("d8b878"))
