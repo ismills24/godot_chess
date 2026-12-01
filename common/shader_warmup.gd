@@ -16,12 +16,57 @@ extends RefCounted
 
 ## New materials let in per frame.
 const MATERIALS_PER_FRAME := 6
+## Measurement only (experiments/inn_load): camera transforms the scene is ever seen from. When
+## set, meshes outside all of them are hidden for good before warming, to time what they cost.
+static var measure_views: Array[Transform3D] = []
+static var measure_hidden := 0
+
+
+static func _hide_unseen(root: Node) -> void:
+	var camera := root.get_viewport().get_camera_3d()
+	var shot := camera.transform
+	var fov := camera.fov
+	# A little wider than the real shots, for the eyes following him as he moves.
+	camera.fov = minf(fov * 1.3, 120.0)
+	var frustums := []
+	for view in measure_views + [shot]:
+		camera.transform = view
+		frustums.append(camera.get_frustum())
+	camera.transform = shot
+	camera.fov = fov
+	for found in root.find_children("*", "GeometryInstance3D", true, false):
+		var mesh := found as GeometryInstance3D
+		if not mesh.is_visible_in_tree():
+			continue
+		var box := mesh.global_transform * mesh.get_aabb()
+		var seen := false
+		for planes: Array[Plane] in frustums:
+			if _box_in(box, planes):
+				seen = true
+				break
+		if not seen:
+			mesh.visible = false
+			measure_hidden += 1
+
+
+static func _box_in(box: AABB, planes: Array[Plane]) -> bool:
+	for plane in planes:
+		var outside := true
+		for corner in 8:
+			if not plane.is_point_over(box.get_endpoint(corner)):
+				outside = false
+				break
+		if outside:
+			return false
+	return true
 
 
 ## Shows `root`'s meshes back a few new materials per frame, calling `progress` with 0..1 as it
 ## goes. Returns (await it) once every mesh is back and has been drawn.
 static func warm(root: Node, progress := Callable()) -> void:
 	var tree := root.get_tree()
+	if not measure_views.is_empty():
+		_hide_unseen(root)
 	# No frame cap while it runs: the frames between compiles needn't wait on the clock.
 	var cap := Engine.max_fps
 	Engine.max_fps = 0
