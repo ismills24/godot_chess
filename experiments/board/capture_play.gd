@@ -17,6 +17,9 @@ func _go() -> void:
 	var scene: Node = load(args[0]).instantiate()
 	scene.set("skip_intro", true)
 	root.add_child(scene)
+	# Past any opening cover (the inn compiles its shaders behind one) until play has begun.
+	while scene.get("_playing") == false:
+		await process_frame
 	for frame in 75:
 		await process_frame
 	if args.size() > 3 and args[3] == "reach":

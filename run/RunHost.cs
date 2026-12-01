@@ -231,18 +231,24 @@ public partial class RunHost : Control
             GD.PrintErr(e);
         }
     }
+    /// <summary>The run clock as m:ss (rounded up, so 0:00 only when it has run out).</summary>
+    public static string RunClockText(long ms)
+    {
+        long seconds = (Math.Max(0, ms) + 999) / 1000;
+        return $"{seconds / 60}:{seconds % 60:00}";
+    }
     public void ShowWorld()
     {
         if (Session == null) { ShowLobby(); return; }
         var state = Session.State;
         if (state.Phase == RunPhase.Encounter) { ShowCurrent(); return; }
         // Prepare only reachable encounters, not the whole map. Simulation is untouched.
-        foreach (var next in state.Encounters.Where(e => e.Status != EncounterStatus.Completed &&
+        foreach (var next in state.Encounters.Where(e => (e.Status != EncounterStatus.Completed || e.Replayable) &&
                      Math.Max(Math.Abs(state.X - e.Definition.X), Math.Abs(state.Y - e.Definition.Y)) == 1))
             if (_presentations.TryGetValue(next.Definition.Kind, out var presentation) && presentation.ScenePath is { } path)
                 RequestScene(path);
-        var page = Page("The district", state.Phase == RunPhase.Ended
-            ? "The night's encounters are complete." : "Move one square in any direction. Capture an encounter to enter.");
+        var page = Page("The district", state.OutOfTime ? "Your time is up. The night is over."
+            : state.Phase == RunPhase.Ended ? "The night's encounters are complete." : "Move one square in any direction. Capture an encounter to enter.");
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 32);
         page.AddChild(row);
@@ -257,7 +263,10 @@ public partial class RunHost : Control
                 var encounter = state.Encounters.SingleOrDefault(e => e.Definition.X == x && e.Definition.Y == y);
                 bool player = state.X == x && state.Y == y;
                 bool completed = encounter?.Status == EncounterStatus.Completed;
-                string name = encounter == null ? "" : completed ? "Cleared" : MapLabels.GetValueOrDefault(encounter.Definition.Kind, "Battle");
+                string label = encounter == null ? "" : MapLabels.GetValueOrDefault(encounter.Definition.Kind, "Battle");
+                // Won encounters can be replayed, harder each time.
+                string name = encounter == null ? "" : encounter.Replayable ? $"{label}\nRematch {encounter.Rematches + 1}"
+                    : completed ? "Cleared" : label;
                 var square = Button(grid, (player ? "YOU" : name) + $"\n{(char)('a' + x)}{y + 1}", () => MoveWorld(targetX, targetY));
                 square.Name = $"Square_{x}_{y}";
                 square.CustomMinimumSize = new Vector2(98, 98);
@@ -273,6 +282,13 @@ public partial class RunHost : Control
         var details = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         details.AddThemeConstantOverride("separation", 14);
         row.AddChild(details);
+        if (state.TimerMs is { } timeLeft)
+        {
+            // The run clock only runs at the board, so here it just shows what's left.
+            var clock = new Label { Text = $"Time left  {RunClockText(timeLeft)}" };
+            clock.AddThemeFontSizeOverride("font_size", 30);
+            details.AddChild(clock);
+        }
         details.AddChild(new Label { Text = $"Seed {Session.Trace.Header.Seed}", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         foreach (var encounter in state.Encounters)
             details.AddChild(new Label { Text = $"{encounter.Definition.Name}\n{(char)('a' + encounter.Definition.X)}{encounter.Definition.Y + 1} · {encounter.Status}" });
@@ -310,8 +326,8 @@ public partial class RunHost : Control
     public void LeaveEncounter()
     {
         if (Session?.State.ActiveEncounterId is not { } id) { ShowWorld(); return; }
-        var result = Session.Execute(RunCommand.Create("battle.resign", new { }, id),
-            (long)Stopwatch.GetElapsedTime(_decisionStart).TotalMilliseconds, Session.Sequence);
+        // Leaving during the intro: you never had a move to make, so the run clock isn't charged.
+        var result = Session.Execute(RunCommand.Create("battle.resign", new { }, id), 0, Session.Sequence);
         NotifyCommit(RunPhase.Encounter, result);
         if (result.Accepted) ShowWorld();
     }

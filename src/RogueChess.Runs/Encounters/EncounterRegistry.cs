@@ -12,6 +12,9 @@ public interface IEncounterHandler
     StatePayload Generate(EncounterDefinition definition, ulong seed);
     void Enter(EncounterContext context);
     void Execute(EncounterContext context, RunCommand command);
+    /// <summary>The definition to generate rematch number <paramref name="round"/> (1 = the first replay after a
+    /// win) from: a harder version of <paramref name="definition"/>. By default the same encounter again.</summary>
+    EncounterDefinition Rematch(EncounterDefinition definition, int round) => definition;
 }
 
 public sealed class EncounterRegistry
@@ -49,11 +52,21 @@ public sealed class EncounterContext
         { State = state; Encounter = encounter; Seed = seed; Cancellation = cancellation; }
     public int Random(string purpose, int maximum) => RunRandom.Next(State, Seed,
         $"encounter/{Encounter.Definition.Id}/{purpose}", maximum);
+    /// <summary>Adds <paramref name="deltaMs"/> to the run clock (negative takes time) because of
+    /// <paramref name="cause"/>, and tells the UI with a <see cref="TimerChanged"/> effect.</summary>
+    public long AdjustTimer(long deltaMs, string cause)
+    {
+        long applied = State.AdjustTimer(deltaMs);
+        if (applied != 0) Effects.Add(new TimerChanged(applied, cause));
+        return applied;
+    }
     public void Complete(string outcome)
     {
         Encounter.Status = EncounterStatus.Completed;
         Encounter.Outcome = outcome;
         State.ActiveEncounterId = null;
-        State.Phase = State.Encounters.All(e => e.Status == EncounterStatus.Completed) ? RunPhase.Ended : RunPhase.Overworld;
+        // Won encounters can be replayed, so the night only ends once every encounter is over and none was won.
+        State.Phase = State.Encounters.All(e => e.Status == EncounterStatus.Completed && !e.Replayable)
+            ? RunPhase.Ended : RunPhase.Overworld;
     }
 }

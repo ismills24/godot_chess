@@ -4,7 +4,10 @@ shader_type spatial;
 // the piece's silhouette away from it, as a tapering streak from the foot: `cast_a` and
 // `cast_b` are (direction x, direction z, length, darkness), set by wood_hd_piece.gd from
 // the lights near the piece. A faint ring round the foot grounds it under any light.
-render_mode blend_mul, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+// Drawn as black with alpha (the same as multiplying by 1 - alpha), not blend_mul: under the
+// Compatibility renderer a blend_mul quad comes out solid black in a viewport with glow on
+// (the inn's stage), which blacked out the whole board under the pieces.
+render_mode blend_mix, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform float foot = 0.5;
 uniform float ground = 0.3;
@@ -34,5 +37,6 @@ void fragment() {
     float d = length(spot) / foot;
     float ring = (1.0 - smoothstep(0.85, 1.35, d)) * ground;
     float dark = max(ring, 1.0 - (1.0 - cast(cast_a, spot)) * (1.0 - cast(cast_b, spot)));
-    ALBEDO = vec3(1.0 - clamp(dark, 0.0, 0.85));
+    ALBEDO = vec3(0.0);
+    ALPHA = clamp(dark, 0.0, 0.85);
 }

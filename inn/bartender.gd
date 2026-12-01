@@ -35,6 +35,8 @@ var _post: Vector3
 var _facing: float
 var _board_target: Vector3
 var _is_ready := false
+## Mid-drink (the drinking arm leads the torso then).
+var _drinking := false
 ## A look over his shoulder at someone coming in: how far he's turned to them.
 var _glance := 0.0
 var _glance_at: Node3D
@@ -175,6 +177,7 @@ func _folded(side: int) -> Vector3:
 func drink(mug: Node3D, slam := false) -> void:
 	var home := mug.get_parent()
 	var arm := 0
+	_drinking = true
 	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	# Reach down to it.
 	tween.tween_property(_torso, "rotation:x", 0.22, 0.5)
@@ -210,7 +213,9 @@ func drink(mug: Node3D, slam := false) -> void:
 	tween.tween_property(_torso, "rotation:x", 0.1, 0.55)
 	tween.parallel().tween_property(_shoulders[arm], "rotation", _folded(arm), 0.55)
 	tween.parallel().tween_property(_elbows[arm], "rotation:x", -1.65, 0.55)
-	tween.tween_callback(func() -> void: drank.emit())
+	tween.tween_callback(func() -> void:
+		_drinking = false
+		drank.emit())
 
 
 ## Unfolds his right arm to reach over his half of the board and back, as he makes his move.
@@ -218,13 +223,16 @@ func reach() -> void:
 	if not _is_ready:
 		return
 	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	# In toward the middle of the board, not straight out at the side of it.
-	tween.tween_property(_torso, "rotation:x", 0.24, 0.3)
-	tween.parallel().tween_property(_shoulders[1], "rotation", Vector3(-0.62, -0.55, 0.0), 0.3)
+	# In toward the middle of the board, not straight out at the side of it. Mid-drink the
+	# drinking arm has the lean, so only this arm moves.
+	tween.tween_property(_shoulders[1], "rotation", Vector3(-0.62, -0.55, 0.0), 0.3)
 	tween.parallel().tween_property(_elbows[1], "rotation:x", -0.6, 0.3)
+	if not _drinking:
+		tween.parallel().tween_property(_torso, "rotation:x", 0.24, 0.3)
 	tween.tween_interval(0.25)
-	tween.tween_property(_torso, "rotation:x", 0.1, 0.45)
-	tween.parallel().tween_property(_shoulders[1], "rotation", _folded(1), 0.45)
+	tween.tween_property(_shoulders[1], "rotation", _folded(1), 0.45)
+	if not _drinking:
+		tween.parallel().tween_property(_torso, "rotation:x", 0.1, 0.45)
 	tween.parallel().tween_property(_elbows[1], "rotation:x", -1.65, 0.45)
 
 

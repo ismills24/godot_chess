@@ -10,6 +10,8 @@ extends Node
 ## draws over everything in the stage, so it is for when the board is in clear view. Anything
 ## that comes between the camera and the board later (an opponent reaching for a piece) is
 ## handed to punch_through(), and the stage shows through the overlay wherever it lies in front.
+## To compile the sharp view's shaders ahead of time (common/shader_warmup.gd), call
+## warm(board) behind a cover, a frame or two before hold(board) puts things back as they were.
 
 ## Visual layer 11.
 const LAYER := 1 << 10
@@ -53,6 +55,7 @@ func setup(stage: SubViewport, stage_camera: Camera3D, display: CanvasItem) -> v
 			if value != null:
 				grade.set_shader_parameter(parameter, value)
 	_overlay.material = grade
+	_overlay.modulate.a = 0.0
 	display.add_sibling(_overlay)
 	# A camera's cull mask filters lights by their layers too: without this the sharp view
 	# draws the pieces unlit. (Lights added to the stage later aren't picked up.)
@@ -65,11 +68,25 @@ func setup(stage: SubViewport, stage_camera: Camera3D, display: CanvasItem) -> v
 ## Fades the chess set's board and pieces in sharp over their pixel versions, then takes them
 ## out of the stage.
 func reveal(chess_set: Node3D, seconds := 0.5) -> void:
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	chess_set.set_play_layers(1 | LAYER)
 	_overlay.modulate.a = 0.0
 	var tween := create_tween()
 	tween.tween_property(_overlay, "modulate:a", 1.0, seconds)
 	tween.tween_callback(func() -> void: chess_set.set_play_layers(LAYER))
+
+
+## Draws the chess set in the sharp view (unseen: the overlay stays clear), so the view's
+## shaders get compiled; follow with hold() once it has been drawn.
+func warm(chess_set: Node3D) -> void:
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	chess_set.set_play_layers(1 | LAYER)
+
+
+## Takes the chess set back out of the sharp view and stops drawing it until reveal().
+func hold(chess_set: Node3D) -> void:
+	chess_set.set_play_layers(1)
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 ## Lets every mesh under `node` (built before this call) cut through the sharp overlay where

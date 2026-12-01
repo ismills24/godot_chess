@@ -1,66 +1,26 @@
 extends Node3D
-## The inn: you stand in the rainy street under THE HANGING PAWN's sign, walk in through the
-## door and down the lane between the long table and the bar, and take a stool at the bar. The
-## bartender brings the board along behind the counter and sets it down in front of you; you
-## watch him do it, hold his eye a moment, then look down at the board and lean in over it to
-## play him: a game of chess on the counter, your White against his Black. Crossing the threshold, the street's cold night
-## gives way to the bar room's warm haze. Rendered at full resolution, graded like the menu's pixel finish.
+## The inn: you're seated on a stool at the bar of THE HANGING PAWN. The bartender turns round
+## with the board and sets it down in front of you, then you lean in over it to play him: a game
+## of chess on the counter, your White against his Black. Rendered at full resolution, graded
+## like the menu's pixel finish.
 
 const InnWorld := preload("res://inn/inn_world.gd")
 const Bartender := preload("res://inn/bartender.gd")
 const ChessSet := preload("res://inn/chess_set.gd")
 const InnMatch := preload("res://inn/InnMatch.cs")
 const SharpLayer := preload("res://common/sharp_layer.gd")
+const RunClock := preload("res://common/run_clock.gd")
+const ShaderWarmup := preload("res://common/shader_warmup.gd")
 const MENU_SCENE := "res://menu/MainMenu.tscn"
 const SETTINGS_FILE := "user://menu_settings.cfg"
 const FPS_CAP := 60
-## The walk in, on the floor (x, z): across the street to the door, inside, down the lane
-## between the long table and the bar, to the stool.
-const WALK_PATH: Array[Vector2] = [
-	Vector2(1.7, 7.4), Vector2(1.1, 4.6), Vector2(0.65, 2.5), Vector2(0.6, 1.3), Vector2(0.6, 0.5),
-	Vector2(0.6, -1.4), Vector2(0.6, -3.1), Vector2(0.6, -3.75), Vector2(0.62, -4.2),
-]
-## A moment in the street taking in the sign before setting off.
-const WALK_START_DELAY := 0.6
-## Standing in the street, the eyes are on the sign over the door.
-const SIGN_LOOK := Vector3(0.6, 2.3, 1.6)
-## The street's night (the menu alley's) and the threshold over which it fades to the room's.
-const NIGHT_FOG := Color(0.106, 0.243, 0.275)
-const NIGHT_FOG_DENSITY := 0.068
-const NIGHT_AMBIENT := Color(0.36, 0.55, 0.64)
-const NIGHT_AMBIENT_ENERGY := 0.21
-const NIGHT_BACKGROUND := Color(0.03, 0.06, 0.07)
-const THRESHOLD := Vector2(0.7, 2.2)
-const WALK_SPEED := 1.25
-## At the end of the path, beside the stool: look down at it, pull it back out from under the
-## counter, then sit, looking up at the bartender's back; he turns round with the board this
-## long after you've sat down.
-const LOOK_AT_STOOL_SECONDS := 1.0
-const PULL_SECONDS := 1.15
-const SIT_SECONDS := 1.5
+## Seated, he turns round with the board this long after the encounter opens.
 const SERVE_AFTER := 0.3
-const STOOL_SEAT := 0.76
-const EYE_HEIGHT := 1.64
-const STRIDE := 0.72
-## The eyes lead the feet: they look at the point this far ahead along the path, so the
-## head turns into each bend a step before the body does, and slightly down at the floor.
-const LOOK_AHEAD := 1.4
-const LOOK_DROP := 0.22
-## Setting off, the eyes leave the sign over this distance.
-const LEAVE_SIGN := 1.6
-## Seated, you watch the bartender bring the board; once it's down you hold his eye a beat,
-## then look down at the board.
-const FACE_HOLD_SECONDS := 0.35
-const TO_BOARD_SECONDS := 0.9
+## Once it's down you lean in over the board to play, looking down on it so every square reads.
+const TO_BOARD_SECONDS := 1.1
 ## How quickly the eyes catch up with him as he moves.
 const FOLLOW_RATE := 5.0
 const PLAY_FROM := Vector3(InnWorld.BAR_STOOL_AT.x - 0.2, 1.62, InnWorld.BAR_STOOL_AT.z)
-const PLAY_AT := Vector3(InnWorld.BAR_BOARD_AT.x, 1.4, InnWorld.BAR_BOARD_AT.z)
-## Looking down at the board, the view closes in on it.
-const PLAY_ZOOM := 0.86
-## Then you lean in over the board to play, looking down on it so every square reads.
-const LEAN_AFTER := 0.25
-const LEAN_SECONDS := 1.1
 ## The play view looks down on the board's centre from PLAY_PITCH degrees (90 straight
 ## down, 0 level), PLAY_DISTANCE away, close enough that the board fills most of the screen.
 const PLAY_PITCH := 65.0
@@ -71,11 +31,9 @@ const LEAN_ZOOM := 0.72
 const AUTOPLAY_ARG := "--inn-autoplay"
 ## How long the bartender's hand takes to get to his piece.
 const REACH_SECONDS := 0.28
-## He drinks whenever the beer-spill board effect fires: a pull from his mug, then he slams it
-## down and beer slops out of it onto the squares that turned Slippery. He starts this long after
-## a move (his hand back from the board after his own, a beat after yours).
-const DRINK_AFTER_HIS_MOVE := 1.0
-const DRINK_AFTER_YOUR_MOVE := 0.5
+## He drinks whenever the beer-spill board effect fires: a pull from his mug with his left hand
+## while his right plays on, then he slams it down and beer slops out of it onto the squares that
+## turned Slippery. The game never waits for it.
 ## The lip of his mug, above where it stands (inn_world.gd builds it at size 2: 0.26 tall).
 const MUG_LIP := Vector3(0, 0.27, 0)
 ## The tile id the beer spill leaves.
@@ -90,25 +48,12 @@ const BEER_TILE := "slippery"
 
 var _previous_fps_cap := 0
 var _base_fov := 50.0
-## Narrows the view for the play shot: 1 while walking in, PLAY_ZOOM once on the board.
+## Narrows the view for the play shot: 1 while watching him serve, LEAN_ZOOM over the board.
 var _zoom := 1.0
 var _reduced_motion := false
-var _walk: Curve3D
-## While seated and watching the bartender: where the eyes are on him.
+## While watching the bartender bring the board: where the eyes are on him.
 var _watching := false
-## Whether the regulars at the bar have looked round at you coming in.
-var _noticed := false
-## Whether the bartender has looked round at you yet, and where along the lane he does.
-var _bartender_noticed := false
-const BARTENDER_GLANCE_Z := -0.3
 var _gaze := Vector3.ZERO
-var _environment: Environment
-var _room_fog: Color
-var _room_fog_density: float
-var _room_fog_height_density: float
-var _room_ambient: Color
-var _room_ambient_energy: float
-var _room_background: Color
 ## The game on the counter, once you've leaned in to play.
 var _match: Node
 var _board: Node3D
@@ -130,6 +75,15 @@ var _last: Array = []
 ## Slippery squares the game already has that he hasn't poured out of his mug yet.
 var _pending_beer: Array = []
 var _drinking := false
+## The board and pieces drawn at full resolution over the pixel stage (common/sharp_layer.gd),
+## set up behind the opening cover and revealed once you lean in to play.
+var _sharp: Node
+## The candle-warm light hung over the board while you play; there from the start (barely lit
+## until play) so the lights reaching the board, and so its shaders, never change.
+var _board_light: OmniLight3D
+## Covers the screen while the scene's shaders compile (see _warm_up).
+var _cover: CanvasLayer
+var _cover_bar: ProgressBar
 
 
 func _ready() -> void:
@@ -153,54 +107,42 @@ func _ready() -> void:
 	_show_tiles()
 	_world.set_reduced_motion(_reduced_motion)
 	_bartender.set_reduced_motion(_reduced_motion)
-	_build_walk()
-	# A private copy: the threshold blend below rewrites it every frame.
-	var world_environment := $Stage/WorldEnvironment as WorldEnvironment
-	_environment = world_environment.environment.duplicate()
-	world_environment.environment = _environment
-	_room_fog = _environment.fog_light_color
-	_room_fog_density = _environment.fog_density
-	_room_fog_height_density = _environment.fog_height_density
-	_room_ambient = _environment.ambient_light_color
-	_room_ambient_energy = _environment.ambient_light_energy
-	_room_background = _environment.background_color
-	_camera.transform = _walk_shot(0.0)
+	_world.player_stool.position = InnWorld.BAR_STOOL_AT
 	get_viewport().size_changed.connect(_frame_stage)
 	_frame_stage()
-	if _reduced_motion or skip_intro:
+	_add_board_light()
+	_sharp = SharpLayer.new()
+	_sharp.setup(_stage, _camera, $Display)
+	add_child(_sharp)
+	# The opponent's arm still shows over the sharp board when it reaches across.
+	_sharp.punch_through(_bartender, _board)
+	var intro := not (_reduced_motion or skip_intro)
+	if intro:
+		# Already on the stool, watching his back; he turns round with the board.
+		_gaze = _bartender.head_position()
+		_camera.transform = _shot(PLAY_FROM, _gaze)
+	else:
 		_bartender.serve(true)
-		_world.player_stool.position = InnWorld.BAR_STOOL_AT
 		_zoom = LEAN_ZOOM
 		_camera.transform = _lean_shot()
 		_frame_stage()
 		_bartender.fold_arms(0.0)
-		_begin_play()
-	else:
+	await _warm_up()
+	if not is_inside_tree():
+		return
+	if intro:
+		_watching = true
 		_bartender.served.connect(_on_served)
-		get_tree().create_timer(WALK_START_DELAY).timeout.connect(_walk_in)
+		get_tree().create_timer(SERVE_AFTER).timeout.connect(_bartender.serve)
+	else:
+		_begin_play()
 
 
 func _process(delta: float) -> void:
-	if not _noticed and _camera.position.z < WALK_PATH[4].y:
-		_noticed = true
-		_world.bar_regulars_glance(_camera)
-	if not _bartender_noticed and _camera.position.z < BARTENDER_GLANCE_Z:
-		_bartender_noticed = true
-		_bartender.glance_at(_camera, 0.9)
 	if _watching:
-		# On the stool, the eyes follow the bartender as he brings the board.
+		# The eyes follow the bartender as he brings the board.
 		_gaze = _gaze.lerp(_bartender.head_position(), 1.0 - exp(-FOLLOW_RATE * delta))
 		_camera.transform = _shot(PLAY_FROM, _gaze)
-	# Out in the street the night is the menu alley's; it gives way to the bar room's haze
-	# as the camera crosses the threshold.
-	var night := smoothstep(THRESHOLD.x, THRESHOLD.y, _camera.position.z)
-	_environment.fog_light_color = _room_fog.lerp(NIGHT_FOG, night)
-	_environment.fog_density = lerpf(_room_fog_density, NIGHT_FOG_DENSITY, night)
-	# Indoors the smoke gathers under the vault; the street has no ceiling to hold it.
-	_environment.fog_height_density = lerpf(_room_fog_height_density, 0.0, night)
-	_environment.ambient_light_color = _room_ambient.lerp(NIGHT_AMBIENT, night)
-	_environment.ambient_light_energy = lerpf(_room_ambient_energy, NIGHT_AMBIENT_ENERGY, night)
-	_environment.background_color = _room_background.lerp(NIGHT_BACKGROUND, night)
 
 
 func _exit_tree() -> void:
@@ -242,87 +184,107 @@ func _frame_stage() -> void:
 	_camera.fov = maxf(_base_fov, rad_to_deg(2.0 * atan(0.75 / maxf(aspect, 0.5)))) * _zoom
 
 
-func _build_walk() -> void:
-	# A smooth floor path through the waypoints (Catmull-Rom handles), ending at the seat.
-	_walk = Curve3D.new()
-	_walk.bake_interval = 0.05
-	var points: Array[Vector3] = []
-	for point in WALK_PATH:
-		points.append(Vector3(point.x, 0, point.y))
-	for k in points.size():
-		var before := points[maxi(k - 1, 0)]
-		var after := points[mini(k + 1, points.size() - 1)]
-		var handle := (after - before) * 0.22
-		_walk.add_point(points[k], -handle, handle)
-
-
-func _walk_in() -> void:
-	var length := _walk.get_baked_length()
-	var tween := create_tween()
-	# Walk at a steady pace with a gentle start.
-	tween.tween_method(func(d: float) -> void: _camera.transform = _walk_shot(d),
-		0.0, length, length / WALK_SPEED).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	# Beside the stool: look down at it where it's tucked under the counter.
-	var standing := _walk_shot(length)
-	var eye := standing.origin
-	var stool := _world.player_stool
-	# Eyes on the stool, not straight down at the floor: aim just past its seat.
-	var seat := func() -> Vector3: return stool.position + Vector3(0.12, STOOL_SEAT + 0.04, 0)
-	var at_stool := _shot(eye, seat.call())
-	tween.tween_method(func(t: float) -> void: _camera.transform = standing.interpolate_with(at_stool, t),
-		0.0, 1.0, LOOK_AT_STOOL_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	# Pull it back out, leaning in to grab it, eyes on it as it comes.
-	var reach := eye + Vector3(0.12, -0.12, 0)
-	tween.tween_property(stool, "position", InnWorld.BAR_STOOL_AT, PULL_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_method(func(t: float) -> void:
-		_camera.transform = _shot(eye.lerp(reach, sin(t * PI)), seat.call()),
-		0.0, 1.0, PULL_SECONDS)
-	# Sit, coming up to face the bar and the bartender's back.
-	tween.tween_method(func(t: float) -> void:
-		var from := _shot(eye, seat.call())
-		var to := _shot(PLAY_FROM, _bartender.head_position())
-		var shot := from.interpolate_with(to, t)
-		# Drop onto the stool rather than glide: a little dip mid-way.
-		shot.origin.y -= 0.12 * sin(t * PI)
-		_camera.transform = shot,
-		0.0, 1.0, SIT_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(func() -> void:
-		_gaze = _bartender.head_position()
-		_watching = true)
-	# A moment watching his back, then he turns round with the board.
-	tween.tween_interval(SERVE_AFTER)
-	tween.tween_callback(_bartender.serve)
-
-
-## Once the board is down: hold his eye a beat, then look down at the board.
+## Once the board is down: look down at it and lean in, and the game begins. He stands back
+## and folds his arms.
 func _on_served() -> void:
+	_watching = false
+	_bartender.fold_arms()
+	var from := _camera.transform
 	var tween := create_tween()
-	tween.tween_interval(FACE_HOLD_SECONDS)
-	tween.tween_callback(func() -> void: _watching = false)
 	tween.tween_method(func(t: float) -> void:
-		_camera.transform = _shot(PLAY_FROM, _gaze).interpolate_with(_shot(PLAY_FROM, PLAY_AT), t)
-		_set_zoom(lerpf(1.0, PLAY_ZOOM, t)),
+		_camera.transform = from.interpolate_with(_lean_shot(), t)
+		_set_zoom(lerpf(1.0, LEAN_ZOOM, t)),
 		0.0, 1.0, TO_BOARD_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	# Lean in over the board, and the game begins. He stands back and folds his arms.
-	tween.tween_interval(LEAN_AFTER)
-	tween.tween_callback(_bartender.fold_arms)
-	tween.tween_method(func(t: float) -> void:
-		_camera.transform = _shot(PLAY_FROM, PLAY_AT).interpolate_with(_lean_shot(), t)
-		_set_zoom(lerpf(PLAY_ZOOM, LEAN_ZOOM, t)),
-		0.0, 1.0, LEAN_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(_begin_play)
+
+
+## Compiles every shader the encounter will use before any of it is seen, behind a cover:
+## the room and the bartender from the stool, then the play view (the board on the counter
+## drawn sharp, a move marked, beer spilled on it). The Compatibility renderer compiles a
+## shader the first time it's drawn, stalling that frame, and for the inn that adds up to
+## seconds of stalls through the intro and again as play begins; done here, the intro and the
+## game then run smoothly.
+func _warm_up() -> void:
+	_build_cover()
+	await ShaderWarmup.warm(_stage, func(done: float) -> void: _cover_bar.value = done * 0.9)
+	if not is_inside_tree():
+		return
+	var shot := _camera.transform
+	var held := _board.transform
+	_board.position = InnWorld.BAR_BOARD_AT
+	_board.rotation.y = -PI * 0.5
+	_camera.transform = _lean_shot()
+	_sharp.warm(_board)
+	var squares: int = _match.Width * _match.Height
+	_board.mark(0, [1, 2], [2], [3, 4], 5 % squares)
+	_board.show_tiles(_match.Tiles() + [{"square": 6 % squares, "name": "", "color": Color.ORCHID}])
+	var beer: Node3D = _board.beer()
+	_board.spill_beer([7 % squares], true, _world.keeper_mug.global_position + MUG_LIP)
+	await beer.settled
+	for frame in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree():
+		return
+	_board.dry_beer([7 % squares], false)
+	_board.mark(-1, [], [], [])
+	_show_tiles()
+	_sharp.hold(_board)
+	_board.transform = held
+	_camera.transform = shot
+	_cover_bar.value = 1.0
+	var fade := create_tween()
+	fade.tween_property(_cover.get_child(0), "modulate:a", 0.0, 0.35)
+	fade.tween_callback(_cover.queue_free)
+
+
+## A dark card over everything while the shaders compile, with the inn's name and a thin bar.
+func _build_cover() -> void:
+	_cover = CanvasLayer.new()
+	_cover.layer = 100
+	add_child(_cover)
+	var card := ColorRect.new()
+	card.color = Color("0b0807")
+	card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover.add_child(card)
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Georgia", "Liberation Serif", "Noto Serif", "DejaVu Serif"])
+	font.font_weight = 700
+	var title := Label.new()
+	title.text = "THE HANGING PAWN"
+	title.add_theme_font_override("font", font)
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color("d8b878"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	title.offset_left = -400
+	title.offset_right = 400
+	title.offset_top = -40
+	title.offset_bottom = 4
+	card.add_child(title)
+	_cover_bar = ProgressBar.new()
+	_cover_bar.show_percentage = false
+	_cover_bar.max_value = 1.0
+	_cover_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_cover_bar.offset_left = -160
+	_cover_bar.offset_right = 160
+	_cover_bar.offset_top = 24
+	_cover_bar.offset_bottom = 30
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("2a1d14")
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("c8903c")
+	_cover_bar.add_theme_stylebox_override("background", track)
+	_cover_bar.add_theme_stylebox_override("fill", fill)
+	card.add_child(_cover_bar)
 
 
 ## Starts the game on the served board: your White, the bartender's Black.
 func _begin_play() -> void:
-	_light_board()
-	# The board and pieces in play, drawn at full resolution over the pixel stage; the
-	# opponent's arm still shows over them when it reaches across.
-	var sharp := SharpLayer.new()
-	sharp.setup(_stage, _camera, $Display)
-	add_child(sharp)
-	sharp.punch_through(_bartender, _board)
-	sharp.reveal(_board)
+	create_tween().tween_property(_board_light, "light_energy", 0.9, 0.8)
+	# The board and pieces in play, drawn at full resolution over the pixel stage.
+	_sharp.reveal(_board)
 	_match.connect("Moved", _on_moved)
 	_match.connect("Thinking", func() -> void:
 		_say("The bartender considers his move...")
@@ -338,6 +300,8 @@ func _begin_play() -> void:
 	_board.show_pieces(_match.Pieces(), false)
 	_playing = true
 	_build_hud()
+	# At the board now: the run clock runs on your turns.
+	_match.StartClock()
 	_say("Your move.")
 
 
@@ -358,7 +322,7 @@ func _on_moved(from: int, to: int, by_bartender: bool) -> void:
 		_bartender.reach()
 		await get_tree().create_timer(REACH_SECONDS).timeout
 	_board.show_pieces(_match.Pieces())
-	_show_tiles(DRINK_AFTER_HIS_MOVE if by_bartender else DRINK_AFTER_YOUR_MOVE)
+	_show_tiles()
 	_last = [from, to]
 	_chosen = -1
 	_refresh_marks()
@@ -368,9 +332,8 @@ func _on_moved(from: int, to: int, by_bartender: bool) -> void:
 
 
 ## Shows the game's special squares, except Slippery ones that just appeared during play: those
-## are held back until the bartender has had his drink and slops them out of his mug, `delay`
-## seconds from now.
-func _show_tiles(delay := 0.0) -> void:
+## are held back until the bartender has had his drink and slops them out of his mug.
+func _show_tiles() -> void:
 	var tiles: Array = _match.Tiles()
 	if _playing:
 		var shown: Array = _board.beer_squares()
@@ -379,17 +342,15 @@ func _show_tiles(delay := 0.0) -> void:
 			if entry.get("id", "") == BEER_TILE and square not in shown and square not in _pending_beer:
 				_pending_beer.append(square)
 		if not _pending_beer.is_empty() and not _drinking:
-			_spill_from_mug(delay)
+			_spill_from_mug()
 	_board.show_tiles(tiles.filter(func(entry: Dictionary) -> bool:
 		return not (entry.get("id", "") == BEER_TILE and int(entry["square"]) in _pending_beer)))
 
 
 ## He drinks, slams the mug down and the beer in `_pending_beer` slops out of it onto the board.
-## His next reply waits until the mug is back on the counter.
-func _spill_from_mug(delay: float) -> void:
+## Play carries on meanwhile: he makes his move with his other hand, and yours isn't held up.
+func _spill_from_mug() -> void:
 	_drinking = true
-	_match.Busy = true
-	await get_tree().create_timer(delay).timeout
 	_bartender.drink(_world.keeper_mug, true)
 	await _bartender.mug_down
 	# Only what's still slippery (an undo may have taken some back).
@@ -401,17 +362,13 @@ func _spill_from_mug(delay: float) -> void:
 	_show_tiles()
 	await _bartender.drank
 	_drinking = false
-	_match.Busy = false
-	# Your move was held while he drank.
-	_refresh_marks()
-	if _match.IsPlayerTurn():
-		_say("Check. Your move." if _match.CheckedKing() >= 0 else "Your move.")
 
 
 func _on_finished(winner: String) -> void:
 	var line: String = {
 		"player": "You take his king. The bartender tips his hat to you.",
 		"bartender": "He takes your king. The bartender wins.",
+		"timeout": "Your time is up. The night is over.",
 	}.get(winner, "A draw.")
 	_say(line)
 	_leave_button.text = "Return to map"
@@ -458,16 +415,16 @@ func _square_under(point: Vector2) -> int:
 
 
 ## A low candle-warm light hung over the board while you play, so both sides' pieces read.
-func _light_board() -> void:
-	var light := OmniLight3D.new()
-	light.light_color = Color("ffc890")
-	light.omni_range = 1.1
-	light.omni_attenuation = 1.4
-	light.shadow_enabled = false
-	light.position = _board.global_position + Vector3(-0.25, 0.55, 0)
-	light.light_energy = 0.0
-	_world.add_child(light)
-	create_tween().tween_property(light, "light_energy", 0.9, 0.8)
+## Barely lit until play begins (_begin_play brings it up).
+func _add_board_light() -> void:
+	_board_light = OmniLight3D.new()
+	_board_light.light_color = Color("ffc890")
+	_board_light.omni_range = 1.1
+	_board_light.omni_attenuation = 1.4
+	_board_light.shadow_enabled = false
+	_board_light.position = InnWorld.BAR_BOARD_AT + Vector3(-0.25, 0.55, 0)
+	_board_light.light_energy = 0.001
+	_world.add_child(_board_light)
 
 
 ## A single line of text low on the screen saying whose move it is.
@@ -495,6 +452,9 @@ func _build_hud() -> void:
 	var font := SystemFont.new()
 	font.font_names = PackedStringArray(["Georgia", "Liberation Serif", "Noto Serif", "DejaVu Serif"])
 	font.font_weight = 700
+	var clock := RunClock.new()
+	clock.track(_match)
+	_hud.add_child(clock)
 	_status = Label.new()
 	_status.add_theme_font_override("font", font)
 	_status.add_theme_font_size_override("font_size", 26)
@@ -528,28 +488,6 @@ func _say(text: String) -> void:
 func _set_zoom(zoom: float) -> void:
 	_zoom = zoom
 	_frame_stage()
-
-
-## The walking eye `distance` metres along the path: head bobbing with each step, looking
-## ahead down the path.
-func _walk_shot(distance: float) -> Transform3D:
-	# First person: the eyes ride on the walker's head and look where the walker is going.
-	var length := _walk.get_baked_length()
-	var foot := _walk.sample_baked(clampf(distance, 0.0, length))
-	var ahead := _walk.sample_baked(clampf(distance + LOOK_AHEAD, 0.0, length))
-	if distance + LOOK_AHEAD > length:
-		var along := (_walk.sample_baked(length) - _walk.sample_baked(length - 0.2)).normalized()
-		ahead += along * (distance + LOOK_AHEAD - length)
-	# Ease the bob in and out so it starts and stops with the feet.
-	var stepping := smoothstep(0.0, 0.6, distance) * smoothstep(0.0, 0.5, length - distance)
-	var phase := distance / STRIDE * PI
-	var bob := Vector3(0.012 * sin(phase), 0.022 * absf(sin(phase)) - 0.011, 0) * stepping
-	var eye := foot + Vector3(0, EYE_HEIGHT, 0)
-	var look := ahead + Vector3(0, EYE_HEIGHT - LOOK_DROP, 0)
-	look = SIGN_LOOK.lerp(look, smoothstep(0.0, LEAVE_SIGN, distance))
-	var shot := _shot(eye, look)
-	shot.origin += shot.basis * bob
-	return shot
 
 
 ## Over the board to play: from your side of it, PLAY_PITCH degrees down onto its centre.

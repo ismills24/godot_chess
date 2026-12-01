@@ -11,6 +11,9 @@ public sealed class RunSession
 {
     public const string SimulationVersion = "runs-v1";
     public const string ContentVersion = "engine-content-v3";
+    /// <summary>The command a battle sends when the run clock runs out while you're thinking. Every battle command
+    /// is charged its decision time first; this one only exists to be charged.</summary>
+    public const string TimeoutCommand = "run.timeout";
     private readonly object _gate = new();
     private readonly EncounterRegistry _registry;
     private RunState _state;
@@ -30,6 +33,11 @@ public sealed class RunSession
         Validate(definition, registry);
         definition = definition with { Encounters = definition.Encounters.Select(d => registry.Get(d.Kind).Resolve(d)).ToList() };
         var state = generator.Generate(definition, seed);
+        if (definition.TimerMs is { } timer)
+        {
+            if (timer <= 0) throw new FormatException("The run clock must start above zero.");
+            state.TimerMs = timer;
+        }
         var generatedDefinition = definition with { Width = state.Width, Height = state.Height, StartX = state.X, StartY = state.Y,
             Encounters = state.Encounters.Select(e => e.Definition).ToList() };
         Validate(generatedDefinition, registry);
@@ -71,9 +79,18 @@ public sealed class RunSession
                         || Math.Max(dx, dy) != 1) return Reject("Move one square in any direction.");
                     working.X = move.X; working.Y = move.Y;
                     var encounter = working.Encounters.SingleOrDefault(e => e.Definition.X == move.X && e.Definition.Y == move.Y
-                        && e.Status == EncounterStatus.Available);
+                        && (e.Status == EncounterStatus.Available || e.Replayable));
                     if (encounter != null)
                     {
+                        if (encounter.Replayable)
+                        {
+                            // A rematch: a fresh, harder game in place of the one you won.
+                            var handler = _registry.Get(encounter.Definition.Kind);
+                            encounter.Rematches++;
+                            encounter.Outcome = null;
+                            encounter.Data = handler.Generate(handler.Rematch(encounter.Definition, encounter.Rematches),
+                                RunRandom.Derive(_trace.Header.Seed, $"generation/{encounter.Definition.Id}/rematch/{encounter.Rematches}"));
+                        }
                         encounter.Status = EncounterStatus.Active;
                         working.ActiveEncounterId = encounter.Definition.Id;
                         working.Phase = RunPhase.Encounter;
@@ -86,7 +103,19 @@ public sealed class RunSession
                 {
                     var encounter = working.Encounters.Single(e => e.Definition.Id == working.ActiveEncounterId);
                     var context = new EncounterContext(working, encounter, _trace.Header.Seed, cancellation);
-                    _registry.Get(encounter.Definition.Kind).Execute(context, command);
+                    // The run clock runs while you decide: every command you send in a battle pays for it.
+                    working.AdjustTimer(-decisionMilliseconds);
+                    if (!working.OutOfTime)
+                    {
+                        if (command.Type == TimeoutCommand) return Reject("There is time left.");
+                        _registry.Get(encounter.Definition.Kind).Execute(context, command);
+                    }
+                    // Out of time (thinking, or something on the board took the last of it): the run is over.
+                    if (working.OutOfTime && working.Phase != RunPhase.Ended)
+                    {
+                        if (working.ActiveEncounterId != null) context.Complete("timeout");
+                        working.Phase = RunPhase.Ended;
+                    }
                     effects.AddRange(context.Effects);
                 }
                 else return Reject("That command is not available here.");

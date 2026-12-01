@@ -11,6 +11,7 @@ extends Node3D
 const ChessSet := preload("res://inn/chess_set.gd")
 const InnMatch := preload("res://inn/InnMatch.cs")
 const SharpLayer := preload("res://common/sharp_layer.gd")
+const RunClock := preload("res://common/run_clock.gd")
 const MENU_SCENE := "res://menu/MainMenu.tscn"
 const SETTINGS_FILE := "user://menu_settings.cfg"
 const FPS_CAP := 60
@@ -224,6 +225,8 @@ func _begin_play() -> void:
 	_board.show_pieces(_match.Pieces(), false)
 	_playing = true
 	_build_hud()
+	# At the board now: the run clock runs on your turns.
+	_match.StartClock()
 	_say("Your move.")
 
 
@@ -257,6 +260,7 @@ func _on_finished(winner: String) -> void:
 	var line: String = {
 		"player": "You take their king. " + _world.opponent_name + " tips their hat to you.",
 		"bartender": _world.opponent_name + " takes your king and wins.",
+		"timeout": "Your time is up. The night is over.",
 	}.get(winner, "A draw.")
 	_say(line)
 	_leave_button.text = "Return to map"
@@ -337,6 +341,9 @@ func _build_hud() -> void:
 	var font := SystemFont.new()
 	font.font_names = PackedStringArray(["Georgia", "Liberation Serif", "Noto Serif", "DejaVu Serif"])
 	font.font_weight = 700
+	var clock := RunClock.new()
+	clock.track(_match)
+	_hud.add_child(clock)
 	_status = Label.new()
 	_status.add_theme_font_override("font", font)
 	_status.add_theme_font_size_override("font_size", 26)

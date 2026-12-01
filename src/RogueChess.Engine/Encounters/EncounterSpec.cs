@@ -43,6 +43,14 @@ public sealed record ArmySpec
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? StartingAbilityPieces { get; init; }
+
+    /// <summary>
+    /// How many pieces get a starting ability (1 when null), each on a different piece, most valuable first; with
+    /// <see cref="StartingAbilityPieces"/>, that many carriers are bought. E.g. 2 for the bartender's rematch with two
+    /// Bouncers. Left out of JSON when null, so older run states keep their hashes.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? StartingAbilityCount { get; init; }
 }
 
 /// <summary>One battle: board size, enemy army budget and which AI plays it.</summary>

@@ -64,7 +64,8 @@ public static class EncounterGenerator
 
         // The starting ability's carrier comes first, so the budget can't be spent without buying one.
         var carriers = spec.StartingAbilityPieces?.Select(catalog.FindPiece).OfType<PieceDef>().ToHashSet();
-        if (carriers != null && spec.StartingAbilities is { Count: > 0 })
+        int startingCount = Math.Max(1, spec.StartingAbilityCount ?? 1);
+        for (int c = 0; c < startingCount && carriers != null && spec.StartingAbilities is { Count: > 0 }; c++)
         {
             var affordable = carriers.Where(p => !p.IsRoyal && p.Value <= budget)
                 .OrderBy(p => p.Id, StringComparer.Ordinal).ToList();
@@ -101,12 +102,18 @@ public static class EncounterGenerator
         if (spec.StartingAbilities is { Count: > 0 })
         {
             var starting = AbilityPool(spec.StartingAbilities, catalog);
-            int strongest = -1;
-            for (int i = 0; i < defs.Count; i++)
-                if (!defs[i].IsRoyal && (carriers == null || carriers.Contains(defs[i]))
-                    && (strongest < 0 || defs[i].Value > defs[strongest].Value)) strongest = i;
-            var options = strongest < 0 ? new List<AbilityDef>() : starting.Where(a => !abilities[strongest].Contains(a)).ToList();
-            if (options.Count > 0) abilities[strongest].Add(options[rng.Next(options.Count)]);
+            var given = new HashSet<int>();
+            for (int c = 0; c < startingCount; c++)
+            {
+                int strongest = -1;
+                for (int i = 0; i < defs.Count; i++)
+                    if (!defs[i].IsRoyal && !given.Contains(i) && (carriers == null || carriers.Contains(defs[i]))
+                        && (strongest < 0 || defs[i].Value > defs[strongest].Value)) strongest = i;
+                var options = strongest < 0 ? new List<AbilityDef>() : starting.Where(a => !abilities[strongest].Contains(a)).ToList();
+                if (options.Count == 0) break;
+                abilities[strongest].Add(options[rng.Next(options.Count)]);
+                given.Add(strongest);
+            }
         }
 
         return defs.Select((d, i) => new ArmyPiece(d, abilities[i])).ToList();

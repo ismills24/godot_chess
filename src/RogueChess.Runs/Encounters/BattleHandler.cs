@@ -88,6 +88,19 @@ public sealed class BattleHandler : IEncounterHandler
         }
         return resolved;
     }
+    /// <summary>Each rematch the enemy army's piece budget grows: +1 for the first and second, a second copy of
+    /// its starting ability (the bartender's second Bouncer) instead for the third, then +1 every rematch after.</summary>
+    public EncounterDefinition Rematch(EncounterDefinition definition, int round)
+    {
+        if (round <= 0) return definition;
+        var p = RunJson.Decode<BattleParameters>(definition.Parameters);
+        var enemy = p.Enemy with { PieceValue = Math.Min(100, p.Enemy.PieceValue + RematchPieceBonus(round)) };
+        if (round >= 3 && enemy.StartingAbilities is { Count: > 0 })
+            enemy = enemy with { StartingAbilityCount = (enemy.StartingAbilityCount ?? 1) + 1 };
+        return definition with { Parameters = RunJson.Data(p with { Enemy = enemy }) };
+    }
+    /// <summary>How much the enemy's piece budget has grown by rematch <paramref name="round"/>.</summary>
+    public static int RematchPieceBonus(int round) => round <= 2 ? Math.Max(0, round) : round - 1;
     public StatePayload Generate(EncounterDefinition definition, ulong seed)
     {
         var p = RunJson.Decode<BattleParameters>(definition.Parameters);
@@ -187,5 +200,7 @@ public sealed class BattleHandler : IEncounterHandler
         if (!result.Accepted) throw new InvalidOperationException($"Battle resolution failed: {result.RejectReason}");
         board.ClearHistory();
         context.Effects.Add(new BattleStep(board.Capture(), move.From, move.To, enemy));
+        // Clock time the engine gives or takes from your side (Chrono capture, clock relics) goes on the run clock.
+        if (result.WhiteClockDeltaMs != 0) context.AdjustTimer(result.WhiteClockDeltaMs, "battle");
     }
 }

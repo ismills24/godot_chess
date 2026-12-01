@@ -355,7 +355,8 @@ public class RunTests
         session.Execute(Enter);
         var result = session.Execute(RunCommand.Create("battle.move", new BattleMove(12, 60), "inn"));
         Assert.True(result.Accepted);
-        Assert.Equal(RunPhase.Ended, session.State.Phase);
+        // A won encounter can be replayed, so the night goes on.
+        Assert.Equal(RunPhase.Overworld, session.State.Phase);
         Assert.Equal("player", session.State.Encounters[0].Outcome);
         var clock = Stopwatch.StartNew();
         var trace = RunJson.Write(session.Trace);
@@ -363,6 +364,75 @@ public class RunTests
         var replayed = RunSession.Replay(RunJson.Read<RunTrace>(trace));
         _output.WriteLine($"Fixture trace {trace.Length} chars; save {save.Length} chars; serialization + replay {clock.ElapsedMilliseconds} ms.");
         Assert.Equal(Hash(session), Hash(replayed));
+    }
+    [Fact] public void A_won_encounter_can_be_replayed_as_a_fresh_rematch_and_replays_identically()
+    {
+        const string mateInOne = "4k3/8/8/8/8/8/4R3/4K3 w - - 0 1";
+        var definition = Definition(mateInOne) with
+        {
+            Encounters = new() { Definition(mateInOne).Encounters[0] with
+                { Parameters = RunJson.Data(new BattleParameters { Fen = mateInOne, StandardRules = false }) } },
+        };
+        var session = RunSession.Start(11, definition);
+        Assert.True(session.Execute(Enter).Accepted);
+        Assert.True(session.Execute(RunCommand.Create("battle.move", new BattleMove(12, 60), "inn")).Accepted);
+        Assert.True(session.State.Encounters[0].Replayable);
+        Assert.True(session.Execute(RunCommand.Create("world.move", new WorldMove(0, 0))).Accepted);
+        Assert.True(session.Execute(Enter).Accepted);
+        var rematch = session.State.Encounters[0];
+        Assert.Equal(RunPhase.Encounter, session.State.Phase);
+        Assert.Equal(EncounterStatus.Active, rematch.Status);
+        Assert.Equal(1, rematch.Rematches);
+        Assert.Null(rematch.Outcome);
+        // The won game is gone: a fresh, ongoing game with white to move.
+        var board = GameState.Restore(Battle(session).Position, ContentLibrary.CreateCatalog());
+        Assert.Equal(GameOutcome.Ongoing, board.Rules.Evaluate(board));
+        Assert.Equal(Side.White, board.SideToMove);
+        var replayed = RunSession.Replay(RunJson.Read<RunTrace>(RunJson.Write(session.Trace)));
+        Assert.Equal(Hash(session), Hash(replayed));
+    }
+    [Fact] public void A_lost_encounter_stays_closed()
+    {
+        var session = Start();
+        session.Execute(Enter);
+        Assert.True(session.Execute(RunCommand.Create("battle.resign", new { }, "inn")).Accepted);
+        Assert.False(session.State.Encounters[0].Replayable);
+        session.Execute(RunCommand.Create("world.move", new WorldMove(0, 0)));
+        session.Execute(Enter);
+        Assert.Equal(RunPhase.Overworld, session.State.Phase);
+        Assert.Equal(EncounterStatus.Completed, session.State.Encounters[0].Status);
+    }
+    [Theory]
+    [InlineData(1, 9, null)]
+    [InlineData(2, 10, null)]
+    [InlineData(3, 10, 2)]
+    [InlineData(4, 11, 2)]
+    [InlineData(5, 12, 2)]
+    public void Rematches_grow_the_bartenders_army_and_give_him_a_second_bouncer_on_the_third(int round, int pieceValue, int? bouncers)
+    {
+        var bartender = new EncounterDefinition { Id = "inn", Kind = "bartender", Parameters = RunJson.Data(new BattleParameters
+            { Enemy = new() { PieceValue = 8, StartingAbilities = new[] { "bouncer" }, StartingAbilityPieces = new[] { "knight", "bishop" } } }) };
+        var enemy = RunJson.Decode<BattleParameters>(new BattleHandler().Rematch(bartender, round).Parameters).Enemy;
+        Assert.Equal(pieceValue, enemy.PieceValue);
+        Assert.Equal(bouncers, enemy.StartingAbilityCount);
+    }
+    [Fact] public void Rematches_of_an_encounter_without_a_starting_ability_only_grow_the_army()
+    {
+        var battle = new EncounterDefinition { Id = "street", Kind = "battle", Parameters = RunJson.Data(new BattleParameters()) };
+        var enemy = RunJson.Decode<BattleParameters>(new BattleHandler().Rematch(battle, 3).Parameters).Enemy;
+        Assert.Equal(10, enemy.PieceValue);
+        Assert.Null(enemy.StartingAbilityCount);
+    }
+    [Fact] public void Two_starting_abilities_go_on_two_different_carriers()
+    {
+        var catalog = ContentLibrary.CreateCatalog();
+        var spec = new RogueChess.Engine.Encounters.ArmySpec { PieceValue = 10, MinimumPawns = 3, Pieces = new[] { "pawn", "knight", "bishop" },
+            StartingAbilities = new[] { "bouncer" }, StartingAbilityPieces = new[] { "knight", "bishop" }, StartingAbilityCount = 2 };
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var army = RogueChess.Engine.Encounters.EncounterGenerator.GenerateArmy(spec, catalog, seed);
+            Assert.Equal(2, army.Count(p => p.Abilities.Any(a => a.Id == "bouncer")));
+        }
     }
     [Fact] public void Run_core_has_no_Godot_reference()
         => Assert.DoesNotContain(typeof(RunSession).Assembly.GetReferencedAssemblies(), a => a.Name!.StartsWith("Godot", StringComparison.Ordinal));

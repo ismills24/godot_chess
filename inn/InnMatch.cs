@@ -25,6 +25,8 @@ public partial class InnMatch : Node
     [Signal] public delegate void FinishedEventHandler(string winner);
     [Signal] public delegate void RefreshedEventHandler();
     [Signal] public delegate void FailedEventHandler(string reason);
+    /// <summary>Something (an ability, relic, item...) gave or took run-clock time: <paramref name="deltaMs"/>.</summary>
+    [Signal] public delegate void TimerChangedEventHandler(long deltaMs, string cause);
 
     private readonly Catalog _catalog = ContentLibrary.CreateCatalog();
     private readonly Queue<BattleStep> _frames = new();
@@ -37,6 +39,10 @@ public partial class InnMatch : Node
     private bool _readyForInput, _finished, _autoplay, _returnAfter;
     private double _sinceFrame;
     private long _decisionStart;
+    /// <summary>The run clock at the last commit (-1 = the run has no clock), and whether the scene has started
+    /// play (it doesn't run during the intro).</summary>
+    private long _timerMs = -1;
+    private bool _clockStarted;
     private RunPhase _before;
     public bool Busy { get; set; }
     public int Width => _state.Width;
@@ -61,7 +67,7 @@ public partial class InnMatch : Node
     private const string BeerSpill = """
         { "id": "beer-spill", "name": "Beer spill",
           "condition": { "type": "TurnInterval", "params": { "interval": 6, "startTurn": 2 } },
-          "effect": { "type": "RandomTiles", "params": { "count": 3, "includeOccupied": true, "tile": "slippery", "duration": 6, "cause": "beer-spill" } } }
+          "effect": { "type": "RandomTiles", "params": { "count": 3, "includeOccupied": true, "tile": "slippery", "duration": 8, "cause": "beer-spill" } } }
         """;
 
     /// <summary>The preview's battle, at the size `-- --board=WxH` asks for (up to 10x10).</summary>
@@ -106,7 +112,20 @@ public partial class InnMatch : Node
         Synchronize();
         _readyForInput = !_finished;
         _decisionStart = Stopwatch.GetTimestamp();
+        _clockStarted = false;
     }
+    /// <summary>The scene calls this once you're at the board: from now on the run clock runs on your turns.</summary>
+    public void StartClock()
+    {
+        if (!_clockStarted) _decisionStart = Stopwatch.GetTimestamp();
+        _clockStarted = true;
+    }
+    /// <summary>Whether the run clock is running right now: play has started and it's your move.</summary>
+    public bool ClockRunning() => _clockStarted && _timerMs >= 0 && _readyForInput && !_finished && _pending == null
+        && _frames.Count == 0 && _state.SideToMove == Side.White;
+    /// <summary>The run clock's time left in ms, live (-1 = the run has no clock).</summary>
+    public long TimeLeftMs() => _timerMs < 0 ? -1
+        : Math.Max(0, _timerMs - (ClockRunning() ? (long)Stopwatch.GetElapsedTime(_decisionStart).TotalMilliseconds : 0));
     /// <summary>Your move, and nothing (like the bartender's drink, <see cref="Busy"/>) is holding the game up.</summary>
     public bool IsPlayerTurn() => _readyForInput && !_finished && !_autoplay && !Busy && _state.SideToMove == Side.White;
     public bool CanUndo() => _readyForInput && !_finished && Encounter().Data.As<BattleState>("battle").UndoPositions.Count > 0;
@@ -190,7 +209,8 @@ public partial class InnMatch : Node
     private bool Submit(RunCommand command)
     {
         if (!_readyForInput || _pending != null) return false;
-        long duration = (long)Stopwatch.GetElapsedTime(_decisionStart).TotalMilliseconds;
+        // Only time at the board, on your turn, is charged to the run clock.
+        long duration = _clockStarted ? (long)Stopwatch.GetElapsedTime(_decisionStart).TotalMilliseconds : 0;
         long revision = _session.Sequence;
         _before = _session.State.Phase;
         _readyForInput = false;
@@ -223,6 +243,9 @@ public partial class InnMatch : Node
                 return;
             }
             _host?.NotifyCommit(_before, result);
+            _timerMs = _session.State.TimerMs ?? -1;
+            foreach (var change in result.Effects.OfType<TimerChanged>())
+                EmitSignal(SignalName.TimerChanged, change.DeltaMs, change.Cause);
             foreach (var frame in result.Effects.OfType<BattleStep>()) _frames.Enqueue(frame);
             _sinceFrame = 1;
             if (_frames.Count == 0) { FinishPlayback(); return; }
@@ -238,6 +261,12 @@ public partial class InnMatch : Node
             return;
         }
         if (!_readyForInput && !_finished && _sinceFrame >= 0.45) FinishPlayback();
+        // Out of time while thinking: the run is over.
+        if (ClockRunning() && TimeLeftMs() <= 0)
+        {
+            Submit(RunCommand.Create(RunSession.TimeoutCommand, new { }, _encounterId));
+            return;
+        }
         if (_autoplay && _readyForInput && !Busy && !_finished && _sinceFrame >= 0.8)
         {
             var agent = new AgentFactory().Create(AgentProfile.Novice with { TimeBudgetMs = 0, NodeBudget = 2000 });
@@ -251,6 +280,7 @@ public partial class InnMatch : Node
         var encounter = Encounter();
         _state = GameState.Restore(encounter.Data.As<BattleState>("battle").Position, _catalog);
         _finished = encounter.Status == EncounterStatus.Completed;
+        _timerMs = _session.State.TimerMs ?? -1;
     }
     private void FinishPlayback()
     {

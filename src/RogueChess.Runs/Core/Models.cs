@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace RogueChess.Runs;
 
@@ -16,6 +17,10 @@ public sealed record RunDefinition
     public int StartY { get; init; }
     public StatePayload Inventory { get; init; } = new();
     public List<EncounterDefinition> Encounters { get; init; } = new();
+    /// <summary>The run's clock at the start, in ms (see <see cref="RunState.TimerMs"/>). Null = no run clock. Left out
+    /// of JSON when null, so definitions (and saves) from before the run clock keep their hashes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? TimerMs { get; init; }
 }
 public sealed record EncounterDefinition
 {
@@ -32,6 +37,12 @@ public sealed class EncounterState
     public EncounterStatus Status { get; set; }
     public StatePayload Data { get; set; } = new();
     public string? Outcome { get; set; }
+    /// <summary>How many times it has been replayed after a win (each rematch is harder). Left out of JSON at 0,
+    /// so run states saved before rematches existed keep their hashes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Rematches { get; set; }
+    /// <summary>Won encounters can be played again, harder each time.</summary>
+    [JsonIgnore] public bool Replayable => Status == EncounterStatus.Completed && Outcome == "player";
 }
 public sealed class RunState
 {
@@ -46,6 +57,23 @@ public sealed class RunState
     public SortedDictionary<string, ulong> RandomStreams { get; set; } = new(StringComparer.Ordinal);
     public long NextEntityId { get; set; } = 1;
     public int UndosUsed { get; set; }
+    /// <summary>
+    /// The run's clock: time left, in ms, carried over from game to game. It only runs while you can make a move
+    /// (each command you send in a battle is charged the time you took to decide it), and when it runs out the run
+    /// is over. Null = this run has no clock. Change it with <see cref="AdjustTimer"/> (or
+    /// <see cref="EncounterContext.AdjustTimer"/> inside an encounter, which also tells the UI).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? TimerMs { get; set; }
+    /// <summary>Adds <paramref name="deltaMs"/> (negative takes time) to the run clock, never below 0. Returns the
+    /// change actually made (0 when the run has no clock).</summary>
+    public long AdjustTimer(long deltaMs)
+    {
+        if (TimerMs is not { } left) return 0;
+        TimerMs = Math.Max(0, left + deltaMs);
+        return TimerMs.Value - left;
+    }
+    [JsonIgnore] public bool OutOfTime => TimerMs is <= 0;
 }
 public sealed record RunCommand
 {
@@ -60,6 +88,9 @@ public sealed record WorldMove(int X, int Y);
 public sealed record BattleMove(int From, int To, int Promotion = -1);
 public sealed record CommandResult(bool Accepted, string? Reason, long Sequence, IReadOnlyList<RunEffect> Effects);
 public abstract record RunEffect;
+/// <summary>The run clock changed by <paramref name="DeltaMs"/> (not counting time spent deciding), because of
+/// <paramref name="Cause"/> (an ability, relic, item...).</summary>
+public sealed record TimerChanged(long DeltaMs, string Cause) : RunEffect;
 public sealed record BattleStep(RogueChess.Engine.Core.GameStateSnapshot State, int From, int To, bool ByEnemy) : RunEffect;
 public sealed class CommandRejectedException : Exception
 {
