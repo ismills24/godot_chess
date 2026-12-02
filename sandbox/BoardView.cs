@@ -199,6 +199,9 @@ public partial class BoardView : Control
         "scapegoat" => new Color(0.15f, 0.6f, 0.2f),
         "phantom" => new Color(0.55f, 0.3f, 0.85f),
         "predator" => new Color(0.95f, 0.5f, 0.05f),
+        "plague" => new Color(0.45f, 0.75f, 0.15f),
+        "rot" => new Color(0.55f, 0.45f, 0.15f),
+        "miasma" => new Color(0.6f, 0.25f, 0.75f),
         _ => Color.FromHsv((id.GetHashCode() & 0xFFFF) / 65535f, 0.6f, 0.75f),
     };
 

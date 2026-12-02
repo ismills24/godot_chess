@@ -28,6 +28,12 @@ public partial class ContentDemo : Node3D
 
     private static readonly Color Ice = new(0.62f, 0.86f, 1f, 0.42f);
     private static readonly Color Flame = new(1f, 0.45f, 0.08f, 0.85f);
+    private static readonly Color DeathRed = new(1f, 0.3f, 0.25f);
+    private static readonly Color Gold = new(1f, 0.82f, 0.25f);
+
+    /// <summary>A disease's colour (its badge colour), or a sickly green.</summary>
+    private static Color DiseaseColor(AbilityDef? disease)
+        => disease is DiseaseAbility d ? BoardView.BadgeColor(d.Id) : new Color(0.45f, 0.75f, 0.15f);
 
     private DemoScenario _demo = null!;
     private GameState _state = null!;
@@ -180,7 +186,7 @@ public partial class ContentDemo : Node3D
                     }
                     else if (capture) delay = 0.32;
                     delay += lead;
-                    Die(node, delay, f.Cause == "burned");
+                    Die(node, delay, f.Cause == Causes.Burned ? Flame : f.Cause == Causes.Disease ? DiseaseColor(f.Source.Ability?.Def) : DeathRed);
                     busy = Math.Max(busy, delay + 0.6);
                     break;
                 case FactKinds.Spawned:
@@ -189,8 +195,14 @@ public partial class ContentDemo : Node3D
                     Rise(spawned);
                     busy = Math.Max(busy, 0.7);
                     break;
+                case FactKinds.PieceChanged when f.Added && f.Cause == Causes.DiseaseSpread
+                                                 && f.Source.Piece is { } carrier && _pieces.TryGetValue(carrier.Id, out var from)
+                                                 && _pieces.TryGetValue(f.Piece!.Id, out var to):
+                    Spores(from.Position, to.Position, DiseaseColor(f.Ability));
+                    busy = Math.Max(busy, 0.7);
+                    break;
                 case FactKinds.PieceChanged when f.NewDef != null && _pieces.ContainsKey(f.Piece!.Id):
-                    Evolve(f.Piece, f.NewDef);
+                    Evolve(f.Piece, f.NewDef, f.Cause == Causes.DiseaseDowngrade ? DiseaseColor(f.Source.Ability?.Def) : Gold);
                     busy = Math.Max(busy, 0.75);
                     break;
                 case FactKinds.ClockChanged:
@@ -269,11 +281,11 @@ public partial class ContentDemo : Node3D
         t.TweenProperty(node, "position", home, 0.3).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
     }
 
-    private void Die(Node3D node, double delay, bool burned)
+    private void Die(Node3D node, double delay, Color ring)
     {
         var t = CreateTween();
         t.TweenInterval(delay);
-        t.TweenCallback(Callable.From(() => Ring(node.Position, burned ? Flame : new Color(1f, 0.3f, 0.25f), 0.45f)));
+        t.TweenCallback(Callable.From(() => Ring(node.Position, ring, 0.45f)));
         t.TweenProperty(node, "scale", new Vector3(1.25f, 0.2f, 1.25f), 0.28).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.In);
         t.Parallel().TweenProperty(node, "position:y", -0.2f, 0.28);
         t.TweenCallback(Callable.From(node.QueueFree));
@@ -286,15 +298,15 @@ public partial class ContentDemo : Node3D
         CreateTween().TweenProperty(node, "scale", Vector3.One, 0.45).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
     }
 
-    /// <summary>A promotion or evolution: a golden flash, and the new model grows out of the old one.</summary>
-    private void Evolve(Piece piece, PieceDef def)
+    /// <summary>A promotion or evolution (a golden flash) or a disease's downgrade: the new model grows out of the old one.</summary>
+    private void Evolve(Piece piece, PieceDef def, Color flash)
     {
         var old = _pieces[piece.Id];
         var t = CreateTween();
         t.TweenInterval(0.15);
         t.TweenCallback(Callable.From(() =>
         {
-            Ring(old.Position, new Color(1f, 0.82f, 0.25f), 0.7f);
+            Ring(old.Position, flash, 0.7f);
             var resolved = new PieceVisualResolver().Resolve(piece);
             var fresh = PieceVisualAssembler.Assemble(resolved);
             fresh.Position = old.Position;
@@ -314,6 +326,8 @@ public partial class ContentDemo : Node3D
             if (!_pieces.TryGetValue(p.Id, out var node)) continue;
             SetStatus(node, "Ice", p.Abilities.Any(a => a.Def.Id == "frozen"), MakeIce);
             SetStatus(node, "Fire", p.Abilities.Any(a => a.Def.Id == "on-fire"), MakeFlames);
+            var disease = p.Abilities.Select(a => a.Def).OfType<DiseaseAbility>().FirstOrDefault();
+            SetStatus(node, "Sick", disease != null, () => MakeSickCloud(DiseaseColor(disease)));
         }
     }
 
@@ -361,7 +375,55 @@ public partial class ContentDemo : Node3D
         return flames;
     }
 
+    /// <summary>A diseased piece: a ring of little bubbles bobbing around it in the disease's colour.</summary>
+    private Node3D MakeSickCloud(Color color)
+    {
+        var cloud = new Node3D();
+        var spin = cloud.CreateTween().SetLoops();
+        spin.TweenProperty(cloud, "rotation:y", Mathf.Tau, 4.0).From(0f);
+        for (int i = 0; i < 7; i++)
+        {
+            float a = i * Mathf.Tau / 7;
+            float y = 0.35f + 0.22f * (i % 3);
+            var bubble = new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.09f + 0.03f * (i % 2), Height = 0.18f + 0.06f * (i % 2) },
+                Position = new Vector3(Mathf.Cos(a) * 0.42f, y, Mathf.Sin(a) * 0.42f),
+                MaterialOverride = Translucent(new Color(color, 0.9f), 0.35f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            cloud.AddChild(bubble);
+            var bob = bubble.CreateTween().SetLoops();
+            bob.TweenProperty(bubble, "position:y", y + 0.25f, 0.5 + 0.07 * i).SetTrans(Tween.TransitionType.Sine);
+            bob.TweenProperty(bubble, "position:y", y, 0.5 + 0.07 * i).SetTrans(Tween.TransitionType.Sine);
+        }
+        return cloud;
+    }
+
     // ------------------------------------------------------------------ effects
+
+    /// <summary>A disease spreading: a puff of spores drifts from the carrier to the newly infected piece.</summary>
+    private void Spores(Vector3 from, Vector3 to, Color color)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            var spore = new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.1f, Height = 0.2f },
+                Position = from + Vector3.Up * 0.8f,
+                MaterialOverride = Translucent(new Color(color, 0.9f), 2.2f),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            AddChild(spore);
+            var side = new Vector3(0.12f * (i - 1.5f), 0.35f + 0.08f * i, 0);
+            var t = CreateTween();
+            t.TweenInterval(0.06 * i);
+            t.TweenProperty(spore, "position", (from + to) / 2 + Vector3.Up * 1.1f + side, 0.25).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+            t.TweenProperty(spore, "position", to + Vector3.Up * 0.6f, 0.25).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
+            t.TweenCallback(Callable.From(() => Ring(to, color, 0.4f)));
+            t.TweenCallback(Callable.From(spore.QueueFree));
+        }
+    }
 
     private void Ring(Vector3 at, Color color, float seconds)
     {

@@ -128,6 +128,23 @@ private PredatorAbility() : base("predator", "Predator", value: 3, varCount: 1) 
 
 Deltas from several sources in one wave add up. Variables are hashed and undone automatically. Override `InitialVars()` for starting values (e.g. charges).
 
+## Recipe 5b: a disease
+
+A disease is a contagious status: a `DiseaseAbility` with a spread rule, a list of effects and an optional cure. No subclass needed; build one and register it in `ContentLibrary` (the built-ins are `Plague`, `Rot` and `Miasma`):
+
+```csharp
+public static readonly DiseaseAbility Blight = new("blight", "Blight",
+    new DiseaseSpread(Interval: 2, Range: 2, Count: 1, ChancePercent: 50, Targets: DiseaseTargets.Enemies),
+    new[] { DiseaseEffect.Downgrade(3), DiseaseEffect.Kill(8) },
+    cureAfter: 0);
+```
+
+- **Age** (variable 0) counts the carrier's own turn ends since it caught the disease. Spread and effects fire on that count.
+- **Spread**: every `Interval` turns, to `Count` random pieces (0 = all) within `Range` squares (king distance, 1 = adjacent), each with `ChancePercent`. Shortcuts: `DiseaseSpread.RandomAdjacent(n)`, `AllAdjacent(n)`, `AllWithin(range, n)`, `None`.
+- **Effects**: `Kill(n)`, `Downgrade(n, repeat)` (Queen → Rook → Bishop → Knight → Pawn → dies; kings are spared), `Paralyze(n)`. New effects subclass `DiseaseEffect`: `OnTick(ctx, carrier, age)` proposes, `Immobilizes(age)` blocks moves.
+- **Cure**: at `cureAfter` turns the disease is removed instead of ticking. A cured piece can catch it again.
+- Watch out: a paralysis that spreads widely can leave a side with no legal moves.
+
 ## Recipe 6: a tile
 
 Plain movement rules are flags on `TileDef`; behaviour comes from the same hooks as abilities, with `ctx.SelfSquare` as the tile's square.

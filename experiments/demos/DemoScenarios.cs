@@ -111,6 +111,28 @@ public static class DemoScenarios
             "5k/6/r5/6/6/1R3K w - - 0 1", Grant(("b1", CasterAbility.WallPlacement)),
             new DemoStep[] { new("b1a2@wall-placement", "The rook raises a wall on a2."), new("show:a4", "The black rook's slide now stops at the wall.", 1.2) }),
 
+        // ------------------------------------------------------------------ diseases (contagious statuses)
+        new("plague", "abilities", "Plague (disease)", "Every 2 of its turns, spreads to one random piece next to it, friend or foe. Kills its carrier after 4 turns.",
+            "k5/6/1pn3/1Q4/PP4/5K w - - 0 1", Grant(("b3", DiseaseAbility.Plague)),
+            new DemoStep[] { new("f1e1", "The queen has caught the plague.", 0.5), new("a6a5", "", 0.3),
+                new("e1f1", "Two turns in: it spreads to a random neighbour.", 1.0), new("a5a6", "", 0.3),
+                new("f1e1", "", 0.4), new("a6a5", "", 0.3),
+                new("e1f1", "Four turns: it spreads once more, then the queen dies.", 1.6) }),
+
+        new("rot", "abilities", "Rot (disease)", "Drops its carrier a rank every 2 turns (a pawn dies). Every 3 turns, spreads to every piece next to it.",
+            "k5/6/2p3/2Q3/1N4/5K w - - 0 1", Grant(("c3", DiseaseAbility.Rot)),
+            new DemoStep[] { new("f1e1", "The queen is rotting.", 0.4), new("a6b6", "", 0.3),
+                new("e1f1", "Two turns: queen becomes a rook.", 1.0), new("b6a6", "", 0.3),
+                new("f1e1", "Three turns: the rot spreads to all its neighbours.", 1.0), new("a6b6", "", 0.3),
+                new("e1f1", "Four turns: rook becomes a bishop.", 1.4) }),
+
+        new("miasma", "abilities", "Miasma (disease)", "Paralyzes its carrier. Every 2 turns, spreads to every piece within 2 squares. Wears off after 3 turns.",
+            "5k/6/3p2/2R3/1P4/5K w - - 0 1", Grant(("c3", DiseaseAbility.Miasma)),
+            new DemoStep[] { new("show:c3", "The rook breathed the miasma: it can't move.", 0.6), new("f1e1", "", 0.4), new("f6e6", "", 0.3),
+                new("e1f1", "Two turns: it spreads to everyone within 2 squares.", 1.0), new("e6f6", "", 0.3),
+                new("f1e1", "Three turns: the rook recovers...", 0.6),
+                new("show:c3", "...and can move again. The others are still sick.", 0.8) }),
+
         // ------------------------------------------------------------------ relics
         new("time-bank", "relics", "Hourglass Cache", "Relic: gain 3 seconds on your clock after each of your moves.",
             "5k/6/6/6/6/R4K w - - 0 1", s => s.AddGlobal(TimeBankRelic.White),

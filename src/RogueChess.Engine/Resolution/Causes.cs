@@ -37,6 +37,18 @@ public static class Causes
     /// <summary>A piece destroyed by its OnFire status running out.</summary>
     public const string Burned = "burned";
 
+    /// <summary>A piece killed by a disease (<see cref="Content.Abilities.DiseaseAbility"/>), or a pawn that a downgrade would have dropped below.</summary>
+    public const string Disease = "disease";
+
+    /// <summary>A disease passing to a nearby piece.</summary>
+    public const string DiseaseSpread = "disease-spread";
+
+    /// <summary>A disease dropping its carrier one rank.</summary>
+    public const string DiseaseDowngrade = "disease-downgrade";
+
+    /// <summary>A piece recovering from a disease.</summary>
+    public const string DiseaseCured = "disease-cured";
+
     /// <summary>Destroys caused by a move capturing a piece (normal or en passant).</summary>
     public static bool IsMoveCapture(string cause) => cause is Capture or EnPassant;
 }

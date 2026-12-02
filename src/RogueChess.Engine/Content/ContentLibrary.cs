@@ -31,6 +31,10 @@ public static class ContentLibrary
             .AddAbility(RevenantAbility.Instance, "Revenant")
             .AddAbility(CannibalAbility.Instance, "Cannibal")
             .AddAbility(ChronoCaptureAbility.Instance, "ChronoCapture")
+            // diseases (contagious statuses)
+            .AddAbility(DiseaseAbility.Plague, "Plague")
+            .AddAbility(DiseaseAbility.Rot, "Rot")
+            .AddAbility(DiseaseAbility.Miasma, "Miasma")
             // tiles
             .AddTile(WallTile.Instance, "WallTile")
             .AddTile(GuardianTile.Instance, "GuardianTile")

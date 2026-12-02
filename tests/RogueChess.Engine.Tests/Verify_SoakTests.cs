@@ -35,8 +35,10 @@ public class Verify_SoakTests
 
     private static readonly Catalog Content = ContentLibrary.CreateCatalog();
 
+    // Miasma is left out: a paralysis that spreads to everything within 2 freezes a full board in a few plies and
+    // ends the random games before they reach the other content. DiseaseTests covers it, with undo checks.
     private static readonly AbilityDef[] AllAbilities =
-        Content.Abilities.Append(RevenantAbility.Forever).ToArray();
+        Content.Abilities.Where(a => a != DiseaseAbility.Miasma).Append(RevenantAbility.Forever).ToArray();
 
     private static readonly TileDef[] HazardTiles =
     {
