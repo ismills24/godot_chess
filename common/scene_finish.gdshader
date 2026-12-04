@@ -1,8 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 // The grade of menu/pixel_finish.gdshader (split tone, oval vignette) for a scene stage rendered
-// at full window resolution: the same look as the sharp board overlay, without the pixel grid
-// or the palette dither.
+// at full window resolution, without the pixel grid or the palette dither.
 
 uniform sampler2D stage_texture : filter_linear, repeat_disable;
 uniform float vignette = 0.42;

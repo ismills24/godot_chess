@@ -1,6 +1,6 @@
 extends SceneTree
 ## A still of a scene's play view only: starts seated at the board (skip_intro), waits for
-## the sharp pieces to fade in, and saves the window. No intro, no movie writer.
+## play to settle, and saves the window. No intro, no movie writer.
 ## Run (not headless): Godot --path . --resolution 1600x900 --script res://experiments/board/capture_play.gd -- <scene.tscn> <out.png> [style] [reach]
 ## "reach" catches the opponent mid-reach over the board, to check their arm draws over it.
 

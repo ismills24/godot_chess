@@ -237,10 +237,13 @@ The inn goes first, as the most built-out scene, then the places, then the menu.
 measured with `tools/perf/profile_all.sh | python tools/perf/check_budgets.py --ratchet`.
 Its figures go in the commit, along with a before/after play-view still.
 
-1. **Remove the sharp layer.** Draw the board in the stage (finding 3).
+1. **Remove the sharp layer.** Draw the board in the stage (finding 3). *Done for the inn:
+   GPU 1.04 → 0.69 ms, video memory 255 → 185 MB.*
 2. **Shadows:** project defaults to 4096 and quality 2, the place sun to 2 splits and 12 m,
-   and prune casters (findings 2 and 9).
-3. **Warm-up** grouped by shader and lighting, on a time budget (finding 1).
+   and prune casters (findings 2 and 9). *Done for the inn: project defaults, and the decor
+   sets cast no real shadows. Triangles per frame 184K → 150K, draw calls 897 → 771.*
+3. **Warm-up** grouped by shader and lighting, on a time budget (finding 1). *Done: the inn
+   opens in 1.3 s (was 4.9 s), the menu in 1.8 s (was 5.4 s).*
 4. **Static decor sets.** Drop decor outside the camera envelope (finding 4).
 5. **Light rigs:** the inn's 9 omni lights become a key plus at most 3 fills; candles become
    glowing materials (findings 1 and 2).

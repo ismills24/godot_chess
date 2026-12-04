@@ -64,8 +64,6 @@ var _beer: Node3D
 ## Whether show_tiles has run since the board was built: the first call puts any Slippery
 ## squares' puddles straight down, later ones spill the new ones in.
 var _tiles_shown := false
-## Visual layers for the pieces, board and marks (see set_play_layers).
-var _piece_layers := 1
 ## The board's own meshes: the playing surface and the frame.
 var _board_meshes: Array[MeshInstance3D] = []
 
@@ -78,7 +76,7 @@ func configure(new_files: int, new_ranks: int) -> void:
 
 
 ## Rebuilds the board at `new_files` x `new_ranks` with no pieces on it; follow with
-## show_pieces. Keeps the set's visual layers.
+## show_pieces.
 func resize(new_files: int, new_ranks: int) -> void:
 	for child in get_children():
 		if child is Node3D and child.has_meta("symbol"):
@@ -110,8 +108,6 @@ func build(placement := START, captured := "") -> void:
 	var surface := PlaneMesh.new()
 	surface.size = field
 	_board_meshes.append(_mesh(self, surface, board[0], Vector3(0, SURFACE, 0)))
-	for mesh in _board_meshes:
-		mesh.layers = _piece_layers
 	_marks = Node3D.new()
 	add_child(_marks)
 	_tiles = Node3D.new()
@@ -121,7 +117,6 @@ func build(placement := START, captured := "") -> void:
 	_beer.square_size = square
 	# Under the pieces' contact shadows (about 0.0005 up) and the move marks.
 	_beer.lift = 0.0003
-	_beer.layers = _piece_layers
 	add_child(_beer)
 	var rows := placement.split("/") if placement != "" else PackedStringArray()
 	for row in rows.size():
@@ -227,8 +222,7 @@ func show_tiles(tiles: Array) -> void:
 		tint.albedo_color = Color(color, 0.5)
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(square * 0.94, square * 0.94)
-		var mesh := _mesh(_tiles, plane, tint, at + Vector3(0, 0.0006, 0))
-		mesh.layers = _piece_layers
+		_mesh(_tiles, plane, tint, at + Vector3(0, 0.0006, 0))
 		var label := _tag(String(entry.get("name", "")), color.lightened(0.5), square * 0.2)
 		label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		label.rotation.x = -PI * 0.5
@@ -297,35 +291,6 @@ func mark(chosen: int, reach: Array, threat: Array, last: Array, check := -1) ->
 			dot.radial_segments = 8
 			dot.rings = 1
 			_mesh(_marks, dot, _reach, square_point(index) + Vector3(0, 0.0015, 0))
-	_layer_marks()
-
-
-## Puts the board, every piece and any made later (promotions), and the marks on visual
-## `layers`; the scenes use this to draw the board in play sharper than the room
-## (common/sharp_layer.gd).
-func set_play_layers(layers: int) -> void:
-	_piece_layers = layers
-	for child in get_children():
-		if child is Node3D and child.has_meta("symbol"):
-			for model in child.get_children():
-				if model is Label3D:
-					model.layers = layers
-				else:
-					model.set_render_layers(layers)
-	for mesh in _board_meshes:
-		mesh.layers = layers
-	if _tiles:
-		for tile in _tiles.get_children():
-			(tile as VisualInstance3D).layers = layers
-	if _beer:
-		_beer.layers = layers
-	_layer_marks()
-
-
-func _layer_marks() -> void:
-	if _marks:
-		for mark_mesh in _marks.get_children():
-			(mark_mesh as VisualInstance3D).layers = _piece_layers
 
 
 func _square_glow(index: int, material: Material, fill: float, lift: float) -> void:
@@ -371,7 +336,6 @@ func _tag(text: String, color: Color, height: float) -> Label3D:
 	label.no_depth_test = true
 	label.render_priority = 2
 	label.outline_render_priority = 1
-	label.layers = _piece_layers
 	return label
 
 
@@ -478,7 +442,6 @@ func _piece(parent: Node3D, at: Vector3, symbol: String, fat := false) -> Node3D
 	model.set("dark_wood", not light)
 	model.set("style", piece_style)
 	model.set("fat", fat)
-	model.render_layers = _piece_layers
 	model.scale = Vector3.ONE * (square / WOOD_SQUARE)
 	# The wood knight faces +X; turn it to look across the board at the other side.
 	model.rotation.y = deg_to_rad((90.0 if kind == 1 else 0.0) + (0.0 if light else 180.0))

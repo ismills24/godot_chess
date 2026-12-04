@@ -703,9 +703,17 @@ func _build_chess_bay(x: float, from_z: float, to_z: float) -> void:
 	shown.scale = Vector3.ONE * 0.55
 	add_child(shown)
 	shown.build("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R")
+	_cast_no_shadows(shown)
 	for stack in 2:
 		for n in 2 + (stack % 2):
 			_piece_box(Vector3(x, upper + n * 0.065, from_z - 0.7 - stack * 0.36), 0.1 * sin(stack * 3.0 + n))
+
+
+## Decor sets cast no real shadows (docs/PERFORMANCE.md, section 3): every piece already
+## draws its own contact shadow, and the hearth's shadow map would draw each of them six times.
+func _cast_no_shadows(chess_set: Node3D) -> void:
+	for found in chess_set.find_children("*", "GeometryInstance3D", true, false):
+		(found as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A board's checkered face, lying flat at `at`, `size` metres square.
@@ -991,6 +999,7 @@ func _build_long_table() -> void:
 			board.rotation.y = -PI * 0.5 + 0.05 * sin(k * 1.7)
 			add_child(board)
 			board.build(LONG_TABLE_GAMES[k][0], LONG_TABLE_GAMES[k][1])
+			_cast_no_shadows(board)
 	for candle_k: int in [0, 3, 5, 8]:
 		_table_candle(Vector3(LONG_TABLE_X + 0.05, TABLE_HEIGHT, LONG_TABLE_FROM - 0.35 - candle_k * LONG_TABLE_PITCH + 0.3),
 			true, candle_k + 11)

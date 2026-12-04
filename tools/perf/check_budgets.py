@@ -97,7 +97,7 @@ def main(argv):
                 if key not in kept or value < kept[key]:
                     kept[key] = value
     if "--ratchet" in argv:
-        baseline_path.write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n")
+        baseline_path.write_text(json.dumps(baseline, indent=2, sort_keys=True) + "\n", newline="\n")
         print(f"baseline.json updated")
     print(f"{regressions} regression(s), {misses} target miss(es)")
     return 1 if regressions or ("--strict" in argv and misses) else 0

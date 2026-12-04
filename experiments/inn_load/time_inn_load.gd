@@ -19,7 +19,7 @@ func _go() -> void:
 	_start = Time.get_ticks_usec()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--shadow-quality="):
-			# What the soft shadow filter costs in compile time (project.godot has 3, ultra).
+			# What the soft shadow filter costs in compile time (project.godot has 2).
 			var quality := int(argument.get_slice("=", 1))
 			RenderingServer.positional_soft_shadow_filter_set_quality(quality)
 			RenderingServer.directional_soft_shadow_filter_set_quality(quality)

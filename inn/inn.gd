@@ -8,7 +8,6 @@ const InnWorld := preload("res://inn/inn_world.gd")
 const Bartender := preload("res://inn/bartender.gd")
 const ChessSet := preload("res://inn/chess_set.gd")
 const InnMatch := preload("res://inn/InnMatch.cs")
-const SharpLayer := preload("res://common/sharp_layer.gd")
 const RunClock := preload("res://common/run_clock.gd")
 const ShaderWarmup := preload("res://common/shader_warmup.gd")
 const InnAmbience := preload("res://inn/inn_ambience.gd")
@@ -83,9 +82,6 @@ var _last: Array = []
 ## Slippery squares the game already has that he hasn't poured out of his mug yet.
 var _pending_beer: Array = []
 var _drinking := false
-## The board and pieces drawn at full resolution over the pixel stage (common/sharp_layer.gd),
-## set up behind the opening cover and revealed once you lean in to play.
-var _sharp: Node
 ## The candle-warm light hung over the board while you play; there from the start (barely lit
 ## until play) so the lights reaching the board, and so its shaders, never change.
 var _board_light: OmniLight3D
@@ -122,11 +118,6 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_frame_stage)
 	_frame_stage()
 	_add_board_light()
-	_sharp = SharpLayer.new()
-	_sharp.setup(_stage, _camera, $Display)
-	add_child(_sharp)
-	# The opponent's arm still shows over the sharp board when it reaches across.
-	_sharp.punch_through(_bartender, _board)
 	var intro := not (_reduced_motion or skip_intro)
 	if intro:
 		# Already on the stool, watching his back; he turns round with the board.
@@ -199,7 +190,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _frame_stage() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var aspect := viewport_size.x / maxf(viewport_size.y, 1.0)
-	# Full window resolution, to match the sharp board and pieces drawn over it.
+	# Full window resolution.
 	_stage.size = Vector2i(viewport_size.round()).max(Vector2i(2, 2))
 	_camera.fov = maxf(_base_fov, rad_to_deg(2.0 * atan(0.75 / maxf(aspect, 0.5)))) * _zoom
 
@@ -220,15 +211,14 @@ func _on_served() -> void:
 
 
 ## Compiles every shader the encounter will use before any of it is seen, behind a cover:
-## the room and the bartender from the stool, then the play view (the board on the counter
-## drawn sharp, a move marked, beer spilled on it). The Compatibility renderer compiles a
+## the room and the bartender from the stool, then the play view (the board on the counter,
+## a move marked, beer spilled on it). The Compatibility renderer compiles a
 ## shader the first time it's drawn, stalling that frame, and for the inn that adds up to
 ## seconds of stalls through the intro and again as play begins; done here, the intro and the
 ## game then run smoothly.
 func _warm_up() -> void:
 	if ShaderWarmup.warmed(INN) and not prewarm:
 		# Already compiled this session (at launch, or an earlier visit): nothing to wait for.
-		_sharp.hold(_board)
 		return
 	_build_cover()
 	await ShaderWarmup.warm(_stage, func(done: float) -> void: _cover_bar.value = done * 0.9)
@@ -239,13 +229,14 @@ func _warm_up() -> void:
 	_board.position = InnWorld.BAR_BOARD_AT
 	_board.rotation.y = -PI * 0.5
 	_camera.transform = _lean_shot()
-	_sharp.warm(_board)
 	var squares: int = _match.Width * _match.Height
 	_board.mark(0, [1, 2], [2], [3, 4], 5 % squares)
 	_board.show_tiles(_match.Tiles() + [{"square": 6 % squares, "name": "", "color": Color.ORCHID}])
 	var beer: Node3D = _board.beer()
 	_board.spill_beer([7 % squares], true, _world.keeper_mug.global_position + MUG_LIP)
-	await beer.settled
+	# The puddle, and drops of beer and foam in the air: every one of the spill's shaders is drawn
+	# within a moment, long before it settles.
+	await get_tree().create_timer(0.15).timeout
 	for frame in 3:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -254,9 +245,9 @@ func _warm_up() -> void:
 	# So the next visit this session finds them compiled.
 	ShaderWarmup.keep(self, INN)
 	_board.dry_beer([7 % squares], false)
+	beer.stop_drops()
 	_board.mark(-1, [], [], [])
 	_show_tiles()
-	_sharp.hold(_board)
 	_board.transform = held
 	_camera.transform = shot
 	_cover_bar.value = 1.0
@@ -310,8 +301,6 @@ func _build_cover() -> void:
 ## Starts the game on the served board: your White, the bartender's Black.
 func _begin_play() -> void:
 	create_tween().tween_property(_board_light, "light_energy", 0.9, 0.8)
-	# The board and pieces in play, drawn at full resolution over the pixel stage.
-	_sharp.reveal(_board)
 	_match.connect("Moved", _on_moved)
 	_match.connect("Thinking", func() -> void:
 		_say("The bartender considers his move...")

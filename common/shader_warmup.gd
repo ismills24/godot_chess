@@ -7,15 +7,20 @@ extends RefCounted
 ## Godot's GL shader cache doesn't spare it) would otherwise stall frame after frame as
 ## each new thing comes into view: through an intro, then again when the play view starts.
 ##
-## `warm` hides every visible mesh under `root`, then shows them back a few new materials per
-## frame, so each frame compiles only a little and the window keeps responding (and a progress
-## bar can move). Cover the screen while it runs. Lights stay on throughout, since which lights
-## reach a mesh picks its variants.
+## `warm` hides every visible mesh under `root`, then shows them back group by group. A group is
+## every mesh that compiles the same variants: the same shaders under the same lights (which
+## lights reach a mesh picks its variants, so lights stay on throughout). Many materials share a
+## shader, so there are far fewer groups than materials. Each frame lets in as many new groups as
+## the last frame's time allows (docs/PERFORMANCE.md, section 4): with the shaders already
+## compiled or cached, a scene comes back in a few frames; when they really compile, the window
+## keeps responding and a progress bar can move. Cover the screen while it runs.
 ##
 ## Use: await ShaderWarmup.warm(stage, func(done: float) -> void: bar.value = done)
 
-## New materials let in per frame.
-const MATERIALS_PER_FRAME := 6
+## A frame slower than this lets in fewer new groups next time; one under half of it, more.
+const FRAME_BUDGET_MSEC := 30
+## New groups let in on the first frame.
+const FIRST_GROUPS := 4
 ## Measurement only (experiments/inn_load): camera transforms the scene is ever seen from. When
 ## set, meshes outside all of them are hidden for good before warming, to time what they cost.
 static var measure_views: Array[Transform3D] = []
@@ -61,8 +66,8 @@ static func _box_in(box: AABB, planes: Array[Plane]) -> bool:
 	return true
 
 
-## Shows `root`'s meshes back a few new materials per frame, calling `progress` with 0..1 as it
-## goes. Returns (await it) once every mesh is back and has been drawn.
+## Shows `root`'s meshes back group by group, calling `progress` with 0..1 as it goes. Returns
+## (await it) once every mesh is back and has been drawn.
 static func warm(root: Node, progress := Callable()) -> void:
 	var tree := root.get_tree()
 	if not measure_views.is_empty():
@@ -70,37 +75,92 @@ static func warm(root: Node, progress := Callable()) -> void:
 	# No frame cap while it runs: the frames between compiles needn't wait on the clock.
 	var cap := Engine.max_fps
 	Engine.max_fps = 0
-	var hidden: Array[GeometryInstance3D] = []
+	var lights: Array[Light3D] = []
+	for found in root.find_children("*", "Light3D", true, false):
+		if (found as Light3D).is_visible_in_tree():
+			lights.append(found)
+	var groups := {}
+	var total := 0
+	var shader_keys := {}
 	for found in root.find_children("*", "GeometryInstance3D", true, false):
 		var mesh := found as GeometryInstance3D
 		if mesh.visible:
 			mesh.visible = false
-			hidden.append(mesh)
-	# Meshes grouped by the materials they need; a group goes back once all of them are let in.
-	var seen := {}
-	var waiting := hidden.duplicate()
-	var total := maxi(waiting.size(), 1)
+			var key := _signature(mesh, lights, shader_keys)
+			if not groups.has(key):
+				groups[key] = []
+			groups[key].append(mesh)
+			total += 1
+	var waiting: Array = groups.values()
+	var shown := 0
+	var per_frame := FIRST_GROUPS
+	var last := Time.get_ticks_msec()
 	while not waiting.is_empty():
-		var let_in := 0
-		var still: Array[GeometryInstance3D] = []
-		for mesh in waiting:
-			if not is_instance_valid(mesh):
-				continue
-			var keys := _materials_of(mesh)
-			var fresh := keys.filter(func(key: Variant) -> bool: return not seen.has(key))
-			if fresh.size() + let_in > MATERIALS_PER_FRAME and let_in > 0:
-				still.append(mesh)
-				continue
-			for key: Variant in fresh:
-				seen[key] = true
-			let_in += fresh.size()
-			mesh.visible = true
-		waiting = still
+		for group: Array in waiting.slice(0, per_frame):
+			for mesh: Variant in group:
+				if is_instance_valid(mesh):
+					(mesh as GeometryInstance3D).visible = true
+			shown += group.size()
+		waiting = waiting.slice(per_frame)
 		if progress.is_valid():
-			progress.call(1.0 - float(waiting.size()) / total)
+			progress.call(float(shown) / maxi(total, 1))
 		await tree.process_frame
+		var took := Time.get_ticks_msec() - last
+		last = Time.get_ticks_msec()
+		if took > FRAME_BUDGET_MSEC:
+			per_frame = maxi(per_frame >> 1, 1)
+		elif took * 2 < FRAME_BUDGET_MSEC:
+			per_frame *= 2
 	await RenderingServer.frame_post_draw
 	Engine.max_fps = cap
+
+
+## What picks a mesh's shader variants: the shaders of its materials, whether it is instanced
+## or casts a shadow, and how many lights of each kind reach it (and which of those cast shadows).
+static func _signature(mesh: GeometryInstance3D, lights: Array[Light3D], shader_keys: Dictionary) -> String:
+	var key := "%s|%d|%d|" % [mesh.get_class(), int(mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), int(mesh.transparency > 0.0)]
+	for material: Variant in _materials_of(mesh) + [mesh.material_overlay]:
+		while material is Material:
+			if not shader_keys.has(material):
+				shader_keys[material] = _shader_key(material)
+			key += shader_keys[material] + ";"
+			material = (material as Material).next_pass
+	var box := mesh.global_transform * mesh.get_aabb()
+	var counts := {}
+	for light in lights:
+		if not (light.light_cull_mask & mesh.layers):
+			continue
+		if light is OmniLight3D or light is SpotLight3D:
+			var reach := (light as OmniLight3D).omni_range if light is OmniLight3D else (light as SpotLight3D).spot_range
+			var nearest := light.global_position.clamp(box.position, box.end)
+			if nearest.distance_to(light.global_position) > reach:
+				continue
+		var kind := "%s%d" % [light.get_class(), int(light.shadow_enabled)]
+		counts[kind] = counts.get(kind, 0) + 1
+	var kinds := counts.keys()
+	kinds.sort()
+	for kind: String in kinds:
+		key += "%s=%d," % [kind, counts[kind]]
+	return key
+
+
+## What picks the shader a material compiles to: a ShaderMaterial's shader, or for a
+## StandardMaterial3D (whose generated shader can't be asked for) every flag, mode and texture
+## slot in use, which together decide it.
+static func _shader_key(material: Material) -> String:
+	if material is ShaderMaterial:
+		var shader := (material as ShaderMaterial).shader
+		return "shader#%d" % (shader.get_instance_id() if shader else 0)
+	var key := material.get_class() + ":"
+	for property in material.get_property_list():
+		if not (property.usage & PROPERTY_USAGE_STORAGE) or property.name == "render_priority":
+			continue
+		match property.type:
+			TYPE_BOOL, TYPE_INT:
+				key += str(int(material.get(property.name)))
+			TYPE_OBJECT:
+				key += "1" if material.get(property.name) is Texture else "0"
+	return key
 
 
 ## Every material a warmed scene drew with, held for the rest of the session.

@@ -189,7 +189,7 @@ starting with the inn. Until a scene meets the targets, its baseline is its ceil
 | Piece | State |
 |---|---|
 | Profiler, budget check, baseline (`tools/perf/`) | in place |
-| `common/shader_warmup.gd` | in place, still groups by material (migration step 3) |
+| `common/shader_warmup.gd` | in place: groups by shader and lighting, on a frame-time budget |
 | Shader library `common/shaders/` | not built yet (step 6) |
 | Light rigs `common/light_rigs.gd` | not built yet (step 5) |
 | Shader gallery warm-up at launch | not built yet (step 6) |

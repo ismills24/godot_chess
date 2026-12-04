@@ -122,6 +122,15 @@ func dry_all(animate := true) -> void:
 		dry(key, animate)
 
 
+## Takes away every drop still in the air at once, leaving the puddles (after a spill made only
+## to compile its shaders).
+func stop_drops() -> void:
+	var puddles := _puddles.values()
+	for child in get_children():
+		if child not in puddles:
+			child.queue_free()
+
+
 func has_puddle(key: int) -> bool:
 	return _puddles.has(key) and not (_puddles[key] as Node).has_meta("drying")
 
