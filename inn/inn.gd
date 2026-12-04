@@ -11,6 +11,7 @@ const InnMatch := preload("res://inn/InnMatch.cs")
 const SharpLayer := preload("res://common/sharp_layer.gd")
 const RunClock := preload("res://common/run_clock.gd")
 const ShaderWarmup := preload("res://common/shader_warmup.gd")
+const InnAmbience := preload("res://inn/inn_ambience.gd")
 ## The inn's name with ShaderWarmup.
 const INN := "inn"
 const MENU_SCENE := "res://menu/MainMenu.tscn"
@@ -91,6 +92,9 @@ var _board_light: OmniLight3D
 ## Covers the screen while the scene's shaders compile (see _warm_up).
 var _cover: CanvasLayer
 var _cover_bar: ProgressBar
+## The room's sound: fire and crowd, the crowd muffled while you play (inn_ambience.gd).
+## Never built for a prewarm, so the menu stays quiet.
+var _ambience: InnAmbience
 
 
 func _ready() -> void:
@@ -140,11 +144,15 @@ func _ready() -> void:
 	if prewarm:
 		prewarmed.emit()
 		return
+	_ambience = InnAmbience.new()
+	add_child(_ambience)
+	_ambience.start()
 	if intro:
 		_watching = true
 		_bartender.served.connect(_on_served)
 		get_tree().create_timer(SERVE_AFTER).timeout.connect(_bartender.serve)
 	else:
+		_ambience.focus(0.0)
 		_begin_play()
 
 
@@ -201,6 +209,7 @@ func _frame_stage() -> void:
 func _on_served() -> void:
 	_watching = false
 	_bartender.fold_arms()
+	_ambience.focus(TO_BOARD_SECONDS)
 	var from := _camera.transform
 	var tween := create_tween()
 	tween.tween_method(func(t: float) -> void:
@@ -389,6 +398,7 @@ func _on_finished(winner: String) -> void:
 		"timeout": "Your time is up. The night is over.",
 	}.get(winner, "A draw.")
 	_say(line)
+	_ambience.release()
 	_leave_button.text = "Return to map"
 	_leave_button.disabled = false
 	_undo_button.disabled = true
