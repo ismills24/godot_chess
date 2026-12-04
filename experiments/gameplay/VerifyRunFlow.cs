@@ -54,16 +54,10 @@ public partial class VerifyRunFlow : Node
             var replay = await Task.Run(() => RunSession.Replay(host.Session.Trace));
             Require(RunJson.Hash(replay.State) == RunJson.Hash(host.Session.State), "Live trace diverges.");
             Require(match.Leave(), "Concede/return command was rejected.");
-            await Until(() => host.Session.State.Phase == RunPhase.Overworld);
+            // Back to the map, or the night is over when the inn was the map's only encounter.
+            await Until(() => host.Session.State.Phase != RunPhase.Encounter);
             await Frames(6);
             Require(host.Session.Sequence == 4, "Returning must preserve the complete command history.");
-            // Exercise the ordinary battle presentation on the fixture map as well.
-            Find<Button>(host, b => b.Name == "Square_3_2").EmitSignal(BaseButton.SignalName.Pressed);
-            await Frames(3);
-            Find<Button>(host, b => b.Name == "Square_4_3").EmitSignal(BaseButton.SignalName.Pressed);
-            await Frames(6);
-            Require(host.Session.State.ActiveEncounterId == "street-challenger", "Generic battle failed to launch.");
-            Require(Find<BattleEncounterView>(host) != null, "Generic battle view missing.");
             // A pending scene load must never replace a newer run/view or add trace commands.
             host.NewRun(43);
             Find<Button>(host, b => b.Name == "Square_2_1").EmitSignal(BaseButton.SignalName.Pressed);
@@ -76,7 +70,7 @@ public partial class VerifyRunFlow : Node
             GetTree().Root.RemoveChild(host);
             host.QueueFree();
             await Frames(6);
-            GD.Print("[RunFlow] PASS: world -> bartender -> move/AI -> undo -> save/load -> resume inn -> replay -> return -> street battle; superseded/closed transitions");
+            GD.Print("[RunFlow] PASS: world -> bartender -> move/AI -> undo -> save/load -> resume inn -> replay -> return; superseded/closed transitions");
             GetTree().Quit();
         }
         catch (Exception e)

@@ -10,7 +10,7 @@ Roguelike chess, ported from the TypeScript/Electron prototype to Godot 4.7 (.NE
 | `tests/RogueChess.Engine.Tests/` | xUnit tests for the engine. |
 | `src/RogueChess.Runs/` | Pure C# run state, encounter handlers, deterministic commands/replay, snapshots and persistence. |
 | `tests/RogueChess.Runs.Tests/` | Run/replay, undo, inventory extension, and persistence tests. |
-| `run/` | Run host, placeholder overworld, generic battle view, and fixture configuration. |
+| `run/` | Run host, placeholder overworld, and fixture configuration. The other encounters (the five walk-in places and the street battle) are proofs of concept on the `nathan-encounters` branch. |
 | `inn/` | The bartender encounter, backed by the run session. |
 | `menu/` | Real-time Victorian alley with a 3D, lamplit menu sign and display settings. |
 | `sandbox/` | Interactive debug sandbox: load scenarios, play both sides, edit positions, read the resolution trace. |
@@ -33,13 +33,13 @@ dotnet test tests/RogueChess.Runs.Tests/RogueChess.Runs.Tests.csproj
 dotnet build GodotChess.csproj
 ```
 
-Open the project in Godot .NET and press F5. **Play → New run** opens the placeholder overworld. Move like a king; enter **The inn at c2** to play the bartender, or the **street battle at e4** for a seeded 6x6 encounter. The inn keeps its entrance sequence; the reduced-motion setting skips it.
+Open the project in Godot .NET and press F5. **Play → New run** opens the placeholder overworld. Move like a king; enter **The inn at c2** to play the bartender. The inn keeps its entrance sequence; the reduced-motion setting skips it.
 
 **Undo move** rewinds your move and the enemy reply while preserving the command trace. Undo is free in this fixture; `IBattleUndoPolicy` supplies future costs. **Concede and leave** (or Esc in the inn) records a resignation and returns to the map. Completing the fixture encounters ends the run; no permanent progression or inventory carryover rules are defined yet.
 
 The default save policy is on return to the overworld, plus run start/end and explicit saves. **Run tools** switches to saving after every command, exports/imports versioned JSON traces, and opens a read-only replay inspector with step/verify controls. Save-policy preferences persist separately from simulation. **Continue saved run** restores the latest save, including active battles and undo history. Saves live in Godot's `user://runs/current.json`, with a `.previous` recovery generation.
 
-For a fixed seed, run `run/Run.tscn` or the main scene with `-- --run-seed=42`. `experiments/gameplay/RunPreview.tscn` skips encounter intros and uses a separate preview save. `experiments/gameplay/VerifyRunFlow.tscn` is an automated integration smoke using its own verification save; it exercises world entry, bartender play/AI, undo, save/load, replay, return, and generic battle entry. It prints `[RunFlow] PASS` and exits on success.
+For a fixed seed, run `run/Run.tscn` or the main scene with `-- --run-seed=42`. `experiments/gameplay/RunPreview.tscn` skips encounter intros and uses a separate preview save. `experiments/gameplay/VerifyRunFlow.tscn` is an automated integration smoke using its own verification save; it exercises world entry, bartender play/AI, undo, save/load, replay and return. It prints `[RunFlow] PASS` and exits on success.
 
 To open the sandbox directly, run `sandbox/Sandbox.tscn` with F6. Existing `--scenario`, `--encounter`, `--seed`, `--white`, and `--black` arguments still route to the sandbox. Each sandbox turn's resolution trace is printed as `[Sandbox] ...`.
 

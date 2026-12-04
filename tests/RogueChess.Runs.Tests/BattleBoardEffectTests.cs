@@ -116,7 +116,7 @@ public class BattleBoardEffectTests
         while (!System.IO.File.Exists(System.IO.Path.Combine(dir, "run", "prototype.json"))) dir = System.IO.Path.GetDirectoryName(dir)!;
         var definition = RunJson.Read<RunDefinition>(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "run", "prototype.json")));
         var battles = definition.Encounters.Where(e => e.Parameters.ValueKind == JsonValueKind.Object && e.Parameters.TryGetProperty("player", out _)).ToList();
-        Assert.Equal(7, battles.Count);
+        Assert.Single(battles);
         foreach (var encounter in battles)
         {
             var player = RunJson.Decode<BattleParameters>(encounter.Parameters).Player;

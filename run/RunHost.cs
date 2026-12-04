@@ -35,17 +35,10 @@ public partial class RunHost : Control
     private readonly Dictionary<string, Presentation> _presentations = new(StringComparer.Ordinal)
     {
         ["bartender"] = new("res://inn/Inn.tscn"),
-        ["battle"] = new(null, () => new BattleEncounterView()),
-        ["apothecary"] = new("res://places/apothecary/Apothecary.tscn"),
-        ["beach"] = new("res://places/beach/Beach.tscn"),
-        ["mountain"] = new("res://places/mountain/Mountain.tscn"),
-        ["sewer"] = new("res://places/sewer/Sewer.tscn"),
-        ["town_gate"] = new("res://places/town_gate/TownGate.tscn"),
     };
     private static readonly Dictionary<string, string> MapLabels = new(StringComparer.Ordinal)
     {
-        ["bartender"] = "The inn", ["battle"] = "Battle", ["apothecary"] = "Apothecary",
-        ["beach"] = "Beach", ["mountain"] = "Mountain", ["sewer"] = "Sewer", ["town_gate"] = "Town gate",
+        ["bartender"] = "The inn",
     };
     // Keep the PackedScene alive across visits; Godot's resource cache uses weak references.
     // Only resources load on a worker. Instantiation and scene-tree work stay on the main thread.
