@@ -1,5 +1,32 @@
 # CLAUDE.md
 
+## 3D performance
+
+Any work that adds or changes 3D (scenes, places, assets, shaders, lights, VFX) follows the
+strategy in [docs/PERFORMANCE.md](docs/PERFORMANCE.md):
+- Build a play set plus a backdrop, nothing outside the camera envelope.
+- Use the shared shader library and a standard light rig.
+- Make decoration static, and keep scenes baked.
+- Stay within its asset and scene budgets.
+
+The renderer is Compatibility at native resolution, and both are decided: don't propose a
+renderer switch or a low internal resolution.
+
+Measure the affected scenes before and after:
+
+```sh
+tools/perf/profile_all.sh [scene.tscn...] | python tools/perf/check_budgets.py
+```
+
+- A regression over `tools/perf/baseline.json` fails the change; fix it, don't explain it.
+- When figures improve, rerun with `--ratchet` and commit the lowered baseline.
+- A new scene must pass `--strict`.
+- Put the figures that changed in the commit message, with a play-view still before and after
+  for anything visible.
+
+[docs/PERFORMANCE_AUDIT.md](docs/PERFORMANCE_AUDIT.md) holds the evidence and the migration plan
+(the inn first).
+
 ## Demos
 
 Every feature that can be shown visually gets a demo, saved automatically to the user's demos folder as part of finishing the task, without being asked.

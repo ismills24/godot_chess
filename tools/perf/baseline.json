@@ -1,0 +1,38 @@
+{
+  "res://inn/Inn.tscn": {
+    "distinct_shaders": 28,
+    "draw_calls": 888,
+    "geometry_instances": 3244,
+    "gpu_ms": 1.05,
+    "lights": 9,
+    "materials": 755,
+    "open_ms": 4829,
+    "p99_frame_ms": 8.49,
+    "primitives": 182979,
+    "processing_nodes": 237,
+    "shadow_ratio": 2.08,
+    "shadowed_lights": 1,
+    "texture_mb": 228,
+    "video_mb": 255,
+    "viewports_3d": 2,
+    "worst_open_frame_ms": 35
+  },
+  "res://menu/MainMenu.tscn": {
+    "distinct_shaders": 19,
+    "draw_calls": 517,
+    "geometry_instances": 171,
+    "gpu_ms": 0.56,
+    "lights": 10,
+    "materials": 76,
+    "open_ms": 5414,
+    "p99_frame_ms": 8.51,
+    "primitives": 318271,
+    "processing_nodes": 2,
+    "shadow_ratio": 1.96,
+    "shadowed_lights": 2,
+    "texture_mb": 151,
+    "video_mb": 169,
+    "viewports_3d": 1,
+    "worst_open_frame_ms": 220
+  }
+}

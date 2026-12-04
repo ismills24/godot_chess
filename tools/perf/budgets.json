@@ -1,0 +1,27 @@
+{
+  "_comment": "Per-scene targets from docs/PERFORMANCE.md. Every play scene must meet these; check_budgets.py reports each miss. Timing and GPU targets are for the reference machine (RTX 3080 Ti, 1600x900, Compatibility).",
+  "reference_gpu": "NVIDIA GeForce RTX 3080 Ti",
+  "targets": {
+    "open_ms": 1000,
+    "worst_open_frame_ms": 100,
+    "p99_frame_ms": 33,
+    "gpu_ms": 1.5,
+    "viewports_3d": 1,
+    "primitives": 400000,
+    "shadow_ratio": 1.0,
+    "draw_calls": 300,
+    "geometry_instances": 600,
+    "materials": 60,
+    "distinct_shaders": 8,
+    "lights": 6,
+    "shadowed_lights": 1,
+    "processing_nodes": 30,
+    "texture_mb": 96,
+    "video_mb": 256
+  },
+  "_tolerance_comment": "How far a measurement may rise over the scene's recorded baseline before it counts as a regression. Counts move a little from frame to frame; times move with the machine's load.",
+  "tolerance": {
+    "counts": 0.05,
+    "times": 0.25
+  }
+}
