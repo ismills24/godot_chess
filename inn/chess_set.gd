@@ -339,14 +339,15 @@ func _tag(text: String, color: Color, height: float) -> Label3D:
 	return label
 
 
-## Where the next taken piece of `symbol`'s colour stands, off the board's right-hand edge.
+## Where the next taken piece of `symbol`'s colour stands, off the board's right-hand edge on
+## the side of the player who took it: light pieces by dark's home rank, dark ones by light's.
 func _taken_spot(symbol: String) -> Vector3:
 	var light := symbol == symbol.to_upper()
 	var side := 0 if light else 1
 	var n: int = _taken[side]
 	_taken[side] += 1
 	var half := Vector2(square * files, square * ranks) * 0.5
-	var z: float = (half.y - 0.02 - n * 0.035) * (1.0 if light else -1.0)
+	var z: float = (half.y - 0.02 - n * 0.035) * (-1.0 if light else 1.0)
 	return Vector3(half.x + 0.05 + 0.03 * (n % 2), 0.0, z)
 
 
