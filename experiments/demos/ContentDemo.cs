@@ -150,6 +150,7 @@ public partial class ContentDemo : Node3D
         double busy = 0;
         bool capture = wave.Facts.Any(f => f.Kind == FactKinds.Moved) && wave.Facts.Any(f => f.Kind == FactKinds.Died && f.Cause != Causes.Ranged);
         var blasts = new HashSet<int>();
+        var clouds = new HashSet<int>();
         // A Bouncer knight walking its L lands first; everything else this wave (the knock, the hit) waits for it.
         double lead = wave.Facts.Any(f => f.Kind == FactKinds.Moved && IsBouncerL(f)) ? 0.55 : 0;
         foreach (var f in wave.Facts)
@@ -194,6 +195,10 @@ public partial class ContentDemo : Node3D
                     spawned.Position = Center(f.To);
                     Rise(spawned);
                     busy = Math.Max(busy, 0.7);
+                    break;
+                case FactKinds.PieceChanged when f.Added && f.Cause == InfectedAbility.Cause:
+                    if (clouds.Add(f.Source.Square)) GasCloud(f.Source.Square, DiseaseColor(f.Ability));
+                    busy = Math.Max(busy, 1.3);
                     break;
                 case FactKinds.PieceChanged when f.Added && f.Cause == Causes.DiseaseSpread
                                                  && f.Source.Piece is { } carrier && _pieces.TryGetValue(carrier.Id, out var from)
@@ -455,6 +460,36 @@ public partial class ContentDemo : Node3D
         var t = CreateTween();
         t.TweenProperty(bolt, "position", to, 0.28).SetTrans(Tween.TransitionType.Linear);
         t.TweenCallback(Callable.From(bolt.QueueFree));
+    }
+
+    /// <summary>An Infected piece's gas: puffs roll out from where it was taken over the 3x3 around it, hang, then thin out.</summary>
+    private void GasCloud(int square, Color color)
+    {
+        int cx = _state.FileOf(square), cy = _state.RankOf(square);
+        var from = Center(square) + Vector3.Up * 0.3f;
+        int i = 0;
+        for (int y = cy - 1; y <= cy + 1; y++)
+            for (int x = cx - 1; x <= cx + 1; x++, i++)
+            {
+                if (!_state.InBounds(x, y)) continue;
+                var puff = new MeshInstance3D
+                {
+                    Mesh = new SphereMesh { Radius = 0.5f, Height = 0.7f },
+                    Position = from,
+                    Scale = Vector3.One * 0.2f,
+                    MaterialOverride = Translucent(new Color(color.Lerp(new Color(0.5f, 0.8f, 0.2f), 0.5f), 0.55f), 0.6f),
+                    Transparency = 0.1f,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                };
+                AddChild(puff);
+                var to = Center(_state.Sq(x, y)) + Vector3.Up * (0.35f + 0.08f * (i % 3));
+                var t = CreateTween();
+                t.TweenProperty(puff, "position", to, 0.45).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+                t.Parallel().TweenProperty(puff, "scale", Vector3.One * Cell * (1.05f + 0.1f * (i % 2)), 0.45).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+                t.TweenProperty(puff, "position:y", to.Y + 0.25f, 0.8).SetTrans(Tween.TransitionType.Sine);
+                t.Parallel().TweenProperty(puff, "transparency", 1f, 0.8).SetDelay(0.2);
+                t.TweenCallback(Callable.From(puff.QueueFree));
+            }
     }
 
     private void Blast(Vector3 at)

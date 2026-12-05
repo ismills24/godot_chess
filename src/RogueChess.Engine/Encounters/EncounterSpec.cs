@@ -51,6 +51,14 @@ public sealed record ArmySpec
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? StartingAbilityCount { get; init; }
+
+    /// <summary>
+    /// When true, each starting ability goes on a random non-royal piece (pawns included) instead of the most
+    /// valuable one, e.g. the sewer's Infected. <see cref="StartingAbilityPieces"/> still limits who can carry it.
+    /// Left out of JSON when null, so older run states keep their hashes.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? RandomStartingAbilityCarrier { get; init; }
 }
 
 /// <summary>One battle: board size, enemy army budget and which AI plays it.</summary>

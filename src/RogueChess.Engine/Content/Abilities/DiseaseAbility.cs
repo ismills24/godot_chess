@@ -75,13 +75,14 @@ public sealed record DiseaseSpread(
 
 /// <summary>
 /// What a disease does to its carrier. Effects are stateless, and read the carrier's infection age: how many of
-/// its owner's turns have ended since it caught the disease (1 at the end of its first turn sick). Add new ones by
-/// subclassing; <see cref="DiseaseAbility"/> calls <see cref="OnTick"/> after the age goes up.
+/// its owner's turns have ended since it caught the disease (1 at the end of its first turn sick), and the
+/// infection's variables (<paramref name="infection"/>, e.g. <see cref="DiseaseAbility.DowngradeEveryVar"/>).
+/// Add new ones by subclassing; <see cref="DiseaseAbility"/> calls <see cref="OnTick"/> after the age goes up.
 /// </summary>
 public abstract class DiseaseEffect
 {
     /// <summary>The carrier has just reached <paramref name="age"/>; propose what happens (as the disease).</summary>
-    public abstract void OnTick(TriggerContext ctx, Piece carrier, int age);
+    public abstract void OnTick(TriggerContext ctx, Piece carrier, int age, AbilityInstance infection);
 
     /// <summary>True while the effect stops the carrier moving at all.</summary>
     public virtual bool Immobilizes(int age) => false;
@@ -94,6 +95,7 @@ public abstract class DiseaseEffect
     /// <summary>
     /// Drops one rank (Queen → Rook → Bishop → Knight → Pawn) after <paramref name="turns"/> turns, and again every
     /// <paramref name="turns"/> turns if <paramref name="repeat"/>. A pawn that would drop dies. Kings are unaffected.
+    /// An infection whose <see cref="DiseaseAbility.DowngradeEveryVar"/> is set uses that many turns instead.
     /// </summary>
     public static DiseaseEffect Downgrade(int turns, bool repeat = true) => new DowngradeEffect(turns, repeat);
 
@@ -105,7 +107,7 @@ public abstract class DiseaseEffect
         private readonly int _turns;
         public KillEffect(int turns) => _turns = turns >= 1 ? turns : throw new ArgumentException("Kill needs at least 1 turn");
 
-        public override void OnTick(TriggerContext ctx, Piece carrier, int age)
+        public override void OnTick(TriggerContext ctx, Piece carrier, int age, AbilityInstance infection)
         {
             if (age == _turns) ctx.Propose(Proposal.Destroy(carrier, Causes.Disease));
         }
@@ -124,9 +126,11 @@ public abstract class DiseaseEffect
             _repeat = repeat;
         }
 
-        public override void OnTick(TriggerContext ctx, Piece carrier, int age)
+        public override void OnTick(TriggerContext ctx, Piece carrier, int age, AbilityInstance infection)
         {
-            if (_repeat ? age % _turns != 0 : age != _turns) return;
+            int every = infection.Var(DiseaseAbility.DowngradeEveryVar);
+            int turns = every > 0 ? every : _turns;
+            if (_repeat ? age % turns != 0 : age != turns) return;
             if (carrier.Def == StandardPieces.King) return;
             var lower = DiseaseAbility.Downgraded(carrier.Def);
             ctx.Propose(lower == null
@@ -144,7 +148,7 @@ public abstract class DiseaseEffect
         private readonly int _turns;
         public ParalyzeEffect(int turns) => _turns = turns >= 0 ? turns : throw new ArgumentException("Paralyze can't start before 0 turns");
 
-        public override void OnTick(TriggerContext ctx, Piece carrier, int age) { }
+        public override void OnTick(TriggerContext ctx, Piece carrier, int age, AbilityInstance infection) { }
 
         public override bool Immobilizes(int age) => age >= _turns;
 
@@ -156,7 +160,9 @@ public abstract class DiseaseEffect
 /// A disease (status): a contagious ability with its own spread rule and effects. Each disease is its own def, so
 /// a piece can carry several different ones, but only one of each.
 ///
-/// Variable 0 is the infection age. At the end of each of its owner's turns it goes up by one, then, with the new
+/// Variable 0 is the infection age. Variable 1 (<see cref="DowngradeEveryVar"/>), when above 0, overrides how often
+/// a <see cref="DiseaseEffect.Downgrade"/> effect drops this carrier a rank; it passes on with the spread, so a
+/// slow Rot stays slow (<see cref="InfectedAbility"/> gives Rot every 4 turns). At the end of each of its owner's turns it goes up by one, then, with the new
 /// age, in this order:
 /// <list type="number">
 /// <item>if <see cref="CureAfter"/> is reached, the piece recovers (the disease is removed) and nothing else happens;</item>
@@ -171,9 +177,12 @@ public sealed class DiseaseAbility : AbilityDef
 {
     public const int AgeVar = 0;
 
+    /// <summary>Turns between downgrades for this infection (0 = the effect's own rate).</summary>
+    public const int DowngradeEveryVar = 1;
+
     public DiseaseAbility(string id, string name, DiseaseSpread spread, IReadOnlyList<DiseaseEffect> effects,
         int cureAfter = 0, int value = -3)
-        : base(id, name, value, varCount: 1)
+        : base(id, name, value, varCount: 2)
     {
         spread.Validate();
         if (cureAfter < 0) throw new ArgumentException("cureAfter can't be negative", nameof(cureAfter));
@@ -206,7 +215,11 @@ public sealed class DiseaseAbility : AbilityDef
 
     // ------------------------------------------------------------------ rules
 
-    public override int[] InitialVars() => new[] { 0 };
+    public override int[] InitialVars() => InfectionVars();
+
+    /// <summary>The variables of a fresh infection: age 0, dropping a rank every <paramref name="downgradeEvery"/> turns (0 = the disease's own rate).</summary>
+    public static int[] InfectionVars(int downgradeEvery = 0)
+        => downgradeEvery >= 0 ? new[] { 0, downgradeEvery } : throw new ArgumentException("downgradeEvery can't be negative", nameof(downgradeEvery));
 
     public string Describe()
     {
@@ -229,8 +242,8 @@ public sealed class DiseaseAbility : AbilityDef
     public override void OnFact(TriggerContext ctx, in Fact fact)
     {
         var self = ctx.SelfPiece!;
-        if (!self.IsOnBoard || fact.Side != self.Side) return;
-        int age = (self.GetAbility(this)?.Var(AgeVar) ?? 0) + 1;
+        if (!self.IsOnBoard || fact.Side != self.Side || self.GetAbility(this) is not { } infection) return;
+        int age = infection.Var(AgeVar) + 1;
 
         if (CureAfter > 0 && age >= CureAfter)
         {
@@ -238,11 +251,11 @@ public sealed class DiseaseAbility : AbilityDef
             return;
         }
         ctx.Propose(Proposal.AddVar(VarTarget.OfAbility(self, this), AgeVar, 1, "disease-tick"));
-        if (Spread.Spreads && age % Spread.Interval == 0) SpreadFrom(ctx, self);
-        foreach (var e in Effects) e.OnTick(ctx, self, age);
+        if (Spread.Spreads && age % Spread.Interval == 0) SpreadFrom(ctx, self, infection.Var(DowngradeEveryVar));
+        foreach (var e in Effects) e.OnTick(ctx, self, age, infection);
     }
 
-    private void SpreadFrom(TriggerContext ctx, Piece self)
+    private void SpreadFrom(TriggerContext ctx, Piece self, int downgradeEvery)
     {
         var board = ctx.Board;
         int cx = board.FileOf(self.Square), cy = board.RankOf(self.Square);
@@ -270,7 +283,7 @@ public sealed class DiseaseAbility : AbilityDef
         for (int i = 0; i < count; i++)
         {
             if (Spread.ChancePercent < 100 && ctx.Random(100) >= Spread.ChancePercent) continue;
-            ctx.Propose(Proposal.AddAbility(candidates[i], this, Causes.DiseaseSpread, 0));
+            ctx.Propose(Proposal.AddAbility(candidates[i], this, Causes.DiseaseSpread, InfectionVars(downgradeEvery)));
         }
     }
 
