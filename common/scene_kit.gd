@@ -3,12 +3,10 @@ extends Node3D
 ## Boxes queued with _box() are drawn as one MultiMesh per material by _flush_boxes().
 ## Materials made with _animated_material() get "elapsed" stepped at MOTION_STEP by _animate().
 
-const BRICK := preload("res://menu/props/brick.jpg")
-const BRICK_NORMAL := preload("res://menu/props/brick_normal.jpg")
-const BRICK_ROUGH := preload("res://menu/props/brick_rough.jpg")
-const EXPOSED_BRICK := preload("res://menu/props/exposed_brick.jpg")
-const EXPOSED_BRICK_NORMAL := preload("res://menu/props/exposed_brick_normal.jpg")
-const EXPOSED_BRICK_ROUGH := preload("res://menu/props/exposed_brick_rough.jpg")
+## The masonry maps, loaded on first use: a scene pays texture memory only for the brick it
+## shows (docs/PERFORMANCE.md, scene budgets).
+const BRICK_MAPS := "res://menu/props/brick%s.jpg"
+const EXPOSED_BRICK_MAPS := "res://menu/props/exposed_brick%s.jpg"
 const MASONRY := preload("res://menu/masonry.gdshader")
 const MOTION_STEP := 1.0 / 30.0
 
@@ -38,9 +36,10 @@ func _animate() -> void:
 func _masonry(tint: Color, age: float, exposed: bool) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = MASONRY
-	material.set_shader_parameter("masonry", EXPOSED_BRICK if exposed else BRICK)
-	material.set_shader_parameter("relief", EXPOSED_BRICK_NORMAL if exposed else BRICK_NORMAL)
-	material.set_shader_parameter("rough_map", EXPOSED_BRICK_ROUGH if exposed else BRICK_ROUGH)
+	var maps := EXPOSED_BRICK_MAPS if exposed else BRICK_MAPS
+	material.set_shader_parameter("masonry", load(maps % ""))
+	material.set_shader_parameter("relief", load(maps % "_normal"))
+	material.set_shader_parameter("rough_map", load(maps % "_rough"))
 	material.set_shader_parameter("color_tint", tint)
 	material.set_shader_parameter("age", age)
 	return material

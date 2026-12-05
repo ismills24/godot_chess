@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://common/encounter.gd" id="1_base"]
+[ext_resource type="Shader" path="res://common/scene_finish.gdshader" id="2_finish"]
+
+[sub_resource type="Environment" id="Environment_default"]
+background_mode = 1
+background_color = Color(0.025, 0.03, 0.04, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.65, 0.7, 0.8, 1)
+ambient_light_energy = 0.6
+
+[sub_resource type="ShaderMaterial" id="Material_finish"]
+resource_local_to_scene = true
+shader = ExtResource("2_finish")
+
+[node name="Encounter" type="Node3D"]
+script = ExtResource("1_base")
+
+[node name="Stage" type="SubViewport" parent="."]
+own_world_3d = true
+msaa_3d = 2
+positional_shadow_atlas_size = 4096
+gui_disable_input = true
+size = Vector2i(1600, 900)
+render_target_update_mode = 4
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Stage"]
+environment = SubResource("Environment_default")
+
+[node name="Camera" type="Camera3D" parent="Stage"]
+position = Vector3(0, 0.84, 0.38)
+rotation = Vector3(-1.134464, 0, 0)
+current = true
+fov = 36.0
+near = 0.03
+far = 30.0
+
+[node name="World" type="Node3D" parent="Stage"]
+
+[node name="Display" type="ColorRect" parent="."]
+material = SubResource("Material_finish")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2

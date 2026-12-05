@@ -110,6 +110,10 @@ func _measure(scene: Node) -> void:
 	var viewports: Array = [root] + scene.find_children("*", "SubViewport", true, false)
 	for viewport: Viewport in viewports:
 		RenderingServer.viewport_set_measure_render_time(viewport.get_viewport_rid(), true)
+	# Play is measured at the board: past an opening cutscene that keeps the eyes off it (the
+	# gutter's coin toss). Opening time above still ends where play begins.
+	while scene.get("_tossing") == true:
+		await process_frame
 	for i in SETTLE_FRAMES:
 		await process_frame
 	var times: Array[int] = []

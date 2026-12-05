@@ -25,6 +25,18 @@ public sealed class TurnIntervalCondition : BoardCondition
         => turn >= StartTurn && (turn - StartTurn) % Interval == 0;
 }
 
+/// <summary>Fires once, as the game begins: what it does is on the board before the first move.</summary>
+public sealed class GameStartCondition : BoardCondition
+{
+    public static readonly GameStartCondition Instance = new();
+
+    public override string Key => "GameStart";
+
+    public override bool AtGameStart => true;
+
+    public override bool IsMet(IBoardView board, int turn, int timesFired) => turn == 0 && timesFired == 0;
+}
+
 /// <summary>Fires once, at the end of turn <c>turnNumber</c>.</summary>
 public sealed class TurnDelayCondition : BoardCondition
 {

@@ -6,6 +6,7 @@ using RogueChess.Engine.Content;
 using RogueChess.Engine.Core;
 using RogueChess.Engine.Notation;
 using RogueChess.Engine.Resolution;
+using RogueChess.Engine.Rules;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -41,5 +42,19 @@ public class DemoScenarioTests
             foreach (var f in result.Trace!.AllFacts.Where(f => f.Kind is not (FactKinds.TurnStarted or FactKinds.TurnEnded)))
                 _out.WriteLine($"  {f.Kind} {f.Piece?.Def.Id} {f.From}->{f.To} {f.Cause} {f.NewDef?.Id} {f.Ability?.Id} {f.NewTile?.Def.Id} {f.NewValue}");
         }
+    }
+
+    [Fact]
+    public void The_coin_demo_starts_with_the_coin_on_d4_and_ends_with_white_winning()
+    {
+        var demo = DemoScenarios.Find("coin")!;
+        var s = demo.Build();
+        Assert.Equal("coin", s.TileAt(MoveText.ParseSquare(s, "d4")).Def.Id);
+        foreach (var step in demo.Steps)
+        {
+            Assert.Equal(GameOutcome.Ongoing, s.Rules.Evaluate(s));
+            Assert.True(Game.PlayTurn(s, MoveText.FindLegal(s, step.Move)!.Value).Accepted);
+        }
+        Assert.Equal(GameOutcome.WhiteWins, s.Rules.Evaluate(s));
     }
 }

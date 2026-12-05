@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://common/Encounter.tscn" id="0_base"]
+
 [ext_resource type="Script" path="res://inn/inn.gd" id="1_inn"]
 [ext_resource type="Script" path="res://inn/inn_world.gd" id="2_world"]
 [ext_resource type="Script" path="res://inn/bartender.gd" id="3_bartender"]
@@ -41,35 +43,36 @@ shader_parameter/vignette = 0.48
 shader_parameter/shadow_tint = Vector3(0.012, 0.026, 0.032)
 shader_parameter/highlight_tint = Vector3(1.03, 0.98, 0.92)
 
-[node name="Inn" type="Node3D"]
+[node name="Inn" instance=ExtResource("0_base")]
 script = ExtResource("1_inn")
+autoplay_arg = "--inn-autoplay"
+encounter_title = "THE HANGING PAWN"
+status_color = Color(0.941176, 0.839216, 0.627451, 1)
+hint_color = Color(0.847059, 0.784314, 0.658824, 1)
+outline_color = Color(0.0784314, 0.0470588, 0.0313726, 1)
+status_half_width = 500.0
+cover_color = Color(0.0431373, 0.0313726, 0.027451, 1)
+cover_title_color = Color(0.847059, 0.721569, 0.470588, 1)
+cover_track_color = Color(0.164706, 0.113725, 0.0784314, 1)
+cover_fill_color = Color(0.784314, 0.564706, 0.235294, 1)
 
-[node name="Stage" type="SubViewport" parent="."]
-own_world_3d = true
-msaa_3d = 2
-positional_shadow_atlas_size = 4096
-gui_disable_input = true
-size = Vector2i(1600, 900)
-render_target_update_mode = 4
+[node name="Stage" parent="."]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="Stage"]
+[node name="WorldEnvironment" parent="Stage"]
 environment = SubResource("Environment_inn")
 
-[node name="Camera" type="Camera3D" parent="Stage"]
-current = true
+[node name="Camera" parent="Stage"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, 0)
 fov = 50.0
 near = 0.05
 far = 30.0
 
-[node name="World" type="Node3D" parent="Stage"]
+[node name="World" parent="Stage"]
 script = ExtResource("2_world")
 
 [node name="Bartender" type="Node3D" parent="Stage"]
 script = ExtResource("3_bartender")
 
-[node name="Display" type="ColorRect" parent="."]
+[node name="Display" parent="."]
 material = SubResource("ShaderMaterial_pixel")
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2

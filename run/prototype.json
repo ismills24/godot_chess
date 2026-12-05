@@ -32,6 +32,30 @@
             "effect": { "type": "RandomTiles", "params": { "count": 3, "includeOccupied": true, "tile": "slippery", "duration": 8, "cause": "beer-spill" } } }
         ]
       }
+    },
+    {
+      "id": "gutter-game",
+      "name": "The Gutter Game",
+      "kind": "urchins",
+      "x": 1,
+      "y": 1,
+      "parameters": {
+        "width": 6, "height": 7,
+        "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
+        "enemy": { "pieceValue": 9, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"] },
+        "ai": {
+          "id": "urchin", "name": "Urchin",
+          "maxDepth": 2, "nodeBudget": 40000, "timeBudgetMs": 0,
+          "quiescenceDepth": 3, "choiceMargin": 80, "rootNoise": 40, "blunderChance": 0.08
+        },
+        "boardEffects": [
+          { "id": "coin-toss", "name": "Coin toss",
+            "description": "Before the first move a passerby tosses a coin onto a square of the centre rank. A king that starts its turn on it wins.",
+            "condition": { "type": "GameStart" },
+            "effect": { "type": "RandomTiles", "params": { "count": 1, "tile": "coin", "cause": "coin-toss",
+              "squares": ["a4", "b4", "c4", "d4", "e4", "f4"] } } }
+        ]
+      }
     }
   ]
 }

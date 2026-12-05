@@ -25,6 +25,7 @@ public sealed partial class GameState : IBoardView
     private readonly List<GlobalInstance> _globals = new();
     private readonly List<UndoEntry> _undo = new();
     private readonly int[] _extraTurns = new int[2];
+    private readonly int[] _won = new int[2];
     private readonly int[] _clockMs = new int[2];
     private readonly List<PlayedAction> _history = new();
     private int _nextPieceId = 1;
@@ -68,6 +69,16 @@ public sealed partial class GameState : IBoardView
     /// Content grants them with <c>Proposal.AddVar(VarTarget.OfSide(side), VarTarget.ExtraTurnsSlot, n, ...)</c>.
     /// </summary>
     public int ExtraTurns(Side side) => _extraTurns[(int)side];
+
+    /// <summary>
+    /// Whether content has declared <paramref name="side"/> the winner outright (a king reaching the coin), whatever
+    /// else is on the board. <see cref="Rules.RuleSet.Evaluate"/> and the AI's search end the game on it. Hashed and
+    /// undoable. Content declares it with <c>Proposal.AddVar(VarTarget.OfSide(side), VarTarget.WonSlot, 1, cause)</c>.
+    /// </summary>
+    public bool HasWon(Side side) => _won[(int)side] > 0;
+
+    /// <summary>The raw value behind <see cref="HasWon"/> (side variable <see cref="Resolution.VarTarget.WonSlot"/>).</summary>
+    public int WonCount(Side side) => _won[(int)side];
 
     /// <summary>
     /// Total clock time (ms) the engine has granted (positive) or taken (negative) from <paramref name="side"/> so
@@ -279,6 +290,12 @@ public sealed partial class GameState : IBoardView
         RawSetExtraTurns(side, count);
     }
 
+    internal void SetWon(Side side, int count)
+    {
+        _undo.Add(new UndoEntry(OpKind.Won, a: (int)side, b: _won[(int)side]));
+        RawSetWon(side, count);
+    }
+
     internal void AddClock(Side side, int deltaMs)
     {
         if (deltaMs == 0) return;
@@ -380,6 +397,9 @@ public sealed partial class GameState : IBoardView
                 case OpKind.Clock:
                     _clockMs[e.A] = e.B;
                     break;
+                case OpKind.Won:
+                    RawSetWon((Side)e.A, e.B);
+                    break;
                 case OpKind.History:
                     _history.RemoveAt(_history.Count - 1);
                     break;
@@ -454,6 +474,12 @@ public sealed partial class GameState : IBoardView
         _extraTurns[(int)side] = count;
     }
 
+    private void RawSetWon(Side side, int count)
+    {
+        Hash ^= WonHash(side, _won[(int)side]) ^ WonHash(side, count);
+        _won[(int)side] = count;
+    }
+
     private void RawSetRandom(ulong value)
     {
         Hash ^= RandomHash(RandomState) ^ RandomHash(value);
@@ -507,6 +533,9 @@ public sealed partial class GameState : IBoardView
     private static ulong ExtraTurnsHash(Side side, int count)
         => count == 0 ? 0 : Zobrist.Key(Zobrist.ExtraTurnsCategory, (ulong)side, (ulong)(uint)count);
 
+    private static ulong WonHash(Side side, int count)
+        => count == 0 ? 0 : Zobrist.Key(Zobrist.WonCategory, (ulong)side, (ulong)(uint)count);
+
     private static ulong RandomHash(ulong state)
         => state == 0 ? 0 : Zobrist.Key(Zobrist.RandomCategory, state);
 
@@ -514,7 +543,8 @@ public sealed partial class GameState : IBoardView
     public ulong ComputeHashFromScratch()
     {
         ulong h = SideHash(SideToMove) ^ EnPassantHash(EnPassantSquare) ^ RandomHash(RandomState)
-                ^ ExtraTurnsHash(Side.White, _extraTurns[0]) ^ ExtraTurnsHash(Side.Black, _extraTurns[1]);
+                ^ ExtraTurnsHash(Side.White, _extraTurns[0]) ^ ExtraTurnsHash(Side.Black, _extraTurns[1])
+                ^ WonHash(Side.White, _won[0]) ^ WonHash(Side.Black, _won[1]);
         for (int sq = 0; sq < _board.Length; sq++)
         {
             if (_board[sq] is { } p) h ^= PieceHash(p, sq);
@@ -544,6 +574,7 @@ public sealed partial class GameState : IBoardView
         c.EnPassantSquare = EnPassantSquare;
         c.RandomState = RandomState;
         _extraTurns.CopyTo(c._extraTurns, 0);
+        _won.CopyTo(c._won, 0);
         _clockMs.CopyTo(c._clockMs, 0);
         c._history.AddRange(_history);
         c.Hash = Hash;
@@ -574,6 +605,7 @@ public sealed partial class GameState : IBoardView
         for (int i = 0; i < 2; i++)
         {
             if (_extraTurns[i] != 0) sb.Append($"extra-turns:{(Side)i}={_extraTurns[i]}\n");
+            if (_won[i] != 0) sb.Append($"won:{(Side)i}={_won[i]}\n");
             if (_clockMs[i] != 0) sb.Append($"clock:{(Side)i}={_clockMs[i]}\n");
         }
         return sb.ToString();
@@ -591,7 +623,7 @@ public sealed partial class GameState : IBoardView
     {
         Spawn, Remove, Put, Move, MovesMade, Def, AddAbility, RemoveAbility, AbilityVar,
         Tile, TileVar, AddGlobal, GlobalVar, Turn, EnPassant, Random,
-        ExtraTurns, Clock, History,
+        ExtraTurns, Clock, History, Won,
     }
 
     private readonly struct UndoEntry

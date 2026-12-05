@@ -33,6 +33,14 @@ public sealed record EvalWeights
     /// <summary>Per own piece next to one of our royals.</summary>
     public int KingShelter { get; init; } = 8;
 
+    /// <summary>Per step a royal stands closer to the nearest royal goal (the coin, <see cref="Content.TileDef.IsRoyalGoal"/>).
+    /// Only counts while the board has one. Null means the default, <see cref="DefaultGoal"/>; it is left out of the
+    /// JSON then, so profiles saved before royal goals existed (and run hashes) are unchanged.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Goal { get; init; }
+
+    public const int DefaultGoal = 30;
+
     /// <summary>Bonus for being the side to move.</summary>
     public int Tempo { get; init; } = 10;
 

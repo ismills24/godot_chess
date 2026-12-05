@@ -39,12 +39,37 @@ public partial class InnMatch : Node
     private bool _readyForInput, _finished, _autoplay, _returnAfter;
     private double _sinceFrame;
     private long _decisionStart;
+    // Presentation-only advice: a private snapshot and agent, never a RunSession command.
+    private Task<AgentDecision>? _hintTask;
+    private CancellationTokenSource? _hintCancel;
+    private bool _hintRequested;
+    private ulong _hintHash;
+    private int _hintSquare = -1;
+    private static readonly AgentProfile HintProfile = new()
+    {
+        Id = "inspect-hint", Name = "Inspect hint", MaxDepth = 3,
+        NodeBudget = 40_000, TimeBudgetMs = 500, QuiescenceDepth = 4, TableBits = 16,
+    };
     /// <summary>The run clock at the last commit (-1 = the run has no clock), and whether the scene has started
     /// play (it doesn't run during the intro).</summary>
     private long _timerMs = -1;
     private bool _clockStarted;
     private RunPhase _before;
-    public bool Busy { get; set; }
+    /// <summary>Something in the scene is holding the game up (a coin in the air): no input, the enemy's frames wait,
+    /// and the run clock stops; your time starts again when it clears.</summary>
+    public bool Busy
+    {
+        get => _busy;
+        set
+        {
+            if (_busy && !value) _decisionStart = Stopwatch.GetTimestamp();
+            _busy = value;
+        }
+    }
+    private bool _busy;
+    /// <summary>The encounter kind the standalone preview (F6, no run) plays. "bartender" plays <see cref="PreviewBattle"/>;
+    /// any other kind plays that kind's first encounter in run/prototype.json, so a scene previews the real game.</summary>
+    [Export] public string PreviewKind { get; set; } = "bartender";
     public int Width => _state.Width;
     public int Height => _state.Height;
     public GameState DisplayState => _state;
@@ -80,6 +105,21 @@ public partial class InnMatch : Node
         return PreviewBattle;
     }
 
+    /// <summary>The preview's run seed: 1, or `-- --run-seed=N`.</summary>
+    private static ulong PreviewSeed()
+    {
+        string? arg = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--run-seed=", StringComparison.Ordinal));
+        return arg != null && ulong.TryParse(arg["--run-seed=".Length..], out ulong seed) ? seed : 1;
+    }
+
+    /// <summary>The parameters of the first encounter of <paramref name="kind"/> in run/prototype.json.</summary>
+    private static System.Text.Json.JsonElement PrototypeParameters(string kind)
+    {
+        var definition = RunJson.Read<RunDefinition>(FileAccess.GetFileAsString("res://run/prototype.json"));
+        return definition.Encounters.FirstOrDefault(e => e.Kind == kind)?.Parameters
+            ?? throw new InvalidOperationException($"run/prototype.json has no '{kind}' encounter to preview.");
+    }
+
     public void Begin(bool autoplay = false)
     {
         Cancel();
@@ -93,13 +133,13 @@ public partial class InnMatch : Node
         {
             // F6 remains a standalone preview, but follows the same command/replay path.
             _host = null;
-            _encounterId = "bartender-preview";
-            _session = RunSession.Start(1, new RunDefinition
+            _encounterId = PreviewKind + "-preview";
+            _session = RunSession.Start(PreviewSeed(), new RunDefinition
             {
                 StartX = 0, Encounters = new()
                 {
-                    new() { Id = _encounterId, Kind = "bartender", X = 1, Y = 1,
-                        Parameters = RunJson.Data(PreviewBoard()) },
+                    new() { Id = _encounterId, Kind = PreviewKind, X = 1, Y = 1,
+                        Parameters = PreviewKind == "bartender" ? RunJson.Data(PreviewBoard()) : PrototypeParameters(PreviewKind) },
                 },
             });
             _session.Execute(RunCommand.Create("world.move", new WorldMove(1, 1)));
@@ -121,13 +161,49 @@ public partial class InnMatch : Node
         _clockStarted = true;
     }
     /// <summary>Whether the run clock is running right now: play has started and it's your move.</summary>
-    public bool ClockRunning() => _clockStarted && _timerMs >= 0 && _readyForInput && !_finished && _pending == null
+    public bool ClockRunning() => _clockStarted && _timerMs >= 0 && _readyForInput && !_finished && !Busy && _pending == null
         && _frames.Count == 0 && _state.SideToMove == Side.White;
     /// <summary>The run clock's time left in ms, live (-1 = the run has no clock).</summary>
     public long TimeLeftMs() => _timerMs < 0 ? -1
         : Math.Max(0, _timerMs - (ClockRunning() ? (long)Stopwatch.GetElapsedTime(_decisionStart).TotalMilliseconds : 0));
     /// <summary>Your move, and nothing (like the bartender's drink, <see cref="Busy"/>) is holding the game up.</summary>
     public bool IsPlayerTurn() => _readyForInput && !_finished && !_autoplay && !Busy && _state.SideToMove == Side.White;
+    /// <summary>A suggested legal move's source square, or -1 while advice is unavailable.</summary>
+    public int HintSquare() => IsPlayerTurn() && _hintHash == _state.Hash ? _hintSquare : -1;
+
+    private void UpdateHint()
+    {
+        if (!_clockStarted || !IsPlayerTurn()) return;
+        if (!_hintRequested)
+        {
+            _hintRequested = true;
+            _hintHash = _state.Hash;
+            var snapshot = _state.Clone();
+            _hintCancel = new CancellationTokenSource();
+            var token = _hintCancel.Token;
+            _hintTask = Task.Run(() => new AgentFactory().Create(HintProfile).Decide(snapshot, token), token);
+        }
+        if (_hintTask is not { IsCompleted: true } task) return;
+        _hintTask = null;
+        _hintCancel?.Dispose();
+        _hintCancel = null;
+        if (task.IsFaulted) { GD.PushWarning($"Inspect hint unavailable: {task.Exception?.GetBaseException().Message}"); return; }
+        if (task.IsCanceled || _hintHash != _state.Hash) return;
+        // Validate once on the main thread before exposing advice to presentation.
+        if (task.Result.Move is { } move && Legal().Contains(move)) _hintSquare = move.From;
+    }
+
+    private void ClearHint()
+    {
+        _hintSquare = -1;
+        _hintRequested = false;
+        _hintCancel?.Cancel();
+        if (_hintTask is { } task && _hintCancel is { } source)
+            _ = task.ContinueWith(t => { _ = t.Exception; source.Dispose(); }, TaskScheduler.Default);
+        else _hintCancel?.Dispose();
+        _hintTask = null;
+        _hintCancel = null;
+    }
     public bool CanUndo() => _readyForInput && !_finished && Encounter().Data.As<BattleState>("battle").UndoPositions.Count > 0;
     public bool IsMine(int square) => square >= 0 && square < _state.Area && IsPlayerTurn()
         && _state.PieceAt(square) is { Side: Side.White };
@@ -188,6 +264,24 @@ public partial class InnMatch : Node
     public int[] Targets(int square) => IsMine(square)
         ? Legal().Where(m => m.From == square).Select(m => m.To).Distinct().ToArray() : Array.Empty<int>();
     public bool IsCapture(int from, int to) => Legal().Any(m => m.From == from && m.To == to && m.IsCapture);
+    /// <summary>Moves played so far (0: the opening position, as the encounter set it up).</summary>
+    public int Ply => _state.Ply;
+    /// <summary>The coin's square (the street urchins' stake, tile "coin"), or -1 while there's none on the board.</summary>
+    public int CoinSquare()
+    {
+        for (int sq = 0; sq < _state.Area; sq++)
+            if (_state.TileAt(sq).Def.Id == "coin") return sq;
+        return -1;
+    }
+    /// <summary>Whose king stands on the coin: "player", "enemy", or "" (nobody's). It wins at that side's next turn start.</summary>
+    public string CoinHolder()
+    {
+        int sq = CoinSquare();
+        if (sq < 0 || _state.PieceAt(sq) is not { Def.IsRoyal: true } king) return "";
+        return king.Side == Side.White ? "player" : "enemy";
+    }
+    /// <summary>Who won outright, the way a king on the coin does: "player", "enemy", or "" (nobody, or a king was taken).</summary>
+    public string DeclaredWinner() => _state.HasWon(Side.White) ? "player" : _state.HasWon(Side.Black) ? "enemy" : "";
     public int CheckedKing()
     {
         if (!MoveGenerator.IsInCheck(_state, _state.SideToMove)) return -1;
@@ -209,6 +303,7 @@ public partial class InnMatch : Node
     private bool Submit(RunCommand command)
     {
         if (!_readyForInput || _pending != null) return false;
+        ClearHint();
         // Only time at the board, on your turn, is charged to the run clock.
         long duration = _clockStarted ? (long)Stopwatch.GetElapsedTime(_decisionStart).TotalMilliseconds : 0;
         long revision = _session.Sequence;
@@ -273,10 +368,12 @@ public partial class InnMatch : Node
             if (agent.Decide(_state.Clone()).Move is { } move)
                 Submit(RunCommand.Create("battle.move", new BattleMove(move.From, move.To, move.Promotion), _encounterId));
         }
+        UpdateHint();
     }
     private EncounterState Encounter() => _session.State.Encounters.Single(e => e.Definition.Id == _encounterId);
     private void Synchronize()
     {
+        ClearHint();
         var encounter = Encounter();
         _state = GameState.Restore(encounter.Data.As<BattleState>("battle").Position, _catalog);
         _finished = encounter.Status == EncounterStatus.Completed;
@@ -291,7 +388,7 @@ public partial class InnMatch : Node
         if (_finished)
         {
             string winner = Encounter().Outcome ?? "draw";
-            EmitSignal(SignalName.Finished, winner == "enemy" ? "bartender" : winner);
+            EmitSignal(SignalName.Finished, winner);
         }
         if (_returnAfter) Callable.From(ReturnToWorld).CallDeferred();
     }
@@ -303,6 +400,7 @@ public partial class InnMatch : Node
     public override void _ExitTree() => Cancel();
     private void Cancel()
     {
+        ClearHint();
         _cancel?.Cancel();
         _frames.Clear();
         if (_pending is { } task && _cancel is { } source) _ = task.ContinueWith(_ => source.Dispose(), TaskScheduler.Default);

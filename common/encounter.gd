@@ -1,0 +1,400 @@
+extends Node3D
+## Common encounter lifecycle. Inherit Encounter.tscn and override the presentation hooks,
+## never _ready/input/HUD plumbing. A bare inherited scene is already a playable encounter.
+
+const BoardInspect := preload("res://common/board_inspect.gd")
+const ChessSet := preload("res://inn/chess_set.gd")
+const InnMatch := preload("res://inn/InnMatch.cs")
+const RunClock := preload("res://common/run_clock.gd")
+const ShaderWarmup := preload("res://common/shader_warmup.gd")
+const MENU_SCENE := "res://menu/MainMenu.tscn"
+const AudioSettings := preload("res://common/audio_settings.gd")
+const FPS_CAP := 60
+
+@export var skip_intro := false
+@export var preview_kind := "bartender"
+@export var autoplay_arg := ""
+@export var encounter_title := "CHESS"
+@export var status_color := Color("e8e0c8")
+@export var hint_color := Color("c8c4b0")
+@export var outline_color := Color("0a0c0e")
+@export var status_half_width := 560.0
+@export var cover_color := Color("080a0c")
+@export var cover_title_color := Color("c9d2c8")
+@export var cover_track_color := Color("1c2226")
+@export var cover_fill_color := Color("d8c79a")
+
+var prewarm := false
+signal prewarmed
+
+@onready var _stage: SubViewport = $Stage
+@onready var _camera: Camera3D = $Stage/Camera
+var _previous_fps_cap := 0
+var _base_fov := 50.0
+var _zoom := 1.0
+var _reduced_motion := false
+var _match: Node
+var _inspect: BoardInspect
+var _board: Node3D
+var _playing := false
+var _finished := false
+var _hud: CanvasLayer
+var _status: Label
+var _hint: Label
+var _undo_button: Button
+var _leave_button: Button
+var _chosen := -1
+var _reach: Array = []
+var _threat: Array = []
+var _last: Array = []
+var _cover: CanvasLayer
+var _cover_bar: ProgressBar
+
+
+func _ready() -> void:
+	_previous_fps_cap = Engine.max_fps
+	if _previous_fps_cap == 0 or _previous_fps_cap > FPS_CAP:
+		Engine.max_fps = FPS_CAP
+	($Display.material as ShaderMaterial).set_shader_parameter("stage_texture", _stage.get_texture())
+	_base_fov = _camera.fov
+	AudioSettings.load_and_apply()
+	_build_encounter()
+	_match = InnMatch.new()
+	_match.set("PreviewKind", preview_kind)
+	add_child(_match)
+	_match.Begin(false)
+	_board.resize(_match.Width, _match.Height)
+	_board.show_pieces(_match.Pieces(), false)
+	_show_tiles()
+	_board_ready()
+	_inspect = BoardInspect.new()
+	add_child(_inspect)
+	_inspect.reduced_motion = _reduced_motion
+	# All scenery under Stage is included automatically; the actual board subtree is excluded.
+	_inspect.setup(_board, [_stage], _camera, _match, _can_inspect)
+	get_viewport().size_changed.connect(_frame_stage)
+	_frame_stage()
+	_start_encounter()
+
+
+func _exit_tree() -> void:
+	Engine.max_fps = _previous_fps_cap
+	_release_encounter()
+
+
+## Presentation hooks. Assign _board in _build_encounter when a character supplies it.
+func _build_encounter() -> void:
+	_board = ChessSet.new()
+	$Stage/World.add_child(_board)
+
+
+func _board_ready() -> void:
+	pass
+
+
+## A custom intro calls _begin_play exactly once when it has placed the board and camera.
+func _start_encounter() -> void:
+	await _warm_up()
+	if not is_inside_tree():
+		return
+	if prewarm:
+		prewarmed.emit()
+	else:
+		_begin_play()
+
+
+func _release_encounter() -> void:
+	pass
+
+
+func _warm_up() -> void:
+	_build_cover()
+	_inspect.prepare_warmup()
+	await ShaderWarmup.warm(_stage, func(done: float) -> void: _cover_bar.value = done)
+	if not is_inside_tree():
+		return
+	_inspect.reset()
+	_cover.queue_free()
+
+
+func _play_started() -> void:
+	pass
+
+
+func _before_move(_from: int, _to: int, _by_enemy: bool) -> void:
+	pass
+
+
+func _after_move() -> void:
+	pass
+
+
+func _after_refresh() -> void:
+	pass
+
+
+func _scene_allows_input() -> bool:
+	return true
+
+
+func _scene_allows_inspect() -> bool:
+	return _scene_allows_input()
+
+
+func _thinking_text() -> String:
+	return "Your opponent considers their move..."
+
+
+func _finish_encounter(winner: String) -> void:
+	_say({"player": "You win.", "enemy": "Your opponent wins.",
+		"timeout": "Your time is up."}.get(winner, "A draw."))
+
+
+func _begin_play() -> void:
+	if _playing or prewarm:
+		return
+	if autoplay_arg != "" and autoplay_arg in OS.get_cmdline_user_args():
+		_match.Begin(true)
+	_match.connect("Moved", _on_moved)
+	_match.connect("Thinking", func() -> void:
+		_say(_thinking_text())
+		_undo_button.disabled = true
+		_leave_button.disabled = true)
+	_match.connect("Finished", _on_finished)
+	_match.connect("Refreshed", _on_refreshed)
+	_match.connect("Failed", func(message: String) -> void:
+		_on_refreshed()
+		_say(message))
+	_board.show_pieces(_match.Pieces(), false)
+	_playing = true
+	_build_hud()
+	_match.StartClock()
+	_play_started()
+	_say_turn()
+
+
+func _on_refreshed() -> void:
+	_board.show_pieces(_match.Pieces(), false)
+	_show_tiles()
+	_after_refresh()
+	_chosen = -1
+	_refresh_marks()
+	_undo_button.disabled = _finished or not _match.CanUndo()
+	_leave_button.disabled = false
+	_say_turn()
+
+
+func _on_moved(from: int, to: int, by_enemy: bool) -> void:
+	await _before_move(from, to, by_enemy)
+	if not is_inside_tree():
+		return
+	_board.show_pieces(_match.Pieces())
+	_show_tiles()
+	_last = [from, to]
+	_chosen = -1
+	_refresh_marks()
+	_after_move()
+	_say_turn()
+
+
+func _on_finished(winner: String) -> void:
+	_finished = true
+	_leave_button.text = "Return to map"
+	_leave_button.disabled = false
+	_undo_button.disabled = true
+	_finish_encounter(winner)
+
+
+func _can_inspect() -> bool:
+	return _playing and not prewarm and not _finished and _scene_allows_inspect() and _match.IsPlayerTurn()
+
+
+func _can_play() -> bool:
+	return _playing and not _finished and _scene_allows_input() and not _inspect.busy and _match.IsPlayerTurn()
+
+
+func _describe(square: int) -> String:
+	return _match.Describe(square)
+
+
+func _say_turn() -> void:
+	if _playing and not _finished and _match.IsPlayerTurn():
+		_say("Check. Your move." if _match.CheckedKing() >= 0 else "Your move.")
+
+
+func _show_tiles() -> void:
+	_board.show_tiles(_match.Tiles())
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if prewarm:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		if _playing:
+			_match.Leave()
+		elif get_parent().has_method("LeaveEncounter"):
+			get_parent().LeaveEncounter()
+		else:
+			get_tree().change_scene_to_file(MENU_SCENE)
+		return
+	if not _playing:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		get_viewport().set_input_as_handled()
+		_click(_square_under(event.position))
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		_chosen = -1
+		_refresh_marks()
+	elif event is InputEventMouseMotion:
+		var square := _square_under(event.position)
+		var live: bool = square >= 0 and _can_play() and (square in _reach or _match.IsMine(square))
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if live else Input.CURSOR_ARROW)
+		if _hint:
+			_hint.text = _describe(square)
+
+
+func _frame_stage() -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	var aspect := viewport_size.x / maxf(viewport_size.y, 1.0)
+	_stage.size = Vector2i(viewport_size.round()).max(Vector2i(2, 2))
+	_camera.fov = maxf(_base_fov, rad_to_deg(2.0 * atan(0.75 / maxf(aspect, 0.5)))) * _zoom
+
+
+func _set_zoom(zoom: float) -> void:
+	_zoom = zoom
+	_frame_stage()
+
+
+func _click(square: int) -> void:
+	if not _can_play():
+		return
+	if _chosen >= 0 and square in _reach:
+		var from := _chosen
+		_chosen = -1
+		_match.TryMove(from, square)
+		return
+	if square >= 0 and square != _chosen and _match.IsMine(square):
+		_chosen = square
+		_reach = Array(_match.Targets(square))
+		_threat = _reach.filter(func(to: int) -> bool: return _match.IsCapture(square, to))
+	else:
+		_chosen = -1
+	_refresh_marks()
+
+
+func _refresh_marks() -> void:
+	if _chosen < 0:
+		_reach = []
+		_threat = []
+	_board.mark(_chosen, _reach, _threat, _last, _match.CheckedKing())
+
+
+func _square_under(point: Vector2) -> int:
+	return _inspect.square_under(point)
+
+
+func _build_hud() -> void:
+	_hud = CanvasLayer.new()
+	add_child(_hud)
+	var actions := HBoxContainer.new()
+	actions.position = Vector2(22, 42)
+	actions.add_theme_constant_override("separation", 12)
+	_hud.add_child(actions)
+	_undo_button = Button.new()
+	_undo_button.text = "Undo move"
+	_undo_button.disabled = not _match.CanUndo()
+	_undo_button.pressed.connect(func() -> void:
+		if _scene_allows_input():
+			_match.Undo())
+	actions.add_child(_undo_button)
+	_leave_button = Button.new()
+	_leave_button.text = "Concede and leave"
+	_leave_button.pressed.connect(func() -> void: _match.Leave())
+	actions.add_child(_leave_button)
+	if get_parent().has_method("SaveNow"):
+		var save := Button.new()
+		save.text = "Save run"
+		save.pressed.connect(func() -> void: get_parent().SaveNow())
+		actions.add_child(save)
+	_inspect.add_hint(_hud)
+	var clock := RunClock.new()
+	clock.track(_match)
+	_hud.add_child(clock)
+	_status = Label.new()
+	_status.add_theme_font_override("font", _serif())
+	_status.add_theme_font_size_override("font_size", 26)
+	_status.add_theme_color_override("font_color", status_color)
+	_status.add_theme_color_override("font_outline_color", outline_color)
+	_status.add_theme_constant_override("outline_size", 8)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_status.offset_left = -status_half_width
+	_status.offset_right = status_half_width
+	_status.offset_top = -64
+	_status.offset_bottom = -28
+	_status.modulate.a = 0.0
+	_hud.add_child(_status)
+	_hint = _status.duplicate()
+	_hint.add_theme_font_size_override("font_size", 20)
+	_hint.add_theme_color_override("font_color", hint_color)
+	_hint.offset_top = -100
+	_hint.offset_bottom = -68
+	_hint.text = ""
+	_hud.add_child(_hint)
+	create_tween().tween_property(_hint, "modulate:a", 1.0, 0.6)
+	create_tween().tween_property(_status, "modulate:a", 1.0, 0.6)
+
+
+func _say(text: String) -> void:
+	if _status:
+		_status.text = text
+
+
+static func _serif() -> SystemFont:
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Georgia", "Liberation Serif", "Noto Serif", "DejaVu Serif"])
+	font.font_weight = 700
+	return font
+
+
+static func _shot(from: Vector3, at: Vector3) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, from).looking_at(at, Vector3.UP)
+
+
+func _build_cover() -> void:
+	_cover = CanvasLayer.new()
+	_cover.layer = 100
+	add_child(_cover)
+	var card := ColorRect.new()
+	card.color = cover_color
+	card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover.add_child(card)
+	var title := Label.new()
+	title.text = "PREPARING THE NIGHT" if prewarm else encounter_title
+	title.add_theme_font_override("font", _serif())
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", cover_title_color)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	title.offset_left = -400
+	title.offset_right = 400
+	title.offset_top = -40
+	title.offset_bottom = 4
+	card.add_child(title)
+	_cover_bar = ProgressBar.new()
+	_cover_bar.show_percentage = false
+	_cover_bar.max_value = 1.0
+	_cover_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_cover_bar.offset_left = -160
+	_cover_bar.offset_right = 160
+	_cover_bar.offset_top = 24
+	_cover_bar.offset_bottom = 30
+	var track := StyleBoxFlat.new()
+	track.bg_color = cover_track_color
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = cover_fill_color
+	_cover_bar.add_theme_stylebox_override("background", track)
+	_cover_bar.add_theme_stylebox_override("fill", fill)
+	card.add_child(_cover_bar)

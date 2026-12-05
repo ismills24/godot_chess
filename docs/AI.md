@@ -46,6 +46,7 @@ Personality:
 | `weights.kingPressure` | Per own piece within two squares of an enemy royal (×10 for attacking it) |
 | `weights.kingShelter` | Per own piece next to our royal |
 | `weights.tempo` | Bonus for having the move |
+| `weights.goal` | Per square closer a royal stands to the nearest goal tile (`TileDef.IsRoyalGoal`, the coin); default 30, and only counts while such a tile is on the board. A royal standing on one with the other side to move adds `WeightedEvaluator.HeldGoal` (5000): it claims the coin unless the mover takes it now, which the quiescence search checks |
 | `choiceMargin` | Any move within this many centipawns of the best may be chosen at random |
 | `rootNoise` | A fixed random offset per root move, ±centipawns |
 | `blunderChance` | Chance of a random move. Never one that loses outright, and never instead of a forced win |

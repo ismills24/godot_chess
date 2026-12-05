@@ -646,8 +646,9 @@ internal sealed class Resolver
             }
             case VarTargetKind.Side:
             {
-                if (slot != VarTarget.ExtraTurnsSlot) return false;
-                value = s.ExtraTurns(target.Side);
+                if (slot == VarTarget.ExtraTurnsSlot) value = s.ExtraTurns(target.Side);
+                else if (slot == VarTarget.WonSlot) value = s.WonCount(target.Side);
+                else return false;
                 return true;
             }
             default:
@@ -670,7 +671,8 @@ internal sealed class Resolver
                 s.SetGlobalVar(target.GlobalIndex, slot, value);
                 break;
             case VarTargetKind.Side:
-                s.SetExtraTurns(target.Side, Math.Max(0, value));
+                if (slot == VarTarget.WonSlot) s.SetWon(target.Side, Math.Max(0, value));
+                else s.SetExtraTurns(target.Side, Math.Max(0, value));
                 break;
         }
     }

@@ -433,6 +433,14 @@ internal sealed class Search
     /// <summary>A side that started the search with royals and has none left has lost (RESOLUTION_RULES §7.1).</summary>
     private bool Terminal(int ply, out int score)
     {
+        bool whiteWon = _s.HasWon(Side.White), blackWon = _s.HasWon(Side.Black);
+        if (whiteWon || blackWon)
+        {
+            if (whiteWon && blackWon) { score = DrawScore(); return true; }
+            bool moverWon = _s.SideToMove == Side.White ? whiteWon : blackWon;
+            score = moverWon ? Win - ply : -(Win - ply);
+            return true;
+        }
         int white = 0, black = 0;
         for (int sq = 0; sq < _s.Area; sq++)
             if (_s.PieceAt(sq) is { Def.IsRoyal: true } r)

@@ -51,6 +51,57 @@ covering model identity, moves, captures, undo, evolution, mixed components, pla
 rectangular boards and picking. Build the C# project first. The original 2D `BoardView` remains
 available as a reference renderer; gameplay uses `BoardView3D`.
 
+## Creating encounter scenes
+
+Create an **inherited scene** from `res://common/Encounter.tscn`. With no custom script it
+already supplies a playable board, camera, match adapter, selection/legal-move markers,
+inspect mode, HUD, Undo, clock and leave action. Save appears automatically when the parent
+run host exposes `SaveNow`. `experiments/gameplay/InheritedEncounter.tscn` is the minimal example.
+
+For a custom presentation, attach a script extending `res://common/encounter.gd`. Keep the
+inherited `Stage`, `Stage/Camera`, `Stage/WorldEnvironment`, `Stage/World` and `Display` nodes.
+Add scenery and characters under `Stage`; inspect mode discovers their geometry automatically
+and excludes the gameplay board's subtree. Override the environment, display material and
+exported title/HUD colors in the inherited scene. `preview_kind` selects a standalone fixture;
+a live encounter still attaches to the parent run session through the shared match adapter.
+
+Override only the hooks you need:
+
+- `_build_encounter()`: build scenery and assign `_board` if a character supplies it. The default
+  creates a chess set under `Stage/World`. The base creates the match and populates that board.
+- `_board_ready()`: attach board props after its size and pieces are known (the gutter's coin).
+- `_start_encounter()`: position the camera, warm shaders and run your intro, then call
+  `_begin_play()` once. Respect `skip_intro`, `_reduced_motion`, and `prewarm`; prewarm should
+  emit `prewarmed` and return without starting play. The default has no intro.
+- `_warm_up()`: draw scene-specific shader variants behind the shared `_build_cover()`.
+- `_play_started()`, `_before_move(from, to, by_enemy)`, `_after_move()`, `_after_refresh()`:
+  character/prop animation hooks. `_before_move` may await a hand reaching the board; the base
+  then updates pieces and move markers. Inspection resets before these callbacks run.
+- `_show_tiles()`, `_describe(square)`, `_thinking_text()`, `_say_turn()`,
+  `_finish_encounter(winner)`: special tile visuals and scene dialogue. Completion buttons and
+  match wiring remain shared.
+- `_scene_allows_input()` / `_scene_allows_inspect()`: temporarily gate interactions during
+  choreography. A genuine game pause must additionally set `_match.Busy` (e.g. the coin toss).
+- `_release_encounter()`: restore scene-specific state on exit.
+
+Do not duplicate `_ready`, board input, HUD construction, match signal wiring or inspector
+setup in each encounter. The base owns them. Future inspect-only overlays can connect to
+`_inspect.inspection_started` and `_inspect.inspection_ended`; inspection itself does not pause
+the run clock. Intros and opponent animations remain in `inn/inn.gd` and `gutter/gutter.gd`.
+
+The shared inspector also owns idle hints: after 1.5 seconds without dragging, it wobbles the
+piece returned by `InnMatch.HintSquare()` in a gentle loop with a 0.8-second rest between wobbles. The match adapter searches a cloned
+position on a worker task, with a 500 ms / 40,000-node budget and no deliberate AI randomness.
+Hints are cached for the turn and cancelled/invalidated on move submission, undo, refresh or
+exit. The worker never touches Godot nodes or submits commands. The board's `piece_at(square)`
+resolves the live visual; dragging, releasing, losing focus or changing turns restores its pose.
+The internal reduced-motion flag substitutes stationary text for automated previews; it is no longer
+a menu setting. Timing and amplitude live in `board_inspect.gd`.
+
+Run Godot with `--path . --script res://experiments/gameplay/verify_board_inspect.gd` to check
+both authored encounters and the script-free inherited fixture: picking, real moves/AI, HUD Undo,
+inspect framing, delayed shadow removal, restoration and focus-loss cleanup.
+
 ## The rules every piece of content follows
 
 1. **No mutable fields.** Defs are shared singletons. Anything that changes (charges, timers, kill counts) is a *variable* on the instance (`varCount` in the constructor), changed only by proposing `AddVar` / `SetVar`.
@@ -157,6 +208,14 @@ Plain movement rules are flags on `TileDef`; behaviour comes from the same hooks
 
 `WallTile` (trigger: breaks when landed on) and `GuardianTile` (prevent modifier: cancels one capture) show the two hook styles.
 
+`CoinTile` ("coin") ends the game: a royal that starts its side's turn standing on it wins outright, and the coin is
+picked up (the square becomes plain floor). Landing isn't enough: the king must survive the opponent's reply there, so
+guarding the coin defends it (rogue rules have no check, and a king that steps onto a guarded coin is simply taken).
+It reacts to `TurnStarted`, so an extra turn claims it with no reply in between. Any other piece leaves it lying. The win is a side variable,
+`Proposal.AddVar(VarTarget.OfSide(side), VarTarget.WonSlot, 1, cause)`: any content can win a game that way.
+`RuleSet.Evaluate` and the search check it before checkmate (both sides won at once is a draw). Tiles that override
+`TileDef.IsRoyalGoal` draw the AI's kings toward them (`weights.goal`, docs/AI.md).
+
 Tiles with variables (timers) set their starting values with `InitialVars()`; they are used whenever a tile is placed without explicit values (map files, the sandbox, `ChangeTile` with no vars). See `StatusTile` (Fire, Freeze).
 
 ## Recipe 6b: a cast (an action that isn't a move)
@@ -172,7 +231,9 @@ At the end of every turn (both sides' turns count; turn = `Ply + 1`, as in the p
 `BoardCondition.IsMet(board, turn, timesFired)`. If the condition is met, it calls `BoardEffect.Apply(ctx, timesFired)`,
 which proposes changes like any trigger, and adds 1 to the global's "times fired" variable. Conditions and effects keep
 no state: anything they need to remember must come from `timesFired` (TurnDelay fires once, BoardValue's
-`maxTriggers`, CheckerboardWipe's alternating colour) or from the board.
+`maxTriggers`, CheckerboardWipe's alternating colour) or from the board. A condition that overrides
+`AtGameStart` is asked once instead, as the game begins (`Game.BeginGame`, with turn 0), so what its effect does is
+part of the opening position.
 
 - New condition: subclass `BoardCondition` in `Conditions.cs` and add a case to `BoardEffectJson.ParseCondition`.
 - New effect: subclass `BoardEffect` in `Effects.cs`, add a case to `BoardEffectJson.ParseEffect`, and register its type in `AddBoardEffects`.
@@ -192,6 +253,7 @@ Map format (same as the prototype):
 |---|---|
 | `TurnInterval` | `interval` (1), `startTurn` (= interval) |
 | `TurnDelay` | `turnNumber` (1): fires once |
+| `GameStart` | none: fires once as the game begins, before the first move |
 | `BoardValue` | `color` ("white"), `threshold` (10), `maxTriggers` (-1 = unlimited): fires while that side's non-royal value is below the threshold |
 
 | Effect | Params (defaults) |
@@ -206,6 +268,15 @@ Map format (same as the prototype):
 ```json
 { "name": "Beer spill", "condition": { "type": "TurnInterval", "params": { "interval": 6 } },
   "effect": { "type": "RandomTiles", "params": { "count": 3, "tile": "slippery", "duration": 4, "cause": "beer-spill" } } }
+```
+
+The gutter game's coin toss: before the first move, one coin on the centre rank of its 6x7 board (generated
+armies leave the middle rank of an odd-length board empty).
+
+```json
+{ "name": "Coin toss", "condition": { "type": "GameStart" },
+  "effect": { "type": "RandomTiles", "params": { "count": 1, "tile": "coin", "cause": "coin-toss",
+    "squares": ["a4", "b4", "c4", "d4", "e4", "f4"] } } }
 ```
 
 **Timed tiles.** Any tile can carry a lifetime (`GameState.SetTimedTile`, `Proposal.ChangeTimedTile`,

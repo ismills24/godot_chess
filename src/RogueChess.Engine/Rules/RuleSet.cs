@@ -62,6 +62,10 @@ public sealed class RuleSet
 
     public GameOutcome Evaluate(GameState state)
     {
+        // A side content declared the winner outright (a king on the coin) wins, whatever else is on the board.
+        bool whiteWon = state.HasWon(Side.White), blackWon = state.HasWon(Side.Black);
+        if (whiteWon || blackWon) return whiteWon && blackWon ? GameOutcome.Draw : whiteWon ? GameOutcome.WhiteWins : GameOutcome.BlackWins;
+
         int whiteRoyals = 0, blackRoyals = 0;
         foreach (var p in state.PiecesOnBoard())
         {

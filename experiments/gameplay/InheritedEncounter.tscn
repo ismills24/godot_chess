@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://common/Encounter.tscn" id="1_base"]
+
+[node name="InheritedEncounter" instance=ExtResource("1_base")]
+encounter_title = "INHERITED ENCOUNTER"

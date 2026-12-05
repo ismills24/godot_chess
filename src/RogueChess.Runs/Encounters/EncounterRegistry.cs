@@ -34,7 +34,9 @@ public sealed class EncounterRegistry
     public static EncounterRegistry CreateDefault()
     {
         var registry = new EncounterRegistry()
-            .Register("battle", new BattleHandler()).Register("bartender", new BattleHandler(requireInnBoard: true));
+            .Register("battle", new BattleHandler()).Register("bartender", new BattleHandler(requireInnBoard: true))
+            // The street urchins' game in the gutter: a battle with a coin tossed onto the board (run/prototype.json).
+            .Register("urchins", new BattleHandler(requireInnBoard: true));
         foreach (string kind in PlaceKinds) registry.Register(kind, new BattleHandler(requireInnBoard: true));
         return registry;
     }

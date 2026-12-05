@@ -22,10 +22,16 @@ public sealed class WeightedEvaluator : IEvaluator
     private readonly bool _needMoves;
     private readonly List<Move> _moves = new(64);
     private readonly List<int> _royals = new(4);
+    private readonly List<int> _goals = new(2);
+    private readonly int _goal;
+
+    /// <summary>What a royal standing on a goal tile with the opponent to move is worth: nearly a win, far below a mate score.</summary>
+    public const int HeldGoal = 5000;
 
     public WeightedEvaluator(EvalWeights weights)
     {
         _w = weights;
+        _goal = weights.Goal ?? EvalWeights.DefaultGoal;
         _needMoves = weights.Mobility != 0 || weights.Threats != 0 || weights.KingPressure != 0;
     }
 
@@ -35,6 +41,12 @@ public sealed class WeightedEvaluator : IEvaluator
         _royals.Clear();
         for (int sq = 0; sq < s.Area; sq++)
             if (s.PieceAt(sq) is { Def.IsRoyal: true }) _royals.Add(sq);
+        // Royal goals (the coin): each royal is pulled toward the nearest one.
+        _goals.Clear();
+        if (_goal != 0)
+            for (int sq = 0; sq < s.Area; sq++)
+                if (s.TileAt(sq).Def.IsRoyalGoal) _goals.Add(sq);
+        int far = Math.Max(s.Width, s.Height);
 
         int white = 0;
         double cx = (s.Width - 1) / 2.0, cy = (s.Height - 1) / 2.0;
@@ -59,6 +71,17 @@ public sealed class WeightedEvaluator : IEvaluator
                     int dist = (int)Math.Ceiling(Math.Max(Math.Abs(x - cx), Math.Abs(y - cy)));
                     v += _w.Center * (maxCenter - dist);
                 }
+            }
+
+            if (p.Def.IsRoyal && _goals.Count > 0)
+            {
+                int nearest = far;
+                foreach (int g in _goals)
+                    nearest = Math.Min(nearest, Math.Max(Math.Abs(s.FileOf(g) - x), Math.Abs(s.RankOf(g) - y)));
+                v += _goal * (far - nearest);
+                // A king already on the coin with the other side to move claims it at its next turn start unless
+                // that side deals with it now: the search tries the captures, so standing pat here is nearly a win.
+                if (nearest == 0 && p.Side != s.SideToMove) v += HeldGoal;
             }
 
             if (_w.KingShelter != 0 || _w.KingPressure != 0)

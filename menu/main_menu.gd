@@ -1,5 +1,6 @@
 extends Node3D
 
+const AudioSettings := preload("res://common/audio_settings.gd")
 const AlleyWorld := preload("res://menu/alley_world.gd")
 const MenuSign := preload("res://menu/menu_sign.gd")
 const ShaderWarmup := preload("res://common/shader_warmup.gd")
@@ -16,9 +17,12 @@ const PIXEL_LONG_EDGE := 704
 @onready var _alley: AlleyWorld = $Stage/Alley
 @onready var _sign: MenuSign = $Stage/MenuSign
 
+## Overridable by isolated UI checks; normal play always uses SETTINGS_FILE.
+var settings_file := SETTINGS_FILE
 var _config := ConfigFile.new()
 var _settings_open := false
-var _reduced_motion := false
+var _volume := 1.0
+var _volume_dragging := false
 var _selected := 0
 var _pressed := -1
 var _previous_fps_cap := 0
@@ -29,6 +33,15 @@ var _prewarming: Node
 
 func _ready() -> void:
 	_previous_fps_cap = Engine.max_fps
+	var load_error := _config.load(settings_file)
+	if load_error != OK and load_error != ERR_FILE_NOT_FOUND:
+		push_warning("Could not load menu settings: " + error_string(load_error))
+		_config.clear()
+	_volume = AudioSettings.volume_from(_config)
+	AudioSettings.apply(_volume)
+	if _config.has_section_key("display", "reduced_motion"):
+		_config.erase_section_key("display", "reduced_motion")
+		_save_config()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--run-seed="):
 			_open_game.call_deferred(RUN_SCENE)
@@ -43,15 +56,8 @@ func _ready() -> void:
 	_base_fov = _camera.fov
 	_alley.build($Stage/MistBacklight.position)
 	_sign.build()
-	var load_error := _config.load(SETTINGS_FILE)
-	if load_error != OK and load_error != ERR_FILE_NOT_FOUND:
-		push_warning("Could not load menu settings: " + error_string(load_error))
-		_config.clear()
 	if _config.has_section_key("display", "fullscreen"):
 		_apply_fullscreen(_config.get_value("display", "fullscreen") == true)
-	_reduced_motion = _config.get_value("display", "reduced_motion", false) == true
-	_alley.set_reduced_motion(_reduced_motion)
-	_sign.set_reduced_motion(_reduced_motion)
 	get_viewport().size_changed.connect(_frame_alley)
 	_frame_alley()
 	_show_home()
@@ -74,6 +80,7 @@ func _prewarm_inn() -> void:
 
 
 func _exit_tree() -> void:
+	($Display.material as ShaderMaterial).set_shader_parameter("stage_texture", null)
 	Engine.max_fps = _previous_fps_cap
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
@@ -103,6 +110,14 @@ func _pick_plaque(screen_at: Vector2) -> int:
 func _unhandled_input(event: InputEvent) -> void:
 	if _prewarming:
 		return
+	if _volume_dragging:
+		if event is InputEventMouseMotion:
+			_volume_at(event.position)
+			return
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			_volume_at(event.position)
+			_finish_volume_drag()
+			return
 	if event is InputEventMouseMotion:
 		var hit := _pick_plaque(event.position)
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hit >= 0 else Input.CURSOR_ARROW)
@@ -116,6 +131,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pressed = hit
 			if hit >= 0:
 				_select(hit)
+				if _settings_open and hit == 1:
+					_volume_dragging = true
+					_volume_at(event.position)
 		else:
 			if hit >= 0 and _pressed == hit:
 				_activate(hit)
@@ -129,6 +147,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select(posmod(_selected - 1, count))
 	elif event.is_action_pressed("ui_down", true) or event.is_action_pressed("ui_focus_next", true):
 		_select(posmod(_selected + 1, count))
+	elif _settings_open and _selected == 1 and (event.is_action_pressed("ui_left", true) or event.is_action_pressed("ui_right", true)):
+		_set_volume(_volume + (0.05 if event.is_action_pressed("ui_right", true) else -0.05))
+		_save_volume()
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_select"):
 		_activate(_selected)
 	else:
@@ -155,17 +176,15 @@ func _activate(index: int) -> void:
 			_save_setting("fullscreen", enabled)
 			_show_settings(0)
 		1:
-			_reduced_motion = not _reduced_motion
-			_alley.set_reduced_motion(_reduced_motion)
-			_sign.set_reduced_motion(_reduced_motion)
-			_save_setting("reduced_motion", _reduced_motion)
-			_show_settings(1)
+			_select(1)
 		2:
 			_show_home(1)
 
 
 func _show_home(focus := 0) -> void:
+	_finish_volume_drag()
 	_settings_open = false
+	_sign.show_volume(false, _volume)
 	_pressed = -1
 	_sign.set_entries(["Play", "Settings"], [])
 	_select(focus)
@@ -175,8 +194,8 @@ func _show_settings(focus: int) -> void:
 	_settings_open = true
 	_pressed = -1
 	var fullscreen := "On" if _is_fullscreen() else "Off"
-	var motion := "On" if _reduced_motion else "Off"
-	_sign.set_entries(["Fullscreen", "Reduced motion", "Back"], [fullscreen, motion])
+	_sign.set_entries(["Fullscreen", "Volume", "Back"], [fullscreen, ""])
+	_sign.show_volume(true, _volume)
 	_select(focus)
 
 
@@ -199,6 +218,40 @@ func _apply_fullscreen(enabled: bool) -> void:
 
 func _save_setting(key: String, enabled: bool) -> void:
 	_config.set_value("display", key, enabled)
-	var error := _config.save(SETTINGS_FILE)
+	_save_config()
+
+
+func _save_config() -> void:
+	var error := _config.save(settings_file)
 	if error != OK:
 		push_warning("Could not save menu settings: " + error_string(error))
+
+
+func _set_volume(value: float) -> void:
+	_volume = snappedf(clampf(value, 0.0, 1.0), 0.01)
+	AudioSettings.apply(_volume)
+	_sign.show_volume(true, _volume)
+
+
+func _volume_at(screen_at: Vector2) -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var value: float = _sign.volume_at(_camera, screen_at * Vector2(_stage.size) / screen.max(Vector2.ONE))
+	if value >= 0.0:
+		_set_volume(value)
+
+
+func _save_volume() -> void:
+	_config.set_value("audio", "master_volume", _volume)
+	_save_config()
+
+
+func _finish_volume_drag() -> void:
+	if _volume_dragging:
+		_volume_dragging = false
+		_pressed = -1
+		_save_volume()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_finish_volume_drag()

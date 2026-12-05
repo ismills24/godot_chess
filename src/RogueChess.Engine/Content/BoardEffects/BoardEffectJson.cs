@@ -47,6 +47,8 @@ public static class BoardEffectJson
                 return new TurnIntervalCondition(interval, p is { } q && q.TryGetProperty("startTurn", out var st) ? st.GetInt32() : null);
             case "TurnDelay":
                 return new TurnDelayCondition(Int(p, "turnNumber", 1));
+            case "GameStart":
+                return GameStartCondition.Instance;
             case "BoardValue":
                 return new BoardValueCondition(SideParam(p, "color"), Int(p, "threshold", 10), Int(p, "maxTriggers", -1));
             case var other:

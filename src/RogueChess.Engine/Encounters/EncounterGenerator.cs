@@ -120,7 +120,8 @@ public static class EncounterGenerator
     }
 
     /// <summary>
-    /// Place both armies on an empty board: White in the lower half, Black in the upper half. Per side:
+    /// Place both armies on an empty board: White in the lower half, Black in the upper half. On an odd number of
+    /// ranks the middle one is left empty, so both sides get as many ranks (the gutter's coin lands there). Per side:
     /// the king in the middle of the back row, pawns in random columns on random non-back rows, other pieces
     /// behind their column's pawn (or anywhere in a pawn-free column). White moves first.
     /// </summary>
@@ -129,8 +130,8 @@ public static class EncounterGenerator
     {
         var s = new GameState(width, height, rules ?? RuleSet.Rogue);
         var rng = new SplitMix(seed ^ 0x5DEE_CE66_D1CE_4E5BUL);
-        var whiteRows = Enumerable.Range(0, height).Where(r => r <= (height - 1) / 2).ToList();
-        var blackRows = Enumerable.Range(0, height).Where(r => r >= (height + 1) / 2).ToList();
+        var whiteRows = Enumerable.Range(0, height).Where(r => r < height / 2).ToList();
+        var blackRows = Enumerable.Range(0, height).Where(r => r >= height - height / 2).ToList();
         Place(s, white, Side.White, whiteRows, ref rng);
         Place(s, black, Side.Black, blackRows, ref rng);
         s.SetSideToMove(Side.White);

@@ -40,6 +40,10 @@ public class TileDef : Behavior
 
     public int VarCount { get; }
 
+    /// <summary>A square royals race for (the coin): the AI's evaluation pulls each side's royals toward it
+    /// (<see cref="AI.EvalWeights.Goal"/>). The tile's own hooks decide what reaching it does.</summary>
+    public virtual bool IsRoyalGoal => false;
+
     public bool IsDefault => ReferenceEquals(this, Standard);
 
     /// <summary>Variables a new tile starts with when none are given (e.g. a fire timer). Default: all zero.</summary>

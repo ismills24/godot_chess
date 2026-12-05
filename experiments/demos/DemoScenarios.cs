@@ -168,6 +168,16 @@ public static class DemoScenarios
             "5k/6/6/6/6/R4K w - - 0 1", s => s.SetTile(Sq(s, "a3"), SlipperyTile.Instance),
             new DemoStep[] { new("a1a3", "The rook stops on the beer and skids one square further.", 1.2) }),
 
+        new("coin", "tiles", "Coin", "A king that starts its turn on the coin wins the game outright. Guard it, and a king that steps on is taken.",
+            "4k1/p5/6/6/6/2K2P/6 w - - 0 1", s => s.SetTile(Sq(s, "d4"), CoinTile.Instance),
+            new DemoStep[]
+            {
+                new("c2c3", "A passerby's coin lies on the centre rank. A king that starts its turn on it wins.", 1.4),
+                new("e7e6", "Black's king races for it too..."),
+                new("c3d4", "White's king gets there first. Can Black take it before White's next turn?", 1.4),
+                new("e6f6", "Nothing can reach it: White's turn starts on the coin, and White wins.", 1.8),
+            }),
+
         // ------------------------------------------------------------------ board effects
         new("random-tiles", "board-effects", "Random Tiles (beer spill)", "Every turn, spills beer on random empty squares, which stay slippery for a while.",
             "5k/6/6/6/6/R4K w - - 0 1",

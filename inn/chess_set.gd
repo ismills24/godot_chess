@@ -186,6 +186,7 @@ func show_pieces(pieces: Array, animate := true) -> void:
 		if not holder:
 			holder = _piece(self, to, symbol, fat)
 			_live[id] = holder
+		holder.set_meta("square", int(entry["square"]))
 		_set_badges(holder, entry.get("badges", []))
 		if holder.position.distance_to(to) > 0.001:
 			if symbol.to_lower() == "n" and _has_badge(entry, "bouncer"):
@@ -198,6 +199,14 @@ func show_pieces(pieces: Array, animate := true) -> void:
 			_live.erase(id)
 			_set_badges(holder, [])
 			_slide(holder, _taken_spot(holder.get_meta("symbol")), true, animate)
+
+
+## The live piece on a logical square; presentation hints must never include captured pieces.
+func piece_at(square_index: int) -> Node3D:
+	for holder: Node3D in _live.values():
+		if holder.get_meta("square", -1) == square_index:
+			return holder
+	return null
 
 
 ## Marks the special squares: `tiles` holds {square, name, color} and optionally `id` (the

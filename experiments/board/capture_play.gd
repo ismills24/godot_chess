@@ -20,6 +20,9 @@ func _go() -> void:
 	# Past any opening cover (the inn compiles its shaders behind one) until play has begun.
 	while scene.get("_playing") == false:
 		await process_frame
+	# And past an opening cutscene that keeps the eyes off the board (the gutter's coin toss).
+	while scene.get("_tossing") == true:
+		await process_frame
 	for frame in 75:
 		await process_frame
 	if args.size() > 3 and args[3] == "reach":

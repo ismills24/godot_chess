@@ -22,6 +22,10 @@ public sealed record GameStateSnapshot
     public DefinitionState[] Globals { get; init; } = Array.Empty<DefinitionState>();
     public int[] ExtraTurns { get; init; } = new int[2];
     public int[] ClockMs { get; init; } = new int[2];
+    /// <summary>Side variable <c>WonSlot</c> per side; null (left out of the JSON) while nobody has won outright, so
+    /// existing snapshots and their hashes are unchanged.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? Won { get; init; }
     public PlayedAction[] History { get; init; } = Array.Empty<PlayedAction>();
 }
 
@@ -54,6 +58,7 @@ public sealed partial class GameState
         Tiles = _tiles.Select(t => new DefinitionState(t.Def.Id, (int[])t.Vars.Clone())).ToArray(),
         Globals = _globals.Select(g => new DefinitionState(g.Def.Id, (int[])g.Vars.Clone())).ToArray(),
         ExtraTurns = (int[])_extraTurns.Clone(), ClockMs = (int[])_clockMs.Clone(), History = _history.ToArray(),
+        Won = _won[0] == 0 && _won[1] == 0 ? null : (int[])_won.Clone(),
     };
 
     public static GameState Restore(GameStateSnapshot snapshot, Catalog catalog)
@@ -66,6 +71,8 @@ public sealed partial class GameState
         if (snapshot.ExtraTurns.Length != 2 || snapshot.ClockMs.Length != 2 || snapshot.ExtraTurns.Any(n => n < 0)
             || snapshot.History.Any(h => !Enum.IsDefined(h.Side) || h.Ply < 0 || h.Ply > snapshot.Ply))
             throw new FormatException("Invalid battle snapshot turn counters or history.");
+        if (snapshot.Won is { } won && (won.Length != 2 || won.Any(n => n < 0)))
+            throw new FormatException("Invalid battle snapshot win state.");
         PieceDef PieceDef(string id) => catalog.FindPiece(id) ?? throw new FormatException($"Unknown piece '{id}'.");
         var rules = snapshot.Rules;
         var state = new GameState(snapshot.Width, snapshot.Height, new RuleSet(rules.Name,
@@ -112,6 +119,7 @@ public sealed partial class GameState
         state.RandomState = snapshot.RandomState;
         Array.Copy(snapshot.ExtraTurns, state._extraTurns, 2);
         Array.Copy(snapshot.ClockMs, state._clockMs, 2);
+        if (snapshot.Won != null) Array.Copy(snapshot.Won, state._won, 2);
         state._history.AddRange(snapshot.History);
         state.Hash = state.ComputeHashFromScratch();
         return state;

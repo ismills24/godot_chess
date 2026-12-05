@@ -557,6 +557,7 @@ public partial class ContentDemo : Node3D
         "fire" => Plate(new Color(1f, 0.35f, 0.05f, 0.62f), 1.6f, Flame),
         "freeze" => Plate(new Color(0.55f, 0.85f, 1f, 0.6f), 0.7f, new Color(0.85f, 0.97f, 1f, 0.9f)),
         "tomb" => MakeTomb(),
+        "coin" => MakeCoin(),
         _ => null,
     };
 
@@ -626,6 +627,31 @@ public partial class ContentDemo : Node3D
         tomb.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.7f, 0.85f, 0.16f) }, Position = new Vector3(0, 0.5f, -0.42f), MaterialOverride = stone });
         tomb.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.35f, BottomRadius = 0.35f, Height = 0.16f }, Position = new Vector3(0, 0.92f, -0.42f), RotationDegrees = new Vector3(90, 0, 0), MaterialOverride = stone });
         return tomb;
+    }
+
+    private Node3D MakeCoin()
+    {
+        var silver = new StandardMaterial3D
+        {
+            AlbedoColor = new Color("e4e7ea"), Metallic = 0.85f, Roughness = 0.25f,
+            EmissionEnabled = true, Emission = new Color("dfe6ec"), EmissionEnergyMultiplier = 0.9f,
+        };
+        var coin = new Node3D();
+        coin.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = Cell * 0.34f, BottomRadius = Cell * 0.34f, Height = 0.08f, RadialSegments = 32 },
+            Position = new Vector3(0, 0.03f, 0),
+            MaterialOverride = silver,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        coin.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = Cell * 0.25f, BottomRadius = Cell * 0.25f, Height = 0.09f, RadialSegments = 32 },
+            Position = new Vector3(0, 0.03f, 0),
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("aab1b6"), Metallic = 0.85f, Roughness = 0.4f, EmissionEnabled = true, Emission = new Color("aab1b6"), EmissionEnergyMultiplier = 0.5f },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        return coin;
     }
 
     private Node3D Beer()

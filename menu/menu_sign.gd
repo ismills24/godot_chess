@@ -12,7 +12,13 @@ const PLAQUE_SIZE := Vector2(1.62, 0.34)
 const PLAQUE_FRONT := 0.05
 const PLAQUE_GAP := 0.13
 const LINK_PITCH := 0.034
+const VOLUME_LEFT := -0.60
+const VOLUME_WIDTH := 1.20
 const MOTION_STEP := 1.0 / 30.0
+
+var _volume_controls: Node3D
+var _volume_fill: MeshInstance3D
+var _volume_knob: MeshInstance3D
 
 var _plaques: Array[Node3D] = []
 var _swings: Array[Node3D] = []
@@ -48,6 +54,7 @@ func build() -> void:
 	_build_title()
 	for i in 3:
 		_build_plaque(i)
+	_build_volume_slider()
 	_sway()
 
 
@@ -83,7 +90,9 @@ func set_entries(labels: PackedStringArray, readouts: PackedStringArray) -> void
 		var readout := readouts[i] if i < readouts.size() else ""
 		(_readouts[i].mesh as TextMesh).text = readout
 		_readouts[i].visible = not readout.is_empty()
+		_readouts[i].position.y = 0.003
 		var caption := _captions[i]
+		caption.position.y = 0.003
 		var label := caption.mesh as TextMesh
 		label.text = labels[i]
 		caption.position.x = -0.13 if _readouts[i].visible else 0.0
@@ -114,6 +123,51 @@ func pick(camera: Camera3D, screen_at: Vector2) -> int:
 		if distance >= 0.0 and Rect2(-PLAQUE_SIZE * 0.5, PLAQUE_SIZE).has_point(Vector2(contact.x, contact.y)):
 			return i
 	return -1
+
+
+## Slider geometry lives on the same swinging plaque as its caption and percentage.
+func _build_volume_slider() -> void:
+	_volume_controls = Node3D.new()
+	_plaques[1].add_child(_volume_controls)
+	_volume_controls.visible = false
+	_block(_volume_controls, Vector3(0, -0.075, 0.068), Vector3(VOLUME_WIDTH, 0.025, 0.016), _iron)
+	var fill := BoxMesh.new()
+	fill.size = Vector3(1, 0.025, 0.02)
+	_volume_fill = _mount(_volume_controls, fill, _brass, Vector3(0, -0.075, 0.079))
+	var knob := BoxMesh.new()
+	knob.size = Vector3(0.065, 0.095, 0.025)
+	_volume_knob = _mount(_volume_controls, knob, _selected_ink, Vector3(0, -0.075, 0.093))
+
+
+func show_volume(enabled: bool, value: float) -> void:
+	_volume_controls.visible = enabled
+	if not enabled:
+		return
+	value = clampf(value, 0.0, 1.0)
+	_captions[1].position = Vector3(-0.16, 0.065, PLAQUE_FRONT)
+	(_captions[1].mesh as TextMesh).pixel_size = 0.00142
+	_readouts[1].position = Vector3(0.56, 0.065, PLAQUE_FRONT)
+	(_readouts[1].mesh as TextMesh).text = "%d%%" % roundi(value * 100.0)
+	_readouts[1].visible = true
+	_volume_fill.visible = value > 0.0
+	_volume_fill.scale.x = maxf(0.001, value * VOLUME_WIDTH)
+	_volume_fill.position.x = VOLUME_LEFT + value * VOLUME_WIDTH * 0.5
+	_volume_knob.position.x = VOLUME_LEFT + value * VOLUME_WIDTH
+
+
+## Unclipped plane intersection lets dragging continue beyond the slider and clamp at its ends.
+func volume_at(camera: Camera3D, screen_at: Vector2) -> float:
+	var plaque := _plaques[1]
+	var eye := camera.project_ray_origin(screen_at)
+	var aim := camera.project_ray_normal(screen_at)
+	var origin := plaque.to_local(eye)
+	var direction := plaque.to_local(eye + aim) - origin
+	if direction.z >= -0.0001:
+		return -1.0
+	var distance := (PLAQUE_FRONT - origin.z) / direction.z
+	if distance < 0.0:
+		return -1.0
+	return clampf((origin.x + direction.x * distance - VOLUME_LEFT) / VOLUME_WIDTH, 0.0, 1.0)
 
 
 func _build_bracket() -> void:

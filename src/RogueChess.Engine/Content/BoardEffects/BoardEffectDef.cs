@@ -4,8 +4,8 @@ using RogueChess.Engine.Resolution;
 namespace RogueChess.Engine.Content.BoardEffects;
 
 /// <summary>
-/// When a board effect fires. Conditions are checked at the end of every turn (both sides' turns count).
-/// They keep no state of their own: what they need to remember (how often the effect already fired) is the
+/// When a board effect fires. Conditions are checked at the end of every turn (both sides' turns count), or, for
+/// one that is <see cref="AtGameStart"/>, once as the game begins (<see cref="Game.BeginGame"/>). They keep no state of their own: what they need to remember (how often the effect already fired) is the
 /// owning global's variable, so it is hashed and undone with the rest of the game.
 /// </summary>
 public abstract class BoardCondition
@@ -16,6 +16,12 @@ public abstract class BoardCondition
     /// <param name="turn">The turn that is ending, counted from 1 and going up by one every move (the prototype's turnNumber).</param>
     /// <param name="timesFired">How many times this board effect has fired before.</param>
     public abstract bool IsMet(IBoardView board, int turn, int timesFired);
+
+    /// <summary>
+    /// Checked at the game's first turn-start (<see cref="Game.BeginGame"/>, with turn 0) instead of at turn ends:
+    /// the effect is part of the opening position, there before the first move.
+    /// </summary>
+    public virtual bool AtGameStart => false;
 }
 
 /// <summary>What a board effect does when its condition is met: proposals for the next wave of the turn-end resolution.</summary>
@@ -69,7 +75,8 @@ public sealed class BoardEffectDef : GlobalDef
     public BoardEffect Effect { get; }
     public string Description { get; }
 
-    public override FactKinds Triggers => Effect.Steps > 1 ? FactKinds.TurnEnded | FactKinds.VarChanged : FactKinds.TurnEnded;
+    public override FactKinds Triggers
+        => (Condition.AtGameStart ? FactKinds.TurnStarted : FactKinds.TurnEnded) | (Effect.Steps > 1 ? FactKinds.VarChanged : FactKinds.None);
 
     public override void OnFact(TriggerContext ctx, in Fact fact)
     {
@@ -86,7 +93,10 @@ public sealed class BoardEffectDef : GlobalDef
             return;
         }
 
-        if (!Condition.IsMet(ctx.Board, ctx.Board.Ply + 1, timesFired)) return;
+        // A game-start effect hears every turn start; only the first one, before any move, is the game's start.
+        if (Condition.AtGameStart && ctx.Board.Ply != 0) return;
+        int turn = Condition.AtGameStart ? 0 : ctx.Board.Ply + 1;
+        if (!Condition.IsMet(ctx.Board, turn, timesFired)) return;
 
         Effect.Apply(ctx, timesFired);
         ctx.Propose(Proposal.AddVar(self, TimesFiredVar, 1, "board-effect-fired"));

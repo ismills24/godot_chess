@@ -20,6 +20,7 @@ internal static class Zobrist
     public const ulong RandomCategory = 11;
     public const ulong FactCategory = 12;
     public const ulong ExtraTurnsCategory = 40;
+    public const ulong WonCategory = 41;
 
     /// <summary>SplitMix64 finalizer.</summary>
     public static ulong Mix(ulong z)

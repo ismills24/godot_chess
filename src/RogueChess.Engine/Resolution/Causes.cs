@@ -25,6 +25,9 @@ public static class Causes
     public const string Explosion = "explosion";
     public const string Scapegoat = "scapegoat";
 
+    /// <summary>A king picking up the coin (<see cref="Content.Tiles.CoinTile"/>): its side wins, and the coin leaves the board.</summary>
+    public const string Coin = "coin";
+
     /// <summary>A caster ability's tile placement (FireMage, FreezeMage, WallPlacement).</summary>
     public const string Cast = "cast";
 
