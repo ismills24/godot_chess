@@ -106,7 +106,7 @@
       "parameters": {
         "width": 6, "height": 6,
         "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
-        "enemy": { "pieceValue": 8, "minimumPawns": 2, "abilityValue": 2,
+        "enemy": { "pieceValue": 8, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"],
                    "startingAbilities": ["infected"], "randomStartingAbilityCarrier": true },
         "ai": {
           "id": "bartender", "name": "Bartender",

@@ -50,7 +50,7 @@ func build() -> void:
 	walk_path = [Vector2(-0.1, 5.2), Vector2(0.15, 0.5), Vector2(0.4, -5.0), Vector2(TABLE_AT.x, -10.32)]
 	first_look = Vector3(0.0, ground_at(0, PORTAL) + 1.4, PORTAL)
 	seat_eye = Vector3(TABLE_AT.x, ground_at(TABLE_AT.x, -10.32) + 1.0, -10.32)
-	var sun := _sun(58.0, -20.0, Color("fff2d0"), 2.2)
+	var sun := _sun(58.0, -20.0, Color("fff2d0"), 0.6)
 	sun.shadow_blur = 1.2
 	_build_lane()
 	_build_walls()
