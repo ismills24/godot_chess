@@ -76,6 +76,14 @@ public static class DemoScenarios
             "5k/3p2/1Pn3/6/B5/5K w - - 0 1", Grant(("c4", ExplodingAbility.Instance)),
             new DemoStep[] { new("a2c4", "The bishop takes the exploding knight... and the blast takes everyone around it."), new("f6e6") }),
 
+        new("infected", "abilities", "Infected", "When captured, it releases a 3x3 gas cloud: every piece in it catches Rot and drops a rank every 4 turns.",
+            "5k/6/1p1p2/2n1B1/3P2/2Q2K w - - 0 1", Grant(("c3", InfectedAbility.Instance)),
+            new DemoStep[] { new("c1c3", "The queen takes the Infected knight... and its gas rots everyone around it.", 1.4),
+                new("f6e6", "", 0.3), new("f1e1", "Two turns: plain Rot would have struck by now. This rot is slower.", 1.0),
+                new("e6f6", "", 0.3), new("e1f1", "Three turns: the pawn's rot spreads to the bishop, just as slow.", 1.0),
+                new("f6e6", "", 0.3),
+                new("f1e1", "Four turns: the queen rots into a rook, the pawn rots away.", 1.6) }),
+
         new("revenant", "abilities", "Revenant", "When it dies it leaves a tomb; an ally stepping on the tomb brings it back.",
             "r4k/6/6/NR4/6/5K b - - 0 1", s => { s.GrantAbility(At(s, "a3"), RevenantAbility.Instance); s.GrantAbility(At(s, "a6"), MarksmanAbility.Instance); },
             new DemoStep[] { new("a6a3@marksman", "The Revenant knight is shot and leaves a tomb."), new("b3a3", "An ally steps on the tomb: the knight rises again.", 1.2) }),

@@ -110,6 +110,26 @@ public class BattleBoardEffectTests
     }
 
     [Fact]
+    public void The_rat_catchers_army_always_has_an_infected_piece_sometimes_a_pawn()
+    {
+        string dir = System.AppContext.BaseDirectory;
+        while (!System.IO.File.Exists(System.IO.Path.Combine(dir, "run", "prototype.json"))) dir = System.IO.Path.GetDirectoryName(dir)!;
+        var definition = RunJson.Read<RunDefinition>(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "run", "prototype.json")));
+        var sewer = definition.Encounters.Single(e => e.Id == "sewer");
+        var enemy = RunJson.Decode<BattleParameters>(sewer.Parameters).Enemy;
+        bool pawn = false;
+        for (ulong seed = 0; seed < 200; seed++)
+        {
+            var army = RogueChess.Engine.Encounters.EncounterGenerator.GenerateArmy(enemy, Catalog, seed);
+            // The starting Infected is never on the king; the random ability budget may buy another one anywhere.
+            var infected = army.Where(p => !p.Def.IsRoyal && p.Abilities.Any(a => a.Id == "infected")).ToList();
+            Assert.NotEmpty(infected);
+            pawn |= infected.Any(p => p.Def.IsPawn);
+        }
+        Assert.True(pawn, "a pawn should sometimes be the infected piece");
+    }
+
+    [Fact]
     public void Every_prototype_encounter_gives_you_a_king_four_pawns_a_knight_and_a_bishop_with_no_abilities()
     {
         string dir = System.AppContext.BaseDirectory;

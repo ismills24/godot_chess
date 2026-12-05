@@ -31,6 +31,7 @@ public static class ContentLibrary
             .AddAbility(RevenantAbility.Instance, "Revenant")
             .AddAbility(CannibalAbility.Instance, "Cannibal")
             .AddAbility(ChronoCaptureAbility.Instance, "ChronoCapture")
+            .AddAbility(InfectedAbility.Instance, "Infected")
             // diseases (contagious statuses)
             .AddAbility(DiseaseAbility.Plague, "Plague")
             .AddAbility(DiseaseAbility.Rot, "Rot")

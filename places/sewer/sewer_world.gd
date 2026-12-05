@@ -46,7 +46,7 @@ func build() -> void:
 	opponent_name = "The rat-catcher"
 	eye_height = 1.64
 	board_light_color = Color("ffd8a0")
-	board_light_energy = 0.6
+	board_light_energy = 0.3
 	walk_path = [Vector2(-0.1, 5.2), Vector2(0.15, 0.5), Vector2(0.4, -5.0), Vector2(TABLE_AT.x, -10.32)]
 	first_look = Vector3(0.0, ground_at(0, PORTAL) + 1.4, PORTAL)
 	seat_eye = Vector3(TABLE_AT.x, ground_at(TABLE_AT.x, -10.32) + 1.0, -10.32)
@@ -264,7 +264,8 @@ func _build_brick_wall() -> void:
 func _build_camp() -> void:
 	var foot := ground_at(0, TABLE_AT.y)
 	_hd_crate(Vector3(TABLE_AT.x, foot - 0.02, TABLE_AT.y), 0.56, 0.1, 5)
-	_place_board(Vector3(TABLE_AT.x, foot + 0.54, TABLE_AT.y), 0.0)
+	# The inn's maple and walnut board, but left out in the wet by the sewer for years.
+	_place_board(Vector3(TABLE_AT.x, foot + 0.54, TABLE_AT.y), 0.0, "wood_sewer")
 	var seat := Vector3(TABLE_AT.x, ground_at(0, TABLE_AT.y - 0.66), TABLE_AT.y - 0.66)
 	_hd_crate(seat - Vector3(0, 0.02, 0), 0.46, 0.5, 4)
 	_seat_opponent({
@@ -344,12 +345,13 @@ func _hd_crate(at: Vector3, height: float, yaw: float, planks: int) -> void:
 	var length := size.x if along else size.z
 	var span := size.z if along else size.x
 	var thick := clampf(size.y, 0.018, 0.03)
-	var gap := 0.008
+	var gap := 0.013
 	var width := (span - gap * (planks - 1)) / planks
 	var rng := RandomNumberGenerator.new()
 	rng.seed = planks * 31 + int(at.z * 100.0)
 	var wood := ShaderMaterial.new()
 	wood.shader = PLANK
+	wood.set_shader_parameter("plank_half", Vector2(length * 0.5, width * 0.5))
 	var nail := _paint(Color("2a2420"), 0.5, 0.7)
 	var nail_mesh := CylinderMesh.new()
 	nail_mesh.top_radius = 0.0055
@@ -357,16 +359,21 @@ func _hd_crate(at: Vector3, height: float, yaw: float, planks: int) -> void:
 	nail_mesh.height = 0.004
 	nail_mesh.radial_segments = 16
 	nail_mesh.rings = 0
+	# A dark, damp underside showing through the gaps instead of the crate's own lid texture.
+	var under := BoxMesh.new()
+	under.size = Vector3(length, 0.004, span) if along else Vector3(span, 0.004, length)
+	_mesh(frame, under, _dark, Vector3(0, -thick - 0.005, 0))
 	var nails: Array = []
 	for k in planks:
 		var offset := -span * 0.5 + width * (k + 0.5) + gap * k
-		var plank_len := length - rng.randf_range(0.0, 0.01)
-		var lift := rng.randf_range(-0.002, 0.002)
-		var mesh := _bevel_box(Vector3(plank_len, thick, width - rng.randf_range(0.0, 0.004)), 0.004)
-		var node := _mesh(frame, mesh, wood, Vector3(0, -thick * 0.5 + lift, offset))
-		node.rotation = Vector3(rng.randf_range(-0.004, 0.004), rng.randf_range(-0.006, 0.006), 0)
+		# Old, swollen and dried too often: uneven lengths, some planks sunk or lifted, a little twisted.
+		var plank_len := length - rng.randf_range(0.0, 0.03)
+		var lift := rng.randf_range(-0.004, 0.003)
+		var mesh := _bevel_box(Vector3(plank_len, thick, width - rng.randf_range(0.0, 0.008)), 0.006)
+		var node := _mesh(frame, mesh, wood, Vector3(rng.randf_range(-0.01, 0.01), -thick * 0.5 + lift, offset))
+		node.rotation = Vector3(rng.randf_range(-0.012, 0.012), rng.randf_range(-0.012, 0.012), rng.randf_range(-0.006, 0.006))
 		if not along:
-			node.position = Vector3(offset, -thick * 0.5 + lift, 0)
+			node.position = Vector3(offset, -thick * 0.5 + lift, node.position.x)
 			node.rotation.y += PI * 0.5
 		# Two nails into the battens at each end.
 		for end: float in [-1.0, 1.0]:

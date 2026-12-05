@@ -39,8 +39,10 @@ func set_reduced_motion(enabled: bool) -> void:
 
 ## Sets the chess set down on a surface at `at` (the surface's height), its light side (the
 ## side you play from) facing `yaw`.
-func _place_board(at: Vector3, yaw: float) -> void:
+## `finish` picks the board's style (assets/boards/styles) for this place only; empty = the usual one.
+func _place_board(at: Vector3, yaw: float, finish := "") -> void:
 	var chess := ChessSet.new()
+	chess.board_finish = finish
 	add_child(chess)
 	chess.build()
 	chess.position = at
