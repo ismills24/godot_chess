@@ -202,6 +202,7 @@ public partial class BoardView : Control
         "plague" => new Color(0.45f, 0.75f, 0.15f),
         "rot" => new Color(0.55f, 0.45f, 0.15f),
         "miasma" => new Color(0.6f, 0.25f, 0.75f),
+        "infected" => new Color(0.4f, 0.6f, 0.1f),
         _ => Color.FromHsv((id.GetHashCode() & 0xFFFF) / 65535f, 0.6f, 0.75f),
     };
 

@@ -99,6 +99,23 @@ public class EncounterTests
     }
 
     [Fact]
+    public void A_random_starting_carrier_can_be_any_non_royal_piece_pawns_included()
+    {
+        // The sewer's rat-catcher: one random piece starts Infected, no ability budget.
+        var spec = new ArmySpec { PieceValue = 8, MinimumPawns = 2, StartingAbilities = new[] { "infected" }, RandomStartingAbilityCarrier = true };
+        bool pawn = false, other = false;
+        for (ulong seed = 1; seed <= 100; seed++)
+        {
+            var army = EncounterGenerator.GenerateArmy(spec, Catalog, seed);
+            var carrier = Assert.Single(army, p => p.Abilities.Count > 0);
+            Assert.False(carrier.Def.IsRoyal);
+            Assert.Equal("infected", Assert.Single(carrier.Abilities).Id);
+            if (carrier.Def.IsPawn) pawn = true; else other = true;
+        }
+        Assert.True(pawn && other, "over 100 seeds the carrier should be a pawn sometimes and another piece sometimes");
+    }
+
+    [Fact]
     public void Battles_put_each_army_in_its_own_half_with_kings_in_the_back_middle()
     {
         var set = Prototype();

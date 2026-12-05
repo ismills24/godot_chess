@@ -48,6 +48,9 @@ static var _threat: StandardMaterial3D
 static var _last: StandardMaterial3D
 static var _check: StandardMaterial3D
 
+## This board's own finish (assets/boards/styles), over board_style, e.g. the sewer's waterlogged
+## wood_sewer. Set before building.
+var board_finish := ""
 ## The board's size in squares, and the width of one square.
 var files := 8
 var ranks := 8
@@ -100,7 +103,7 @@ func resize(new_files: int, new_ranks: int) -> void:
 
 func build(placement := START, captured := "") -> void:
 	_make_materials()
-	var style := board_style if board_style != "" else piece_style
+	var style := board_finish if board_finish != "" else board_style if board_style != "" else piece_style
 	var board: Array = _board_materials(style, files, ranks, square)
 	var field := Vector2(square * files, square * ranks)
 	_board_meshes.append(_box_mesh(self, board[1], Vector3(0, 0.012, 0),
@@ -348,14 +351,15 @@ func _tag(text: String, color: Color, height: float) -> Label3D:
 	return label
 
 
-## Where the next taken piece of `symbol`'s colour stands, off the board's right-hand edge.
+## Where the next taken piece of `symbol`'s colour stands, off the board's right-hand edge on
+## the side of the player who took it: light pieces by dark's home rank, dark ones by light's.
 func _taken_spot(symbol: String) -> Vector3:
 	var light := symbol == symbol.to_upper()
 	var side := 0 if light else 1
 	var n: int = _taken[side]
 	_taken[side] += 1
 	var half := Vector2(square * files, square * ranks) * 0.5
-	var z: float = (half.y - 0.02 - n * 0.035) * (1.0 if light else -1.0)
+	var z: float = (half.y - 0.02 - n * 0.035) * (-1.0 if light else 1.0)
 	return Vector3(half.x + 0.05 + 0.03 * (n % 2), 0.0, z)
 
 

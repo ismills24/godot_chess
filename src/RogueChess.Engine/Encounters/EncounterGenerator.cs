@@ -25,7 +25,8 @@ public static class EncounterGenerator
     /// <summary>
     /// A king (if requested, outside the budget), the minimum pawns, then random affordable pieces until the
     /// piece budget is spent; then random affordable abilities on random pieces until the ability budget is
-    /// spent; then, if <see cref="ArmySpec.StartingAbilities"/> is set, one of those on the most valuable piece.
+    /// spent; then, if <see cref="ArmySpec.StartingAbilities"/> is set, one of those on the most valuable piece
+    /// (or a random one, with <see cref="ArmySpec.RandomStartingAbilityCarrier"/>).
     /// <see cref="ArmySpec.RequiredPieces"/> are bought right after the pawns.
     /// With <see cref="ArmySpec.StartingAbilityPieces"/>, a carrier is bought right after the pawns and only
     /// those pieces can get the starting ability.
@@ -106,9 +107,14 @@ public static class EncounterGenerator
             for (int c = 0; c < startingCount; c++)
             {
                 int strongest = -1;
+                var eligible = new List<int>();
                 for (int i = 0; i < defs.Count; i++)
-                    if (!defs[i].IsRoyal && !given.Contains(i) && (carriers == null || carriers.Contains(defs[i]))
-                        && (strongest < 0 || defs[i].Value > defs[strongest].Value)) strongest = i;
+                    if (!defs[i].IsRoyal && !given.Contains(i) && (carriers == null || carriers.Contains(defs[i])))
+                    {
+                        eligible.Add(i);
+                        if (strongest < 0 || defs[i].Value > defs[strongest].Value) strongest = i;
+                    }
+                if (spec.RandomStartingAbilityCarrier == true && eligible.Count > 0) strongest = eligible[rng.Next(eligible.Count)];
                 var options = strongest < 0 ? new List<AbilityDef>() : starting.Where(a => !abilities[strongest].Contains(a)).ToList();
                 if (options.Count == 0) break;
                 abilities[strongest].Add(options[rng.Next(options.Count)]);

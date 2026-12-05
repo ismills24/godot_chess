@@ -192,7 +192,8 @@ public static readonly DiseaseAbility Blight = new("blight", "Blight",
 
 - **Age** (variable 0) counts the carrier's own turn ends since it caught the disease. Spread and effects fire on that count.
 - **Spread**: every `Interval` turns, to `Count` random pieces (0 = all) within `Range` squares (king distance, 1 = adjacent), each with `ChancePercent`. Shortcuts: `DiseaseSpread.RandomAdjacent(n)`, `AllAdjacent(n)`, `AllWithin(range, n)`, `None`.
-- **Effects**: `Kill(n)`, `Downgrade(n, repeat)` (Queen → Rook → Bishop → Knight → Pawn → dies; kings are spared), `Paralyze(n)`. New effects subclass `DiseaseEffect`: `OnTick(ctx, carrier, age)` proposes, `Immobilizes(age)` blocks moves.
+- **Effects**: `Kill(n)`, `Downgrade(n, repeat)` (Queen → Rook → Bishop → Knight → Pawn → dies; kings are spared), `Paralyze(n)`. New effects subclass `DiseaseEffect`: `OnTick(ctx, carrier, age, infection)` proposes, `Immobilizes(age)` blocks moves.
+- **Downgrade rate per infection** (variable 1, `DiseaseAbility.DowngradeEveryVar`): above 0, it replaces the `Downgrade` effect's interval for that carrier, and passes on when the disease spreads. Infect with `Proposal.AddAbility(piece, disease, cause, DiseaseAbility.InfectionVars(4))`. `InfectedAbility` uses it: when an Infected piece is captured, every piece in the 3x3 around it catches Rot that drops a rank every 4 turns (`new InfectedAbility(disease, downgradeEvery, radius)` makes other gases).
 - **Cure**: at `cureAfter` turns the disease is removed instead of ticking. A cured piece can catch it again.
 - Watch out: a paralysis that spreads widely can leave a side with no legal moves.
 
