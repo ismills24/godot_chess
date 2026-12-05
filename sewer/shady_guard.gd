@@ -1,7 +1,7 @@
 extends "res://common/scene_kit.gd"
 ## The shady guard who keeps the sewer gate, built from boxes the way the inn's bartender is:
-## a dark hood pulled down over a barred iron face guard, a faded purple cowl and a ragged purple tabard over scale armour, a black cloak, two leather straps crossed
-## over the chest, a dagger at his belt and his sword leaning beside him.
+## a dark hood pulled down over a barred iron face guard, its cloak hanging open over a ragged
+## purple tabard and scale armour, a dagger at his belt and his sword leaning beside him.
 ## Seated. Local space: origin on the ground under his seat, facing +Z (the board and you).
 ## Every joint's boxes are merged into one mesh per material (docs/PERFORMANCE.md, section 5),
 ## so the whole figure is a few dozen draws however many boxes it's made of.
@@ -18,14 +18,12 @@ var _helm_iron := _paint(Color("62666a"), 0.4, 0.8)
 var _helm_dark := _paint(Color("3c3e42"), 0.45, 0.7)
 var _bronze := _paint(Color("7a5634"), 0.4, 0.65)
 var _void := _paint(Color("050405"), 1.0)
-var _tabard := _paint(Color("4a3a5c"), 0.92)
-var _faded := _paint(Color("8a7c9e"), 0.95)
-var _cowl := _paint(Color("3a2e48"), 0.95)
-var _hood := _paint(Color("141117"), 0.97)
+var _tabard := _paint(Color("43384a"), 0.97)
+var _faded := _paint(Color("3b3129"), 1.0)
+var _hood := _paint(Color("17151a"), 1.0)
 var _hood_lining := _paint(Color("0a080b"), 0.97)
-var _cloak := _paint(Color("16141a"), 0.95)
-var _sleeve := _paint(Color("26222c"), 0.95)
-var _trousers := _paint(Color("221e24"), 0.95)
+var _sleeve := _paint(Color("27232a"), 1.0)
+var _trousers := _paint(Color("25211f"), 1.0)
 var _leather := _paint(Color("3a2618"), 0.65)
 var _boots := _paint(Color("191412"), 0.7)
 var _hands := _paint(Color("8e7466"), 0.65)
@@ -105,7 +103,7 @@ func _build_legs(hip_y: float) -> void:
 		_part(_hips, _faded, Vector3(x, 0.08 - length * 0.85, 0.405), Vector3(0.04, length * 0.3, 0.012))
 
 
-## Scale armour under a purple tabard and cowl, a black cloak behind, crossed straps and belt.
+## Scale armour under a purple tabard, the cloak over it all, and a belt.
 func _build_torso() -> void:
 	_part(_torso, _scale_mail, Vector3(0, 0.15, 0), Vector3(0.36, 0.26, 0.24))
 	_part(_torso, _scale_mail, Vector3(0, 0.38, 0), Vector3(0.42, 0.24, 0.26))
@@ -120,26 +118,53 @@ func _build_torso() -> void:
 	# The tabard, front and back, narrower than the chest so the scales show either side.
 	for face: int in [-1, 1]:
 		_part(_torso, _tabard, Vector3(0, 0.28, face * 0.137), Vector3(0.24, 0.5, 0.014))
-	# Straps crossed over it from each shoulder, and the belt they run into.
-	for side: int in [-1, 1]:
-		_part(_torso, _leather, Vector3(0, 0.3, 0.148), Vector3(0.04, 0.6, 0.01), Vector3(0, 0, side * 0.62))
-	_part(_torso, _helm_dark, Vector3(0, 0.3, 0.155), Vector3(0.045, 0.045, 0.01))
+	# Years of wear on the tabard: a rent at the chest the scales show through, a frayed hole
+	# low on the left, a crude leather patch, and mud and grease down its front.
+	_part(_torso, _scale_mail, Vector3(0.045, 0.43, 0.1448), Vector3(0.05, 0.075, 0.002), Vector3(0, 0, 0.3))
+	_part(_torso, _scale_shade, Vector3(0.045, 0.43, 0.1452), Vector3(0.035, 0.008, 0.002), Vector3(0, 0, 0.3))
+	_part(_torso, _scale_mail, Vector3(-0.07, 0.14, 0.1448), Vector3(0.035, 0.03, 0.002))
+	_part(_torso, _leather, Vector3(0.06, 0.2, 0.1448), Vector3(0.06, 0.055, 0.002), Vector3(0, 0, -0.12))
+	for stain: Array in [[Vector3(-0.05, 0.31, 0.1446), Vector3(0.045, 0.03, 0.002)],
+			[Vector3(0.01, 0.1, 0.1446), Vector3(0.1, 0.04, 0.002)],
+			[Vector3(-0.02, 0.24, -0.1446), Vector3(0.08, 0.05, 0.002)]]:
+		_part(_torso, _leather, stain[0], stain[1])
+	# The belt.
 	_part(_torso, _leather, Vector3(0, 0.05, 0), Vector3(0.4, 0.06, 0.28))
 	_part(_torso, _helm_dark, Vector3(-0.07, 0.05, 0.142), Vector3(0.06, 0.05, 0.01))
 	# A dagger in its sheath, hanging at his left hip.
 	_part(_torso, _leather, Vector3(0.2, -0.01, 0.12), Vector3(0.04, 0.17, 0.025), Vector3(0, 0, 0.2))
 	_part(_torso, _helm_iron, Vector3(0.185, 0.1, 0.12), Vector3(0.07, 0.016, 0.03))
 	_part(_torso, _leather, Vector3(0.183, 0.135, 0.12), Vector3(0.022, 0.05, 0.022))
-	# The cowl gathered round the neck and draping in a fold down the chest.
-	_part(_torso, _cowl, Vector3(0, 0.575, -0.01), Vector3(0.36, 0.09, 0.3))
-	_part(_torso, _cowl, Vector3(0, 0.52, 0.06), Vector3(0.44, 0.06, 0.18))
-	_part(_torso, _cowl, Vector3(0, 0.47, 0.148), Vector3(0.18, 0.12, 0.02), Vector3(0.15, 0, 0))
-	_part(_torso, _cowl, Vector3(0, 0.405, 0.15), Vector3(0.08, 0.05, 0.018))
-	# The black cloak hanging off his shoulders down to the seat.
-	_part(_torso, _cloak, Vector3(0, 0.27, -0.155), Vector3(0.54, 0.64, 0.03))
-	_part(_torso, _cloak, Vector3(0, 0.575, -0.07), Vector3(0.52, 0.035, 0.18))
+	# The cloak, all of a piece with his hood: a mantle round the neck where the hood falls
+	# into it, hanging open down his front either side of the tabard, and long behind.
+	_part(_torso, _hood, Vector3(0, 0.575, -0.01), Vector3(0.38, 0.09, 0.31))
+	_part(_torso, _hood, Vector3(0, 0.52, 0.03), Vector3(0.5, 0.07, 0.26))
 	for side: int in [-1, 1]:
-		_part(_torso, _cloak, Vector3(side * 0.265, 0.3, -0.1), Vector3(0.025, 0.56, 0.1))
+		_part(_torso, _hood, Vector3(side * 0.18, 0.27, 0.138), Vector3(0.11, 0.58, 0.022), Vector3(0, 0, side * 0.04))
+		# Its edges turned back along the opening.
+		_part(_torso, _hood_lining, Vector3(side * 0.127, 0.27, 0.15), Vector3(0.014, 0.56, 0.006), Vector3(0, 0, side * 0.04))
+		_part(_torso, _hood, Vector3(side * 0.265, 0.3, -0.1), Vector3(0.025, 0.56, 0.1))
+	_part(_torso, _hood, Vector3(0, 0.27, -0.155), Vector3(0.56, 0.64, 0.03))
+	_part(_torso, _hood, Vector3(0, 0.575, -0.07), Vector3(0.52, 0.035, 0.18))
+	# The front hems worn to rags: uneven tatters hanging below each side of the opening.
+	var tatters := [0.07, 0.12, 0.05, 0.1, 0.08, 0.13, 0.06, 0.09]
+	for k in tatters.size():
+		var side := -1 if k < 4 else 1
+		var x := side * (0.14 + (k % 4) * 0.026)
+		var length: float = tatters[k]
+		_part(_torso, _hood, Vector3(x, -0.02 - length * 0.5, 0.138), Vector3(0.022, length, 0.018), Vector3(0, 0, (k % 3 - 1) * 0.08))
+	# A tear in the left front, the darker lining showing through, and mud dried on its hem.
+	_part(_torso, _hood_lining, Vector3(-0.2, 0.18, 0.1502), Vector3(0.022, 0.07, 0.002), Vector3(0, 0, 0.35))
+	for side: int in [-1, 1]:
+		_part(_torso, _leather, Vector3(side * 0.18, 0.02, 0.1502), Vector3(0.1, 0.04, 0.002))
+	# The cloak's skirt, down over the back and sides of his seat.
+	_part(_torso, _hood, Vector3(0, -0.16, -0.17), Vector3(0.56, 0.36, 0.03))
+	for side: int in [-1, 1]:
+		_part(_torso, _hood, Vector3(side * 0.27, -0.12, -0.03), Vector3(0.025, 0.3, 0.28))
+		# Its side hems in tatters too.
+		for k in 4:
+			var length: float = [0.08, 0.13, 0.06, 0.1][(k + (side + 1)) % 4]
+			_part(_torso, _hood, Vector3(side * 0.27, -0.27 - length * 0.5, -0.12 + k * 0.07), Vector3(0.022, length, 0.05))
 
 
 ## His head: a dark hood pulled down over an iron face guard. The hood's peak shadows the eye
@@ -168,6 +193,10 @@ func _build_helm() -> void:
 		_part(_head, _hood, Vector3(side * 0.14, 0.12, 0.0), Vector3(0.035, 0.34, 0.28), Vector3(0, 0, side * 0.1))
 		# The hood's edge turned back either side of the face.
 		_part(_head, _hood_lining, Vector3(side * 0.12, 0.13, 0.142), Vector3(0.014, 0.24, 0.012), Vector3(0, 0, side * 0.1))
+	# The peak's edge frayed into uneven tongues, and a moth hole in the left side.
+	for tongue: Vector3 in [Vector3(-0.085, 0.022, 0.05), Vector3(0.005, 0.014, 0.03), Vector3(0.07, 0.03, 0.04)]:
+		_part(_head, _hood, Vector3(tongue.x, 0.215 - tongue.y * 0.5, 0.195), Vector3(tongue.z, tongue.y, 0.012), Vector3(0.2, 0, tongue.x))
+	_part(_head, _void, Vector3(-0.16, 0.06, 0.03), Vector3(0.004, 0.03, 0.025), Vector3(0, 0, -0.1))
 	_part(_head, _hood, Vector3(0, 0.12, -0.152), Vector3(0.27, 0.34, 0.035))
 	# Its point, fallen back down the nape.
 	_part(_head, _hood, Vector3(0, 0.24, -0.18), Vector3(0.1, 0.1, 0.14), Vector3(-0.7, 0, 0))
@@ -178,8 +207,9 @@ func _build_helm() -> void:
 func _build_arms() -> void:
 	for side: int in [1, -1]:
 		var shoulder := _pivot(_torso, Vector3(side * 0.265, 0.5, 0))
-		_part(shoulder, _scale_mail, Vector3(0, -0.005, 0), Vector3(0.14, 0.08, 0.15))
-		_part(shoulder, _scale_shade, Vector3(0, -0.05, 0), Vector3(0.145, 0.012, 0.155))
+		# The cloak over the shoulder, falling over the top of the arm.
+		_part(shoulder, _hood, Vector3(0, -0.02, 0), Vector3(0.16, 0.1, 0.18))
+		_part(shoulder, _hood, Vector3(side * 0.07, -0.1, 0), Vector3(0.025, 0.16, 0.17))
 		_part(shoulder, _scale_mail, Vector3(0, -0.13, 0), Vector3(0.11, 0.18, 0.12))
 		_part(shoulder, _sleeve, Vector3(0, -0.25, 0), Vector3(0.105, 0.08, 0.115))
 		var elbow := _pivot(shoulder, Vector3(0, -0.28, 0))

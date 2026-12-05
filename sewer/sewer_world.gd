@@ -25,21 +25,23 @@ const TABLE_AT := Vector2(0.25, -10.95)
 const NEAR_Z := -9.6
 const SEAT_HEIGHT := 0.46
 const ARCH_HALF := 0.62
+## The lane's surface as y = x + y * z (ground_at below the brow at z 6), for the stone's shade.
+const GROUND_PLANE := Vector2(-0.27, 0.045)
 const SPRING := 1.55
 
 var _stone := _ashlar({"stone_color": Color("8a8676"), "stone_color_b": Color("6e6c60"),
 	"mortar_color": Color("4a4a40"), "moss_color": Color("4a5a24"), "moss": 0.66, "damp_line": 0.0,
-	"block_size": Vector2(0.7, 0.36), "streaks": 1.0, "grime": 0.9, "cracks": 0.6, "lichen": 0.5})
+	"block_size": Vector2(0.7, 0.36), "streaks": 1.0, "grime": 0.9, "cracks": 0.6, "lichen": 0.5, "floor_shade": 0.72, "shade_height": 2.6, "ground_plane": GROUND_PLANE})
 var _dressed := _ashlar({"stone_color": Color("9a9686"), "stone_color_b": Color("807e70"),
 	"mortar_color": Color("55554a"), "moss_color": Color("566a2a"), "moss": 0.55, "damp_line": -0.2,
-	"block_size": Vector2(1.0, 0.5), "streaks": 0.9, "grime": 0.9, "cracks": 0.6, "lichen": 0.5})
+	"block_size": Vector2(1.0, 0.5), "streaks": 0.9, "grime": 0.9, "cracks": 0.6, "lichen": 0.5, "floor_shade": 0.72, "shade_height": 2.6, "ground_plane": GROUND_PLANE})
 ## The arch's stones: the dressed stone's look, but too big a block for joints to cross them.
 var _voussoir := _ashlar({"stone_color": Color("9a9686"), "stone_color_b": Color("8a8676"),
 	"mortar_color": Color("55554a"), "moss_color": Color("566a2a"), "moss": 0.45, "damp_line": -1.0,
-	"block_size": Vector2(9.0, 9.0), "streaks": 0.9, "grime": 0.9, "lichen": 0.5})
+	"block_size": Vector2(9.0, 9.0), "streaks": 0.9, "grime": 0.9, "lichen": 0.5, "floor_shade": 0.72, "shade_height": 2.6, "ground_plane": GROUND_PLANE})
 var _cobbles := _ashlar({"stone_color": Color("7a7468"), "stone_color_b": Color("5a564c"),
 	"mortar_color": Color("3a382e"), "moss_color": Color("4a5a24"), "moss": 0.35,
-	"block_size": Vector2(0.22, 0.17), "joint": 0.025, "streaks": 0.0})
+	"block_size": Vector2(0.22, 0.17), "joint": 0.025, "streaks": 0.0, "floor_shade": 0.72, "shade_height": 2.6, "ground_plane": GROUND_PLANE})
 var _leafy := _leaf_texture()
 var _bank := _greenery(Color("3a4a22"), 0.45)
 var _leaves := _greenery(Color("4a7a26"), 1.0)

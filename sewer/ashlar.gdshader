@@ -27,6 +27,12 @@ uniform float grime = 0.0;
 uniform float cracks = 0.0;
 uniform float lichen = 0.0;
 uniform vec4 lichen_color : source_color = vec4(0.62, 0.64, 0.5, 1.0);
+// Down in a cutting the light falls off toward the floor: the stone darkens by up to floor_shade
+// at the ground, fading out shade_height above it. The ground is the plane y = x + y * z of
+// ground_plane (the lane's slope); off when floor_shade is 0.
+uniform float floor_shade = 0.0;
+uniform float shade_height = 2.0;
+uniform vec2 ground_plane = vec2(0.0, 0.0);
 
 varying vec3 world_at;
 varying vec3 world_normal;
@@ -101,6 +107,11 @@ void fragment() {
 		float where = in_joint * 0.5 + (top ? 0.55 : 0.0) + (1.0 - smoothstep(damp_line - 0.2, damp_line + 0.6, world_at.y)) * 0.6;
 		float cover = smoothstep(1.0 - moss, 1.15 - moss, growth * where + growth * 0.25);
 		color = mix(color, moss_color.rgb * (0.7 + 0.45 * chip + 0.2 * alley_noise(p * 60.0)), cover);
+	}
+	if (floor_shade > 0.0) {
+		float above = world_at.y - (ground_plane.x + ground_plane.y * world_at.z);
+		float low = 1.0 - smoothstep(0.0, shade_height, above);
+		color *= 1.0 - floor_shade * low * low;
 	}
 	ALBEDO = color;
 	ROUGHNESS = 0.9;
