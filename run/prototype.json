@@ -56,6 +56,24 @@
               "squares": ["a4", "b4", "c4", "d4", "e4", "f4"] } } }
         ]
       }
+    },
+    {
+      "id": "sewer",
+      "name": "The Sewer",
+      "kind": "sewer",
+      "x": 3,
+      "y": 2,
+      "parameters": {
+        "width": 6, "height": 6,
+        "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
+        "enemy": { "pieceValue": 8, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"],
+                   "startingAbilities": ["infected"], "randomStartingAbilityCarrier": true },
+        "ai": {
+          "id": "bartender", "name": "Bartender",
+          "maxDepth": 2, "nodeBudget": 60000, "timeBudgetMs": 0,
+          "quiescenceDepth": 4, "choiceMargin": 60, "rootNoise": 30, "blunderChance": 0.05
+        }
+      }
     }
   ]
 }

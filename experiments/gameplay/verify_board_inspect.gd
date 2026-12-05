@@ -8,17 +8,17 @@ func _init() -> void:
 
 
 func _go() -> void:
-	create_timer(90.0).timeout.connect(func() -> void: quit(1))
+	create_timer(150.0).timeout.connect(func() -> void: quit(1))
 	root.size = Vector2i(1600, 900)
 	var paths := ["res://gutter/Gutter.tscn", "res://inn/Inn.tscn",
-		"res://experiments/gameplay/InheritedEncounter.tscn"]
+		"res://experiments/gameplay/InheritedEncounter.tscn", "res://sewer/Sewer.tscn"]
 	for i in paths.size():
 		await _verify(paths[i], i != 1)
 		# GDScript assertions abort their coroutine, not the caller: never report a false PASS.
 		if _verified != i + 1:
 			quit(1)
 			return
-	print("PASS: inherited encounter, gutter and inn: input, HUD, inspect mode and choreography")
+	print("PASS: inherited encounter, gutter, inn and sewer: input, HUD, inspect mode and choreography")
 	quit()
 
 

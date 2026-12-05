@@ -10,8 +10,9 @@ Roguelike chess, ported from the TypeScript/Electron prototype to Godot 4.7 (.NE
 | `tests/RogueChess.Engine.Tests/` | xUnit tests for the engine. |
 | `src/RogueChess.Runs/` | Pure C# run state, encounter handlers, deterministic commands/replay, snapshots and persistence. |
 | `tests/RogueChess.Runs.Tests/` | Run/replay, undo, inventory extension, and persistence tests. |
-| `run/` | Run host, placeholder overworld, and fixture configuration. The other encounters (the five walk-in places and the street battle) are proofs of concept on the `nathan-encounters` branch. |
+| `run/` | Run host, placeholder overworld, and fixture configuration. The other encounters (four walk-in places and the street battle) are proofs of concept on the `nathan-encounters` branch. |
 | `inn/` | The bartender encounter, backed by the run session. |
+| `sewer/` | The sewer: a shady guard plays you on a waterlogged board before an old sewer gate, his army carrying the Infected. Rebuilt from the `nathan-encounters` walk-in place to the 3D performance strategy. |
 | `gutter/` | The gutter game: two street urchins on a battered board, and a passerby's coin on its centre rank (a king that starts its turn on it wins). Backed by the run session through `inn/InnMatch.cs`. |
 | `menu/` | Real-time Victorian alley with a 3D, lamplit menu sign and display settings. |
 | `sandbox/` | Interactive debug sandbox: load scenarios, play both sides, edit positions, read the resolution trace. |
@@ -36,7 +37,7 @@ dotnet build GodotChess.csproj
 
 Open the project in Godot .NET and press F5. **Play → New run** opens the placeholder overworld. Move like a king; enter **The inn at c2** to play the bartender. The inn keeps its entrance sequence. Main-menu **Settings** provides Fullscreen and a saved master-volume slider (drag it or use Left/Right; 0% mutes).
 
-In the inn and gutter, **hold middle mouse and drag** to enter inspect mode: the board lifts,
+In the inn, gutter and sewer, **hold middle mouse and drag** to enter inspect mode: the board lifts,
 the surroundings dim and stop casting shadows, and the camera stays fixed. Release to return;
 Esc exits inspection first. Inspect mode blocks moves but does not pause the match clock.
 Hold the inspected board still for 1.5 seconds after it settles (or after your last drag) for a

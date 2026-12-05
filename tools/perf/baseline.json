@@ -52,5 +52,19 @@
     "video_mb": 165,
     "viewports_3d": 1,
     "worst_open_frame_ms": 205
+  },
+  "res://sewer/Sewer.tscn": {
+    "distinct_shaders": 8,
+    "draw_calls": 209,
+    "geometry_instances": 122,
+    "lights": 3,
+    "materials": 55,
+    "primitives": 171190,
+    "processing_nodes": 20,
+    "shadow_ratio": 0.52,
+    "shadowed_lights": 1,
+    "texture_mb": 84,
+    "video_mb": 110,
+    "viewports_3d": 1
   }
 }

@@ -175,9 +175,9 @@ Every change that touches a 3D scene, asset, shader, light or VFX:
 3. **Ratchets improvements.** When figures improve, rerun with `--ratchet` and commit the
    lowered `baseline.json` with the change, so the gain can't be lost later.
 4. **New scenes meet the targets from the start.** Check with `--strict`. That includes the
-   proof-of-concept encounters on the `nathan-encounters` branch (the five places and the
-   street battle): one comes to main only once it has been rebuilt to this strategy and passes
-   `--strict`.
+   proof-of-concept encounters on the `nathan-encounters` branch (the places and the street
+   battle): one comes to main only once it has been rebuilt to this strategy and passes
+   `--strict`. The sewer (`sewer/`) was the first back.
 5. Puts the figures that changed in the commit message.
 6. For a visual change, includes a play-view still before and after, to show the look held.
 
