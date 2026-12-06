@@ -291,7 +291,7 @@ func _build_shop() -> void:
 
 
 ## The guard's table: the round table on the pavement before the gate, two stools, his halberd
-## leaning on the buttress, a pitcher and cups, and a crate.
+## leaning on the buttress, and a crate.
 func _build_table() -> void:
 	_place_prop(ROUND_TABLE, Vector3(TABLE_AT.x, GROUND, TABLE_AT.y), TABLE_HEIGHT, 0.3)
 	_no_shadow(_place_prop(STOOL, guard_seat(), SEAT_HEIGHT, 0.2))
@@ -303,8 +303,4 @@ func _build_table() -> void:
 	_box(_iron, head + Vector3(0, 0.15, 0), Vector3(0.03, 0.4, 0.04), lean)
 	_box(_iron, head + Vector3(0.14, 0.0, 0), Vector3(0.24, 0.22, 0.02), lean)
 	_box(_iron, head + Vector3(-0.1, 0.02, 0), Vector3(0.14, 0.05, 0.02), lean)
-	var pewter := _paint(Color("7a7874"), 0.35, 0.7)
-	var surface := board_at()
-	_cylinder(self, surface + Vector3(-0.3, 0.06, -0.3), 0.035, 0.028, 0.12, pewter)
-	_cylinder(self, surface + Vector3(0.31, 0.03, -0.3), 0.022, 0.022, 0.06, pewter)
 	_no_shadow(_place_prop(CRATE, Vector3(TABLE_AT.x + 1.1, GROUND, TABLE_AT.y + 0.1), 0.45, 0.4))
