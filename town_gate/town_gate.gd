@@ -26,6 +26,8 @@ func _build_encounter() -> void:
 	_guard = GateGuard.new()
 	_world.add_child(_guard)
 	_guard.position = TownGateWorld.guard_seat()
+	_guard.rest_arm = TownGateWorld.GUARD_REST_ARM
+	_guard.rest_wrist = TownGateWorld.GUARD_REST_WRIST
 	_guard.build(TownGateWorld.SEAT_HEIGHT)
 	_guard.set_reduced_motion(_reduced_motion)
 	_board = ChessSet.new()

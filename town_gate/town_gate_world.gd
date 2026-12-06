@@ -41,6 +41,10 @@ const TABLE_AT := Vector2(4.6, -10.6)
 const TABLE_HEIGHT := 0.74
 const GROUND := 0.06
 const SEAT_HEIGHT := 0.46
+## The guard's arms at rest (shoulder and elbow pitch, then wrist), so his hands lie on this
+## table's top: higher than the sewer's crate, where his default pose rests them.
+const GUARD_REST_ARM := Vector2(-0.94, -0.85)
+const GUARD_REST_WRIST := 0.18
 const SHOP_FACE := 7.0
 
 var _sandstone := _ashlar({"stone_color": Color("9a4c36"), "stone_color_b": Color("7a3826"),

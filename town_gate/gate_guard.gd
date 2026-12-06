@@ -44,6 +44,10 @@ var _reach_point := Vector3.ZERO
 var _parts := {}
 
 const REST_ARM := Vector2(-0.55, -0.95)
+## His arms at rest: shoulder and elbow pitch (REST_ARM by default, his hands on a crate as low as
+## the sewer's), and the wrist's. Set before build() for a table of another height.
+var rest_arm := REST_ARM
+var rest_wrist := 0.0
 
 
 func build(seat_height: float) -> void:
@@ -279,14 +283,14 @@ func _animate() -> void:
 	_head.rotation = Vector3(aim.y + 0.35 * _nod, aim.x, 0.0)
 	for side in 2:
 		var shoulder := _shoulders[side]
-		var rest := Quaternion(Basis.from_euler(Vector3(REST_ARM.x, 0, (0.12 if side == 0 else -0.12))))
+		var rest := Quaternion(Basis.from_euler(Vector3(rest_arm.x, 0, (0.12 if side == 0 else -0.12))))
 		if side == 0 and _reach > 0.0:
 			# Hang the arm straight from the shoulder toward the piece.
 			var toward: Vector3 = (shoulder.get_parent() as Node3D).global_basis.inverse() * (_reach_point - shoulder.global_position)
 			shoulder.quaternion = rest.slerp(Quaternion(Vector3.DOWN, toward.normalized()), _reach)
-			_elbows[side].rotation.x = lerpf(REST_ARM.y, -0.12, _reach)
+			_elbows[side].rotation.x = lerpf(rest_arm.y, -0.12, _reach)
 			# The wrist lifts so the fingers point at the piece.
-			_wrists[side].rotation.x = -0.7 * _reach
+			_wrists[side].rotation.x = lerpf(rest_wrist, -0.7, _reach)
 		else:
 			# Now and then a hand comes up to rub his chin through the cage.
 			var chin := 0.0
@@ -294,5 +298,5 @@ func _animate() -> void:
 				var into := fposmod(t + _phase * 2.0, 9.0)
 				chin = (sin(into / 2.6 * PI) if into < 2.6 else 0.0) * (1.0 - _look)
 			shoulder.quaternion = rest.slerp(Quaternion(Basis.from_euler(Vector3(-0.75, 0.35, -0.1))), chin)
-			_elbows[side].rotation.x = lerpf(REST_ARM.y, -2.2, chin)
-			_wrists[side].rotation.x = 0.0
+			_elbows[side].rotation.x = lerpf(rest_arm.y, -2.2, chin)
+			_wrists[side].rotation.x = lerpf(rest_wrist, 0.0, chin)
