@@ -177,7 +177,7 @@ Every change that touches a 3D scene, asset, shader, light or VFX:
 4. **New scenes meet the targets from the start.** Check with `--strict`. That includes the
    proof-of-concept encounters on the `nathan-encounters` branch (the places and the street
    battle): one comes to main only once it has been rebuilt to this strategy and passes
-   `--strict`. The sewer (`sewer/`) was the first back.
+   `--strict`. The sewer (`sewer/`) was the first back, then the town gate (`town_gate/`).
 5. Puts the figures that changed in the commit message.
 6. For a visual change, includes a play-view still before and after, to show the look held.
 

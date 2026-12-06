@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8dthn4t80x4w"
-path="res://.godot/imported/brick.jpg-6e04c5755c54c883a65c3f440c20b7ca.ctex"
+path.s3tc="res://.godot/imported/brick.jpg-6e04c5755c54c883a65c3f440c20b7ca.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://menu/props/brick.jpg"
-dest_files=["res://.godot/imported/brick.jpg-6e04c5755c54c883a65c3f440c20b7ca.ctex"]
+dest_files=["res://.godot/imported/brick.jpg-6e04c5755c54c883a65c3f440c20b7ca.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -37,4 +38,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

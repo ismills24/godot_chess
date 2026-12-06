@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PNG stills of every visual asset and scene into the user's demos folder (CLAUDE.md, section Demos):
-# the piece styles, the HD piece set, the wood set and board, the shop containers, the inn's, the gutter's and the sewer's play views,
+# the piece styles, the HD piece set, the wood set and board, the shop containers, the inn's, the gutter's, the sewer's and the town gate's play views,
 # and the main menu. Run: tools/demos/render_stills.sh
 # Needs git config godotchess.demosDir and godotchess.godot. The Godot window must stay visible.
 set -euo pipefail
@@ -28,8 +28,8 @@ for scene in experiments/wood_set/WoodSetPreview experiments/wood_set/WoodBoardP
   run --script res://tools/demos/capture_scene.gd -- "res://$scene.tscn" "$(win "$demos/assets/$name.png")"
 done
 
-# The places' play views (seated at the board, no intro): the inn, the gutter and the sewer.
-for scene in inn/Inn gutter/Gutter sewer/Sewer; do
+# The places' play views (seated at the board, no intro): the inn, the gutter, the sewer and the town gate.
+for scene in inn/Inn gutter/Gutter sewer/Sewer town_gate/TownGate; do
   name=$(basename "$scene" | sed -E 's/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z')
   run --script res://experiments/board/capture_play.gd -- "res://$scene.tscn" "$(win "$demos/scenes/$name.png")"
 done

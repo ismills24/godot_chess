@@ -12,7 +12,7 @@
     "processing_nodes": 19,
     "shadow_ratio": 0.0,
     "shadowed_lights": 1,
-    "texture_mb": 96,
+    "texture_mb": 83,
     "video_mb": 109,
     "viewports_3d": 1,
     "worst_open_frame_ms": 93
@@ -37,19 +37,19 @@
   },
   "res://menu/MainMenu.tscn": {
     "distinct_shaders": 19,
-    "draw_calls": 517,
+    "draw_calls": 429,
     "geometry_instances": 171,
     "gpu_ms": 0.48,
     "lights": 10,
     "materials": 76,
     "open_ms": 1773,
     "p99_frame_ms": 8.49,
-    "primitives": 318271,
+    "primitives": 226622,
     "processing_nodes": 2,
-    "shadow_ratio": 1.96,
+    "shadow_ratio": 1.1,
     "shadowed_lights": 2,
-    "texture_mb": 151,
-    "video_mb": 165,
+    "texture_mb": 112,
+    "video_mb": 140,
     "viewports_3d": 1,
     "worst_open_frame_ms": 205
   },
@@ -65,6 +65,20 @@
     "shadowed_lights": 1,
     "texture_mb": 84,
     "video_mb": 110,
+    "viewports_3d": 1
+  },
+  "res://town_gate/TownGate.tscn": {
+    "distinct_shaders": 8,
+    "draw_calls": 192,
+    "geometry_instances": 122,
+    "lights": 2,
+    "materials": 56,
+    "primitives": 93635,
+    "processing_nodes": 18,
+    "shadow_ratio": 0.93,
+    "shadowed_lights": 1,
+    "texture_mb": 95,
+    "video_mb": 121,
     "viewports_3d": 1
   }
 }

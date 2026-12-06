@@ -102,7 +102,7 @@ Override only the hooks you need:
 Do not duplicate `_ready`, board input, HUD construction, match signal wiring or inspector
 setup in each encounter. The base owns them. Future inspect-only overlays can connect to
 `_inspect.inspection_started` and `_inspect.inspection_ended`; inspection itself does not pause
-the run clock. Intros and opponent animations remain in `inn/inn.gd`, `gutter/gutter.gd` and `sewer/sewer.gd`.
+the run clock. Intros and opponent animations remain in `inn/inn.gd`, `gutter/gutter.gd`, `sewer/sewer.gd` and `town_gate/town_gate.gd`.
 
 The shared inspector also owns idle hints: after 1.5 seconds without dragging, it wobbles the
 piece returned by `InnMatch.HintSquare()` in a gentle loop with a 0.8-second rest between wobbles. The match adapter searches a cloned
