@@ -277,7 +277,8 @@ func _click(square: int) -> void:
 	if square >= 0 and square != _chosen and _match.IsMine(square):
 		_chosen = square
 		_reach = Array(_match.Targets(square))
-		_threat = _reach.filter(func(to: int) -> bool: return _match.IsCapture(square, to))
+		# Captures and trapped allies it can free (it stays put) both get the ring.
+		_threat = _reach.filter(func(to: int) -> bool: return _match.IsCapture(square, to) or _match.IsFree(square, to))
 	else:
 		_chosen = -1
 	_refresh_marks()

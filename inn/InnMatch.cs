@@ -264,6 +264,8 @@ public partial class InnMatch : Node
     public int[] Targets(int square) => IsMine(square)
         ? Legal().Where(m => m.From == square).Select(m => m.To).Distinct().ToArray() : Array.Empty<int>();
     public bool IsCapture(int from, int to) => Legal().Any(m => m.From == from && m.To == to && m.IsCapture);
+    /// <summary>Whether <paramref name="from"/> can free the trapped ally on <paramref name="to"/> (it stays put).</summary>
+    public bool IsFree(int from, int to) => Legal().Any(m => m.From == from && m.To == to && m.Is(MoveFlags.Free));
     /// <summary>Moves played so far (0: the opening position, as the encounter set it up).</summary>
     public int Ply => _state.Ply;
     /// <summary>The coin's square (the street urchins' stake, tile "coin"), or -1 while there's none on the board.</summary>
@@ -289,8 +291,9 @@ public partial class InnMatch : Node
     }
     public bool TryMove(int from, int to)
     {
-        if (!IsMine(from) || !Legal().Any(m => m.From == from && m.To == to)) return false;
-        return Submit(RunCommand.Create("battle.move", new BattleMove(from, to), _encounterId));
+        if (!IsMine(from) || Legal().Where(m => m.From == from && m.To == to).Select(m => (Move?)m).FirstOrDefault() is not { } move)
+            return false;
+        return Submit(RunCommand.Create("battle.move", new BattleMove(from, to, Free: move.Is(MoveFlags.Free)), _encounterId));
     }
     public bool Undo() => CanUndo() && Submit(RunCommand.Create("battle.undo", new { }, _encounterId));
     public bool Leave()
@@ -366,7 +369,7 @@ public partial class InnMatch : Node
         {
             var agent = new AgentFactory().Create(AgentProfile.Novice with { TimeBudgetMs = 0, NodeBudget = 2000 });
             if (agent.Decide(_state.Clone()).Move is { } move)
-                Submit(RunCommand.Create("battle.move", new BattleMove(move.From, move.To, move.Promotion), _encounterId));
+                Submit(RunCommand.Create("battle.move", new BattleMove(move.From, move.To, move.Promotion, move.Is(MoveFlags.Free)), _encounterId));
         }
         UpdateHint();
     }

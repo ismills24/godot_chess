@@ -21,6 +21,7 @@ public static class ContentLibrary
             .AddAbility(PhantomAbility.Instance, "Phantom")
             .AddAbility(PredatorAbility.Instance, "Predator")
             .AddAbility(FrozenAbility.Instance, "Frozen")
+            .AddAbility(TrappedAbility.Instance, "Trapped")
             .AddAbility(OnFireAbility.Instance, "OnFire")
             .AddAbility(CasterAbility.FireMage, "FireMage")
             .AddAbility(CasterAbility.FreezeMage, "FreezeMage")

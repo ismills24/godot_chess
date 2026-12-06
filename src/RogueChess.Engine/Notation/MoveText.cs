@@ -22,7 +22,8 @@ public static class MoveText
     }
 
     /// <summary>
-    /// "e2e4", "e7e8q"; an ability action names its ability ("c1e3@fire-mage", "a1a4@marksman"); a consumable use
+    /// "e2e4", "e7e8q"; an ability action names its ability ("c1e3@fire-mage", "a1a4@marksman"); freeing a
+    /// trapped ally is "a3c3@free"; a consumable use
     /// is "use:fortify-potion@a3" (or "use:extra-turn-potion" untargeted).
     /// </summary>
     public static string Format(GameState s, Move m)
@@ -37,6 +38,9 @@ public static class MoveText
         // Ability actions name their ability, so they differ from the plain move to the same square ("a1a4@marksman").
         if (m.Is(MoveFlags.Ability) && s.PieceAt(m.From) is { } p && m.Aux >= 0 && m.Aux < p.Abilities.Count)
             text += "@" + p.Abilities[m.Aux].Def.Id;
+        // Freeing an ally (Trapped) names itself, so it differs from a capture of the same ally ("a3c3@free").
+        else if (m.Is(MoveFlags.Free))
+            text += "@free";
         return text;
     }
 

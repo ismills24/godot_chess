@@ -194,6 +194,24 @@ private PredatorAbility() : base("predator", "Predator", value: 3, varCount: 1) 
 
 Deltas from several sources in one wave add up. Variables are hashed and undone automatically. Override `InitialVars()` for starting values (e.g. charges).
 
+## Recipe 5a: a status an ally can free (Trapped)
+
+Some statuses are cleared by a friend rather than by time. Override `FreedByAlly` to return true, and any
+ally whose normal capture reaches the carrier (its movements' `Attacks`, so pawns use their diagonals and
+blocked lines don't count) is offered a `MoveFlags.Free` move onto it, written `a3c3@free`. Nothing moves:
+every `FreedByAlly` status on the carrier is removed with cause `Causes.Freed`, sourced to the rescuer, and
+the turn passes. Enemies capture the carrier as usual. `TrappedAbility` ("trapped") is the first one:
+
+```csharp
+private TrappedAbility() : base("trapped", "Trapped", value: -3) { }
+public override bool Immobilizes(AbilityInstance self) => true; // no moves, captures or threats
+public override bool FreedByAlly => true;                       // never wears off by itself
+```
+
+A buff can opt in the same way, if a friend should be able to strip it. In a run, `BattleMove.Free` picks the
+freeing move when the same from/to is also a capture (a Cannibal next to a trapped ally); it's left out of the
+JSON when false. The encounter scenes ring a freeable ally like a capture target, and clicking it frees it.
+
 ## Recipe 5b: a disease
 
 A disease is a contagious status: a `DiseaseAbility` with a spread rule, a list of effects and an optional cure. No subclass needed; build one and register it in `ContentLibrary` (the built-ins are `Plague`, `Rot` and `Miasma`):

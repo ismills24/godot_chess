@@ -115,6 +115,13 @@ public static class DemoScenarios
             new DemoStep[] { new("c2c4@freeze-mage", "The bishop freezes c4."), new("e5c4", "The knight walks onto the ice and freezes."),
                 new("show:c4", "Frozen: it has no moves for 3 turns.", 1.2) }),
 
+        new("trapped", "abilities", "Trapped", "A trapped piece can't move or capture until a friendly piece frees it: the friend \"captures\" it, stays where it is, and the trap breaks. Freeing costs the turn.",
+            "5k/p5/6/6/2N3/R4K w - - 0 1", Grant(("a1", TrappedAbility.Instance)),
+            new DemoStep[] { new("show:a1", "Trapped: the rook has no moves.", 1.0),
+                new("c2a1@free", "The knight \"captures\" its own rook to free it, and stays put."),
+                new("f6e6", ""),
+                new("a1a5", "Free again: the rook takes the pawn.", 1.2) }),
+
         new("wall-placement", "abilities", "Wall Placement", "Instead of moving, raises a wall on a square within 2.",
             "5k/6/r5/6/6/1R3K w - - 0 1", Grant(("b1", CasterAbility.WallPlacement)),
             new DemoStep[] { new("b1a2@wall-placement", "The rook raises a wall on a2."), new("show:a4", "The black rook's slide now stops at the wall.", 1.2) }),

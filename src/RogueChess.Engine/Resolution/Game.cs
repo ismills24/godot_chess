@@ -189,6 +189,16 @@ public static class Game
 
         var source = SourceRef.ForPiece(mover, -1, mover.Square);
 
+        if (m.Is(MoveFlags.Free))
+        {
+            // Freeing an ally: nothing moves, its freeable statuses come off. No status left: rejected (empty).
+            if (s.PieceAt(m.To) is not { } ally || ally.Side != mover.Side || ally == mover) return;
+            foreach (var ability in ally.Abilities)
+                if (ability.Def.FreedByAlly)
+                    into.Add(Proposal.RemoveAbility(ally, ability.Def, Causes.Freed) with { Source = source });
+            return;
+        }
+
         if (m.Is(MoveFlags.EnPassant))
         {
             if (s.PieceAt(m.Aux) is { } victim) into.Add(Proposal.Destroy(victim, Causes.EnPassant) with { Source = source });

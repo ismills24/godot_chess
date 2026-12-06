@@ -138,6 +138,7 @@ public sealed class BattleHandler : IEncounterHandler
                 var legal = new List<Move>();
                 MoveGenerator.GenerateLegal(board, legal);
                 var candidates = legal.Where(m => m.From == requested.From && m.To == requested.To
+                    && m.Is(MoveFlags.Free) == requested.Free
                     && (requested.Promotion < 0 || m.Promotion == requested.Promotion)).ToList();
                 if (candidates.Count == 0) throw new CommandRejectedException("That move is not legal.");
                 battle.UndoPositions.Add(board.Capture());

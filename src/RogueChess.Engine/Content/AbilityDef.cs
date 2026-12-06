@@ -47,6 +47,13 @@ public abstract class AbilityDef : Behavior
     public virtual bool Immobilizes(AbilityInstance self) => false;
 
     /// <summary>
+    /// True for a status a friendly piece can clear by "capturing" its carrier (Trapped). Any ally whose normal
+    /// capture reaches the carrier is offered a <see cref="MoveFlags.Free"/> move onto it: the ally stays where
+    /// it is and every such status comes off the carrier. It costs the turn.
+    /// </summary>
+    public virtual bool FreedByAlly => false;
+
+    /// <summary>
     /// Turn an action this ability generated (a <see cref="MoveFlags.Ability"/> move whose <c>Aux</c> is this
     /// ability's index) into the action's wave-0 proposals. The engine stamps this ability as their source.
     /// Proposing nothing rejects the action.

@@ -31,6 +31,9 @@ public static class Causes
     /// <summary>A caster ability's tile placement (FireMage, FreezeMage, WallPlacement).</summary>
     public const string Cast = "cast";
 
+    /// <summary>An ally freed a piece from a status (Trapped) by "capturing" it (<see cref="Core.MoveFlags.Free"/>).</summary>
+    public const string Freed = "freed";
+
     /// <summary>A timed tile (<see cref="Core.Tile.IsTimed"/>) running out and turning back into floor.</summary>
     public const string TileExpired = "tile-expired";
 

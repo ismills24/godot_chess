@@ -39,6 +39,13 @@ public enum MoveFlags : ushort
     /// (king, pawn) and slides are not jumps. Slippery tiles only react to moves that aren't jumps.
     /// </summary>
     Jump = 256,
+
+    /// <summary>
+    /// Free an ally: <c>From</c> is a piece whose normal capture reaches the ally on <c>To</c>, which carries a
+    /// status a friend can clear (<see cref="Content.AbilityDef.FreedByAlly"/>, e.g. Trapped). Nothing moves; the
+    /// statuses come off the ally. Written "a3c3@free".
+    /// </summary>
+    Free = 512,
 }
 
 /// <summary>

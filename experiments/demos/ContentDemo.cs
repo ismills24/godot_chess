@@ -206,6 +206,12 @@ public partial class ContentDemo : Node3D
                     Spores(from.Position, to.Position, DiseaseColor(f.Ability));
                     busy = Math.Max(busy, 0.7);
                     break;
+                case FactKinds.PieceChanged when !f.Added && f.Cause == Causes.Freed
+                                                 && f.Source.Piece is { } rescuer && _pieces.TryGetValue(rescuer.Id, out var friend):
+                    // The ally lunges at the trapped piece and back: the cage breaks (SyncStatuses, after the wave).
+                    Bump(friend, Center(f.From));
+                    busy = Math.Max(busy, 0.6);
+                    break;
                 case FactKinds.PieceChanged when f.NewDef != null && _pieces.ContainsKey(f.Piece!.Id):
                     Evolve(f.Piece, f.NewDef, f.Cause == Causes.DiseaseDowngrade ? DiseaseColor(f.Source.Ability?.Def) : Gold);
                     busy = Math.Max(busy, 0.75);
@@ -323,13 +329,14 @@ public partial class ContentDemo : Node3D
         }));
     }
 
-    /// <summary>Frozen pieces stand in a block of ice; burning ones flicker with flames.</summary>
+    /// <summary>Frozen pieces stand in a block of ice; trapped ones in an iron cage; burning ones flicker with flames.</summary>
     private void SyncStatuses()
     {
         foreach (var p in _state.PiecesOnBoard())
         {
             if (!_pieces.TryGetValue(p.Id, out var node)) continue;
             SetStatus(node, "Ice", p.Abilities.Any(a => a.Def.Id == "frozen"), MakeIce);
+            SetStatus(node, "Trap", p.Abilities.Any(a => a.Def.Id == "trapped"), MakeCage);
             SetStatus(node, "Fire", p.Abilities.Any(a => a.Def.Id == "on-fire"), MakeFlames);
             var disease = p.Abilities.Select(a => a.Def).OfType<DiseaseAbility>().FirstOrDefault();
             SetStatus(node, "Sick", disease != null, () => MakeSickCloud(DiseaseColor(disease)));
@@ -358,6 +365,32 @@ public partial class ContentDemo : Node3D
         MaterialOverride = Translucent(Ice, 0.25f),
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
     };
+
+    /// <summary>A cage of iron bars round the piece, with a band at the top and bottom.</summary>
+    private static Node3D MakeCage()
+    {
+        var cage = new Node3D();
+        var iron = new StandardMaterial3D { AlbedoColor = new Color(0.28f, 0.27f, 0.26f), Metallic = 0.7f, Roughness = 0.45f };
+        const int bars = 8;
+        for (int i = 0; i < bars; i++)
+        {
+            float a = i * Mathf.Tau / bars;
+            cage.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.06f, 1.75f, 0.06f) },
+                Position = new Vector3(Mathf.Cos(a) * 0.46f, 0.9f, Mathf.Sin(a) * 0.46f),
+                MaterialOverride = iron,
+            });
+        }
+        foreach (float y in new[] { 0.06f, 1.75f })
+            cage.AddChild(new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.42f, OuterRadius = 0.52f, Rings = 16, RingSegments = 6 },
+                Position = new Vector3(0, y, 0),
+                MaterialOverride = iron,
+            });
+        return cage;
+    }
 
     private Node3D MakeFlames()
     {

@@ -9,11 +9,13 @@ public static class MoveGenerator
 {
     /// <summary>
     /// Append every move the side to move's pieces can make, ignoring self-check: each def's movement
-    /// primitives, then each ability's <see cref="Content.AbilityDef.ModifyMoves"/>, then castling.
+    /// primitives, then each ability's <see cref="Content.AbilityDef.ModifyMoves"/>, then freeing trapped
+    /// allies, then castling.
     /// </summary>
     public static void GeneratePseudoLegal(GameState s, List<Move> moves)
     {
         var side = s.SideToMove;
+        var freeable = FreeableAllies(s, side);
         for (int sq = 0; sq < s.Area; sq++)
         {
             var p = s.PieceAt(sq);
@@ -23,6 +25,7 @@ public static class MoveGenerator
                 movement.Generate(s, p, moves);
             foreach (var ability in p.Abilities)
                 ability.Def.ModifyMoves(s, p, ability, moves, first);
+            if (freeable != null) GenerateFrees(s, p, freeable, moves);
             if (s.Rules.Castling && p.Def.IsRoyal && p.MovesMade == 0)
                 GenerateCastling(s, p, moves);
         }
@@ -30,6 +33,49 @@ public static class MoveGenerator
     }
 
     [System.ThreadStatic] private static List<int>? _targets;
+    [System.ThreadStatic] private static List<int>? _freeable;
+
+    /// <summary>
+    /// Squares of <paramref name="side"/>'s pieces carrying a status an ally can clear, or null if there are none
+    /// (the usual case, so most positions pay one scan). The list is reused: valid until the next call.
+    /// </summary>
+    private static List<int>? FreeableAllies(GameState s, Side side)
+    {
+        List<int>? found = null;
+        for (int sq = 0; sq < s.Area; sq++)
+        {
+            if (s.PieceAt(sq) is not { } p || p.Side != side || !HasFreeable(p)) continue;
+            if (found == null)
+            {
+                found = _freeable ??= new List<int>();
+                found.Clear();
+            }
+            found.Add(sq);
+        }
+        return found;
+    }
+
+    private static bool HasFreeable(Piece p)
+    {
+        foreach (var ability in p.Abilities)
+            if (ability.Def.FreedByAlly) return true;
+        return false;
+    }
+
+    /// <summary>One <see cref="MoveFlags.Free"/> move to each freeable ally <paramref name="p"/>'s capture reaches.</summary>
+    private static void GenerateFrees(GameState s, Piece p, List<int> freeable, List<Move> moves)
+    {
+        foreach (int target in freeable)
+        {
+            if (target == p.Square) continue;
+            foreach (var movement in p.Def.Movements)
+            {
+                if (!movement.Attacks(s, p, target)) continue;
+                moves.Add(new Move(p.Square, target, MoveFlags.Free));
+                break;
+            }
+        }
+    }
 
     /// <summary>One <see cref="Move.UseConsumable"/> per useful target of each consumable the side to move holds a charge of.</summary>
     private static void GenerateConsumables(GameState s, List<Move> moves)
