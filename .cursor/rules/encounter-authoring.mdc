@@ -1,0 +1,7 @@
+---
+description: Shared encounter authoring, deterministic state, trace and replay contract
+alwaysApply: true
+---
+
+When adding or changing encounters, follow [AGENTS.md](../../AGENTS.md), including
+the reusable encounter replay/save/rollback harness and gameplay-specific assertions.

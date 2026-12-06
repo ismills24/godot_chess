@@ -53,6 +53,21 @@ available as a reference renderer; gameplay uses `BoardView3D`.
 
 ## Creating encounter scenes
 
+Follow the [encounter-authoring contract](../AGENTS.md) for simulation state, commands,
+seeded randomness and registration. New encounters use the shared run trace automatically
+when their actions go through `RunSession.Execute`.
+
+Add a test using [EncounterContractHarness](../tests/RogueChess.Runs.Tests/EncounterContractHarness.cs).
+Pass a seed, run definition, ordered `Step`s and (for custom handlers) a factory returning a
+fresh registry. A step accepts a `RunCommand` or a function of current `RunState`, an expected
+`Accepted` flag, optional `DecisionMilliseconds`, and an optional gameplay `Verify` assertion.
+Include accepted and rejected steps, then continue playing after an active encounter boundary:
+the harness checks replay, save/restore, continued play and rollback at every step, and replays
+the final trace from every earlier checkpoint. See the
+[event and battle examples](../tests/RogueChess.Runs.Tests/EncounterContractTests.cs).
+Use zero decision time for a no-op that should leave a timed run unchanged; otherwise elapsed
+time can itself be an authoritative state change. Add undo steps when supported.
+
 Create an **inherited scene** from `res://common/Encounter.tscn`. With no custom script it
 already supplies a playable board, camera, match adapter, selection/legal-move markers,
 inspect mode, HUD, Undo, clock and leave action. Save appears automatically when the parent

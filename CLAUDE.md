@@ -1,5 +1,10 @@
 # CLAUDE.md
 
+## Encounter authoring
+
+Follow the shared trace, RNG, state and replay contract in [AGENTS.md](AGENTS.md)
+when adding or changing encounters. Use its reusable encounter contract test harness.
+
 ## 3D performance
 
 Any work that adds or changes 3D (scenes, places, assets, shaders, lights, VFX) follows the
