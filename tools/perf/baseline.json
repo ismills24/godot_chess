@@ -69,16 +69,16 @@
   },
   "res://town_gate/TownGate.tscn": {
     "distinct_shaders": 8,
-    "draw_calls": 192,
-    "geometry_instances": 122,
+    "draw_calls": 204,
+    "geometry_instances": 128,
     "lights": 2,
-    "materials": 56,
-    "primitives": 93635,
-    "processing_nodes": 18,
-    "shadow_ratio": 0.93,
+    "materials": 57,
+    "primitives": 107115,
+    "processing_nodes": 20,
+    "shadow_ratio": 0.94,
     "shadowed_lights": 1,
     "texture_mb": 95,
-    "video_mb": 121,
+    "video_mb": 126,
     "viewports_3d": 1
   }
 }
