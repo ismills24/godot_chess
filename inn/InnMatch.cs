@@ -78,9 +78,8 @@ public partial class InnMatch : Node
     private static readonly BattleParameters PreviewBattle = new()
     {
         Width = 6, Height = 6,
-        // Your army: king, 4 pawns, a knight and a bishop (10 points); the bishop is a Net Thrower.
-        Player = new() { PieceValue = 10, MinimumPawns = 4, RequiredPieces = new[] { "knight", "bishop" },
-            StartingAbilities = new[] { "net-thrower" }, StartingAbilityPieces = new[] { "bishop" } },
+        // Your army: king, 4 pawns, a knight and a bishop (10 points), no abilities.
+        Player = new() { PieceValue = 10, MinimumPawns = 4, RequiredPieces = new[] { "knight", "bishop" } },
         // The bartender: no queens or rooks, one Bouncer on a knight or bishop, no other abilities.
         Enemy = new()
         {
