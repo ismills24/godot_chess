@@ -4,10 +4,10 @@ extends "res://common/scene_kit.gd"
 
 const FIRE := preload("res://menu/fire.gdshader")
 const MIST := preload("res://menu/mist.gdshader")
+## Plaster, the hearth's brick and the flagged floor are Poly Haven textures. Timber keeps its own
+## shader: its grain follows each beam, which a world-space texture can't.
+const Surfaces := preload("res://common/surfaces.gd")
 const OLD_WOOD := preload("res://inn/old_wood.gdshader")
-const OLD_PLASTER := preload("res://inn/old_plaster.gdshader")
-const OLD_BRICK := preload("res://inn/old_brick.gdshader")
-const STONE_FLOOR := preload("res://inn/stone_floor.gdshader")
 const COBWEB := preload("res://inn/cobweb.gdshader")
 const ALE_STAIN := preload("res://inn/ale_stain.gdshader")
 const HALO := preload("res://inn/halo.gdshader")
@@ -109,7 +109,8 @@ const LONG_TABLE_GAMES := {
 var _hearth_light: OmniLight3D
 var _candle_light: OmniLight3D
 var _bar_light: OmniLight3D
-var _hearth_brick: ShaderMaterial
+var _hearth_brick: StandardMaterial3D
+static var _woods := {}
 var _sparks: MultiMesh
 var _patrons: Array[Node3D] = []
 var _bar_regulars: Array[Node3D] = []
@@ -228,8 +229,7 @@ func _animate() -> void:
 
 func _build_shell() -> void:
 	# A floor of big, irregular, badly laid stones with grimy joints.
-	var flags := ShaderMaterial.new()
-	flags.shader = STONE_FLOOR
+	var flags := Surfaces.material("flagstones", Color("403a33"), 0.55)
 	_box(flags, Vector3(ROOM_MID, -0.02, -5.0), Vector3(RIGHT_WALL - LEFT_WALL + 0.25, 0.04, 12.0))
 	# Walls: soot-stained plaster with dark timber framing, up to the wall plates.
 	for wall: float in [LEFT_WALL, RIGHT_WALL]:
@@ -516,9 +516,7 @@ func _brick_face(at: Vector3, size: Vector2) -> void:
 	# The brick is laid in world space, so every face shares one material and the courses
 	# line up across the pillars and the breast.
 	if not _hearth_brick:
-		_hearth_brick = ShaderMaterial.new()
-		_hearth_brick.shader = OLD_BRICK
-		_hearth_brick.set_shader_parameter("soot_origin", Vector2(HEARTH_AT.x, 1.05))
+		_hearth_brick = Surfaces.material("hearth_brick", Color("5e3326"))
 	var face := QuadMesh.new()
 	face.size = size
 	_mesh(self, face, _hearth_brick, at)
@@ -882,9 +880,7 @@ func _strut_mesh(parent: Node3D, material: Material, from: Vector3, to: Vector3,
 func _build_chess_corner() -> void:
 	# A heavy plank table, short end hard against the left wall under the shuttered window.
 	var at := CHESS_TABLE_AT
-	var top := ShaderMaterial.new()
-	top.shader = OLD_WOOD
-	top.set_shader_parameter("wood_color", Color("4a3020"))
+	var top := _wood(Color("4a3020"))
 	for plank in 4:
 		_box(top, at + Vector3(0, -0.03, -0.3 + plank * 0.2), Vector3(1.2, 0.06, 0.195))
 	for x: int in [-1, 1]:
@@ -1315,19 +1311,20 @@ func _build_patrons() -> void:
 	_box(oilcloth, Vector3(1.89, 2.0, wall_z + 0.12), Vector3(0.15, 0.09, 0.14))
 
 
-static func _plaster_material(color: Color) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = OLD_PLASTER
-	material.set_shader_parameter("plaster_color", color)
-	material.set_shader_parameter("top", SPRING)
-	return material
+static func _plaster_material(color: Color) -> StandardMaterial3D:
+	return Surfaces.material("old_plaster", color)
 
 
+## Old, dark timber of `color`. One shared material per colour, so every beam, board and chair
+## of a colour batches together instead of each call making its own (docs/PERFORMANCE.md, section 7).
 static func _wood(color: Color) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = OLD_WOOD
-	material.set_shader_parameter("wood_color", color)
-	return material
+	var key := color.to_html()
+	if not _woods.has(key):
+		var material := ShaderMaterial.new()
+		material.shader = OLD_WOOD
+		material.set_shader_parameter("wood_color", color)
+		_woods[key] = material
+	return _woods[key]
 
 
 static func _yaw_toward(from: Vector3, to: Vector3) -> float:

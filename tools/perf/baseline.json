@@ -18,19 +18,19 @@
     "worst_open_frame_ms": 93
   },
   "res://inn/Inn.tscn": {
-    "distinct_shaders": 27,
-    "draw_calls": 771,
-    "geometry_instances": 3171,
+    "distinct_shaders": 25,
+    "draw_calls": 419,
+    "geometry_instances": 3164,
     "gpu_ms": 0.69,
     "lights": 9,
-    "materials": 754,
+    "materials": 744,
     "open_ms": 1268,
     "p99_frame_ms": 8.47,
-    "primitives": 150404,
+    "primitives": 99708,
     "processing_nodes": 236,
-    "shadow_ratio": 1.74,
+    "shadow_ratio": 0.81,
     "shadowed_lights": 1,
-    "texture_mb": 151,
+    "texture_mb": 149,
     "video_mb": 176,
     "viewports_3d": 1,
     "worst_open_frame_ms": 35
@@ -58,7 +58,7 @@
     "draw_calls": 209,
     "geometry_instances": 122,
     "lights": 3,
-    "materials": 55,
+    "materials": 53,
     "primitives": 171190,
     "processing_nodes": 20,
     "shadow_ratio": 0.52,
@@ -68,7 +68,7 @@
     "viewports_3d": 1
   },
   "res://town_gate/TownGate.tscn": {
-    "distinct_shaders": 8,
+    "distinct_shaders": 7,
     "draw_calls": 204,
     "geometry_instances": 128,
     "lights": 2,
@@ -78,7 +78,7 @@
     "shadow_ratio": 0.94,
     "shadowed_lights": 1,
     "texture_mb": 95,
-    "video_mb": 126,
+    "video_mb": 125,
     "viewports_3d": 1
   }
 }

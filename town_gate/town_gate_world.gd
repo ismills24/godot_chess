@@ -11,9 +11,8 @@ extends "res://common/scene_kit.gd"
 ## left and the roofs are never in frame, so they aren't built.
 ##
 ## Surfaces (docs/PERFORMANCE.md, section 2): the road, pavements and props come from the asset
-## pipelines (the menu alley's Poly Haven cobbles and brick, the inn's Poly Haven GLBs). The red
-## sandstone reuses the sewer's ashlar shader, the scene's one shader of its own, until the
-## Poly Haven pipeline supplies a sandstone texture.
+## pipelines: the menu alley's Poly Haven cobbles and brick, the inn's Poly Haven GLBs, and the
+## Poly Haven sandstone and plaster textures from common/surfaces.gd.
 ##
 ## Lights (one rig, section 3): the sun is the key and the only shadowed light; a soft lamp over
 ## the board is the one fill.
@@ -22,7 +21,7 @@ const ROUND_TABLE := preload("res://inn/props/round_table.glb")
 const STOOL := preload("res://inn/props/stool.glb")
 const BARREL := preload("res://inn/props/wine_barrel.glb")
 const CRATE := preload("res://inn/props/crate.glb")
-const ASHLAR := preload("res://sewer/ashlar.gdshader")
+const Surfaces := preload("res://common/surfaces.gd")
 const COBBLES := preload("res://menu/props/cobbles.jpg")
 const COBBLES_NORMAL := preload("res://menu/props/cobbles_normal.jpg")
 const BRICK := preload("res://menu/props/brick.jpg")
@@ -47,17 +46,14 @@ const GUARD_REST_ARM := Vector2(-0.94, -0.85)
 const GUARD_REST_WRIST := 0.18
 const SHOP_FACE := 7.0
 
-var _sandstone := _ashlar({"stone_color": Color("9a4c36"), "stone_color_b": Color("7a3826"),
-	"mortar_color": Color("6a4a3e"), "block_size": Vector2(0.62, 0.3), "streaks": 0.5})
-var _sandstone_dressed := _ashlar({"stone_color": Color("a85a40"), "stone_color_b": Color("8a4430"),
-	"mortar_color": Color("6a4a3e"), "block_size": Vector2(0.9, 0.3), "streaks": 0.3})
-var _kerb := _ashlar({"stone_color": Color("8a8580"), "stone_color_b": Color("77726c"),
-	"mortar_color": Color("4a4644"), "block_size": Vector2(0.9, 0.3), "streaks": 0.0})
+var _sandstone := Surfaces.material("red_sandstone", Color("8a3e2a"), 0.5)
+var _sandstone_dressed := Surfaces.material("red_sandstone", Color("994a34"), 0.4)
+var _kerb := _paint(Color("807b76"), 0.9)
 var _setts := _textured(COBBLES, COBBLES_NORMAL, null, Color("b8b0a6"), 0.35, 0.85)
 var _pavers := _textured(BRICK, null, null, Color("d8b8a4"), 0.9, 0.95)
-var _plaster_blue := _paint(Color("9cb8c2"), 0.95)
-var _plaster_cream := _paint(Color("cdbf9e"), 0.95)
-var _plaster_ochre := _paint(Color("bc8c50"), 0.95)
+var _plaster_blue := Surfaces.material("blue_plaster", Color("9cb8c2"))
+var _plaster_cream := Surfaces.material("cream_plaster", Color("cdbf9e"))
+var _plaster_ochre := Surfaces.material("ochre_plaster", Color("bc8c50"))
 var _white_wood := _paint(Color("e8e4da"), 0.6)
 var _dark_wood := _paint(Color("3a2a1e"), 0.8)
 var _black := _paint(Color("1a1816"), 0.7)
@@ -118,14 +114,6 @@ func _shade_only_the_play_set() -> void:
 	for batch in get_children():
 		if batch is MultiMeshInstance3D and batch.multimesh.mesh.material in quiet:
 			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _ashlar(params: Dictionary) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = ASHLAR
-	for key: String in params:
-		material.set_shader_parameter(key, params[key])
-	return material
 
 
 ## A pipeline texture laid in world space (triplanar), `scale` tiles per metre.

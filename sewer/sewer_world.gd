@@ -14,7 +14,9 @@ extends "res://common/scene_kit.gd"
 ## the door and a warm lamp over the board are unshadowed fills.
 
 const CRATE := preload("res://inn/props/crate.glb")
-const ASHLAR := preload("res://sewer/ashlar.gdshader")
+const Surfaces := preload("res://common/surfaces.gd")
+## The table crate's planks keep their own shader: matched by hand to the reference board, and
+## a tiling plank texture would lay its joints across each plank.
 const PLANK := preload("res://sewer/weathered_plank.gdshader")
 
 const PORTAL := -13.2
@@ -25,29 +27,19 @@ const TABLE_AT := Vector2(0.25, -10.95)
 const NEAR_Z := -9.6
 const SEAT_HEIGHT := 0.46
 const ARCH_HALF := 0.62
-## The lane's surface as y = x + y * z (ground_at below the brow at z 6), for the stone's shade.
-const GROUND_PLANE := Vector2(-0.27, 0.045)
 const SPRING := 1.55
 
-var _stone := _ashlar({"stone_color": Color("8a8676"), "stone_color_b": Color("6e6c60"),
-	"mortar_color": Color("4a4a40"), "moss_color": Color("4a5a24"), "moss": 0.66, "damp_line": 0.0,
-	"block_size": Vector2(0.7, 0.36), "streaks": 1.0, "grime": 0.9, "cracks": 0.6, "lichen": 0.5, "floor_shade": 0.72, "shade_height": 2.6, "ground_plane": GROUND_PLANE})
-var _dressed := _ashlar({"stone_color": Color("9a9686"), "stone_color_b": Color("807e70"),
-	"mortar_color": Color("55554a"), "moss_color": Color("566a2a"), "moss": 0.55, "damp_line": -0.2,
-	"block_size": Vector2(1.0, 0.5), "streaks": 0.9, "grime": 0.9, "cracks": 0.6, "lichen": 0.5, "floor_shade": 0.72, "shade_height": 2.6, "ground_plane": GROUND_PLANE})
-## The arch's stones: the dressed stone's look, but too big a block for joints to cross them.
-var _voussoir := _ashlar({"stone_color": Color("9a9686"), "stone_color_b": Color("8a8676"),
-	"mortar_color": Color("55554a"), "moss_color": Color("566a2a"), "moss": 0.45, "damp_line": -1.0,
-	"block_size": Vector2(9.0, 9.0), "streaks": 0.9, "grime": 0.9, "lichen": 0.5, "floor_shade": 0.72, "shade_height": 2.6, "ground_plane": GROUND_PLANE})
-var _cobbles := _ashlar({"stone_color": Color("7a7468"), "stone_color_b": Color("5a564c"),
-	"mortar_color": Color("3a382e"), "moss_color": Color("4a5a24"), "moss": 0.35,
-	"block_size": Vector2(0.22, 0.17), "joint": 0.025, "streaks": 0.0, "floor_shade": 0.72, "shade_height": 2.6, "ground_plane": GROUND_PLANE})
+var _stone := Surfaces.material("mossy_stone_wall", Color("57554b"))
+var _dressed := Surfaces.material("dressed_stone", Color("636056"))
+## The arch's stones: the dressed stone, a little larger so joints don't cross a wedge.
+var _voussoir := Surfaces.material("dressed_stone", Color("666359"), 0.8)
+var _cobbles := Surfaces.material("mossy_cobbles", Color("524e45"))
 var _leafy := _leaf_texture()
 var _bank := _greenery(Color("3a4a22"), 0.45)
 var _leaves := _greenery(Color("4a7a26"), 1.0)
 var _nettles := _greenery(Color("3e6a22"), 1.0)
 var _canopy := _greenery(Color("4a7e2a"), 1.0)
-var _bark := _paint(Color("4a3e32"), 0.95)
+var _bark := Surfaces.material("bark", Color("4a3e32"))
 var _iron := _paint(Color("1e1c1a"), 0.55, 0.6)
 var _rust := _paint(Color("5a3420"), 0.8, 0.3)
 var _dark := _paint(Color("060706"), 1.0)
@@ -102,14 +94,6 @@ func _animate() -> void:
 	super()
 	if _lantern_light:
 		_lantern_light.light_energy = 0.7 + 0.06 * sin(_elapsed * 9.0) + 0.04 * sin(_elapsed * 21.0)
-
-
-func _ashlar(params: Dictionary) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = ASHLAR
-	for key: String in params:
-		material.set_shader_parameter(key, params[key])
-	return material
 
 
 ## Light and dark leaf clusters, one small tiling texture shared by every green surface.

@@ -1,0 +1,158 @@
+[
+  {
+    "name": "mossy_stone_wall",
+    "id": "mossy_stone_wall",
+    "url": "https://polyhaven.com/a/mossy_stone_wall",
+    "license": "CC0-1.0",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "dimensions_mm": [
+      1999.9996423721313,
+      1999.9996423721313
+    ],
+    "backdrop": false
+  },
+  {
+    "name": "dressed_stone",
+    "id": "stone_brick_wall_001",
+    "url": "https://polyhaven.com/a/stone_brick_wall_001",
+    "license": "CC0-1.0",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "dimensions_mm": [
+      2500,
+      2500
+    ],
+    "backdrop": false
+  },
+  {
+    "name": "mossy_cobbles",
+    "id": "mossy_cobblestone",
+    "url": "https://polyhaven.com/a/mossy_cobblestone",
+    "license": "CC0-1.0",
+    "authors": {
+      "S\u01a1n Nguy\u1ec5n": "All"
+    },
+    "dimensions_mm": [
+      2000,
+      2000
+    ],
+    "backdrop": false
+  },
+  {
+    "name": "bark",
+    "id": "bark_brown_02",
+    "url": "https://polyhaven.com/a/bark_brown_02",
+    "license": "CC0-1.0",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "dimensions_mm": [
+      999.9990463256836,
+      999.998927116394
+    ],
+    "backdrop": true
+  },
+  {
+    "name": "red_sandstone",
+    "id": "red_sandstone_wall",
+    "url": "https://polyhaven.com/a/red_sandstone_wall",
+    "license": "CC0-1.0",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "dimensions_mm": [
+      2000,
+      2000
+    ],
+    "backdrop": false
+  },
+  {
+    "name": "blue_plaster",
+    "id": "blue_plaster_weathered",
+    "url": "https://polyhaven.com/a/blue_plaster_weathered",
+    "license": "CC0-1.0",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "dimensions_mm": [
+      2000,
+      2000
+    ],
+    "backdrop": true
+  },
+  {
+    "name": "cream_plaster",
+    "id": "beige_wall_001",
+    "url": "https://polyhaven.com/a/beige_wall_001",
+    "license": "CC0-1.0",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "dimensions_mm": [
+      3000,
+      3000.000238418579
+    ],
+    "backdrop": true
+  },
+  {
+    "name": "ochre_plaster",
+    "id": "yellow_plaster",
+    "url": "https://polyhaven.com/a/yellow_plaster",
+    "license": "CC0-1.0",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "dimensions_mm": [
+      2000,
+      2000
+    ],
+    "backdrop": true
+  },
+  {
+    "name": "old_plaster",
+    "id": "worn_plaster_wall",
+    "url": "https://polyhaven.com/a/worn_plaster_wall",
+    "license": "CC0-1.0",
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "dimensions_mm": [
+      1800.0000715255737,
+      1800.0000715255737
+    ],
+    "backdrop": false
+  },
+  {
+    "name": "hearth_brick",
+    "id": "castle_brick_07",
+    "url": "https://polyhaven.com/a/castle_brick_07",
+    "license": "CC0-1.0",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "dimensions_mm": [
+      2500,
+      2500
+    ],
+    "backdrop": false
+  },
+  {
+    "name": "flagstones",
+    "id": "monastery_stone_floor",
+    "url": "https://polyhaven.com/a/monastery_stone_floor",
+    "license": "CC0-1.0",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "dimensions_mm": [
+      1799.9999523162842,
+      1799.9999523162842
+    ],
+    "backdrop": false
+  }
+]
