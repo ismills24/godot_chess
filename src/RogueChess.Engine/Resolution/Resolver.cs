@@ -648,6 +648,7 @@ internal sealed class Resolver
             {
                 if (slot == VarTarget.ExtraTurnsSlot) value = s.ExtraTurns(target.Side);
                 else if (slot == VarTarget.WonSlot) value = s.WonCount(target.Side);
+                else if (slot == VarTarget.SpellSlot) value = s.SpellCode(target.Side);
                 else return false;
                 return true;
             }
@@ -672,6 +673,8 @@ internal sealed class Resolver
                 break;
             case VarTargetKind.Side:
                 if (slot == VarTarget.WonSlot) s.SetWon(target.Side, Math.Max(0, value));
+                // An unknown spell code (a stray AddVar) empties the slot rather than banking nothing nameable.
+                else if (slot == VarTarget.SpellSlot) s.SetSpell(target.Side, Content.Spells.Spells.FromCode(value)?.Code ?? 0);
                 else s.SetExtraTurns(target.Side, Math.Max(0, value));
                 break;
         }

@@ -10,7 +10,7 @@ public static class MoveGenerator
     /// <summary>
     /// Append every move the side to move's pieces can make, ignoring self-check: each def's movement
     /// primitives, then each ability's <see cref="Content.AbilityDef.ModifyMoves"/>, then freeing trapped
-    /// allies, then castling.
+    /// allies, then castling; then consumable uses and the banked spell's casts.
     /// </summary>
     public static void GeneratePseudoLegal(GameState s, List<Move> moves)
     {
@@ -30,6 +30,17 @@ public static class MoveGenerator
                 GenerateCastling(s, p, moves);
         }
         GenerateConsumables(s, moves);
+        GenerateSpell(s, moves);
+    }
+
+    /// <summary>One <see cref="Move.CastSpell"/> per target of the side to move's banked spell, if it holds one.</summary>
+    private static void GenerateSpell(GameState s, List<Move> moves)
+    {
+        if (s.Spell(s.SideToMove) is not { } spell) return;
+        var targets = _targets ??= new List<int>();
+        targets.Clear();
+        spell.GenerateTargets(s, s.SideToMove, targets);
+        foreach (int t in targets) moves.Add(Move.CastSpell(t));
     }
 
     [System.ThreadStatic] private static List<int>? _targets;

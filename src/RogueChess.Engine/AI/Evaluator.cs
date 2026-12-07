@@ -123,6 +123,9 @@ public sealed class WeightedEvaluator : IEvaluator
             if (g.Def is Content.ConsumableDef c)
                 white += c.Value * _w.Material * (g.Var(Content.ConsumableDef.ChargesVar(Side.White)) - g.Var(Content.ConsumableDef.ChargesVar(Side.Black)));
 
+        // A banked spell is worth its value too.
+        white += _w.Material * ((s.Spell(Side.White)?.Value ?? 0) - (s.Spell(Side.Black)?.Value ?? 0));
+
         int score = s.SideToMove == Side.White ? white : -white;
         return score + _w.Tempo;
     }

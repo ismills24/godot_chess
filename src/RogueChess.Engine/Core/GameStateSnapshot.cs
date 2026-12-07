@@ -26,6 +26,10 @@ public sealed record GameStateSnapshot
     /// existing snapshots and their hashes are unchanged.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int[]? Won { get; init; }
+    /// <summary>Each side's banked spell id ("" for none); null (left out of the JSON) while neither side holds one,
+    /// so existing snapshots and their hashes are unchanged.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? Spells { get; init; }
     public PlayedAction[] History { get; init; } = Array.Empty<PlayedAction>();
 }
 
@@ -59,6 +63,7 @@ public sealed partial class GameState
         Globals = _globals.Select(g => new DefinitionState(g.Def.Id, (int[])g.Vars.Clone())).ToArray(),
         ExtraTurns = (int[])_extraTurns.Clone(), ClockMs = (int[])_clockMs.Clone(), History = _history.ToArray(),
         Won = _won[0] == 0 && _won[1] == 0 ? null : (int[])_won.Clone(),
+        Spells = _spell[0] == 0 && _spell[1] == 0 ? null : new[] { Spell(Side.White)?.Id ?? "", Spell(Side.Black)?.Id ?? "" },
     };
 
     public static GameState Restore(GameStateSnapshot snapshot, Catalog catalog)
@@ -73,6 +78,9 @@ public sealed partial class GameState
             throw new FormatException("Invalid battle snapshot turn counters or history.");
         if (snapshot.Won is { } won && (won.Length != 2 || won.Any(n => n < 0)))
             throw new FormatException("Invalid battle snapshot win state.");
+        if (snapshot.Spells is { } spells && (spells.Length != 2
+            || spells.Any(id => id == null || (id != "" && Content.Spells.Spells.FromId(id) == null))))
+            throw new FormatException("Invalid battle snapshot spells.");
         PieceDef PieceDef(string id) => catalog.FindPiece(id) ?? throw new FormatException($"Unknown piece '{id}'.");
         var rules = snapshot.Rules;
         var state = new GameState(snapshot.Width, snapshot.Height, new RuleSet(rules.Name,
@@ -120,6 +128,8 @@ public sealed partial class GameState
         Array.Copy(snapshot.ExtraTurns, state._extraTurns, 2);
         Array.Copy(snapshot.ClockMs, state._clockMs, 2);
         if (snapshot.Won != null) Array.Copy(snapshot.Won, state._won, 2);
+        if (snapshot.Spells != null)
+            for (int i = 0; i < 2; i++) state._spell[i] = Content.Spells.Spells.FromId(snapshot.Spells[i])?.Code ?? 0;
         state._history.AddRange(snapshot.History);
         state.Hash = state.ComputeHashFromScratch();
         return state;

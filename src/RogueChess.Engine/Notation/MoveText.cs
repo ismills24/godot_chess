@@ -24,10 +24,16 @@ public static class MoveText
     /// <summary>
     /// "e2e4", "e7e8q"; an ability action names its ability ("c1e3@fire-mage", "a1a4@marksman"); freeing a
     /// trapped ally is "a3c3@free"; a consumable use
-    /// is "use:fortify-potion@a3" (or "use:extra-turn-potion" untargeted).
+    /// is "use:fortify-potion@a3" (or "use:extra-turn-potion" untargeted); casting the banked spell is
+    /// "spell:throw-net@c5".
     /// </summary>
     public static string Format(GameState s, Move m)
     {
+        if (m.IsSpell)
+        {
+            string id = s.Spell(s.SideToMove)?.Id ?? "none";
+            return m.To >= 0 ? $"spell:{id}@{SquareName(s, m.To)}" : $"spell:{id}";
+        }
         if (m.IsConsumable)
         {
             string id = m.Aux >= 0 && m.Aux < s.Globals.Count ? s.Globals[m.Aux].Def.Id : $"global{m.Aux}";

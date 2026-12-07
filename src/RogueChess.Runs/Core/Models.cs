@@ -86,15 +86,19 @@ public sealed record RunCommand
 }
 public sealed record WorldMove(int X, int Y);
 /// <summary>A player's battle move. <paramref name="Free"/>: free the trapped ally on <paramref name="To"/>
-/// instead of moving or capturing (only a Cannibal could also capture it). Left out of the JSON when false,
-/// so existing traces read and hash as before.</summary>
+/// instead of moving or capturing (only a Cannibal could also capture it). <paramref name="Spell"/>: cast the
+/// banked spell at <paramref name="To"/> (<paramref name="From"/> is -1); a free action, so it stays your turn.
+/// Both are left out of the JSON when false, so existing traces read and hash as before.</summary>
 public sealed record BattleMove(int From, int To, int Promotion = -1,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Free = false);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Free = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Spell = false);
 public sealed record CommandResult(bool Accepted, string? Reason, long Sequence, IReadOnlyList<RunEffect> Effects);
 public abstract record RunEffect;
 /// <summary>The run clock changed by <paramref name="DeltaMs"/> (not counting time spent deciding), because of
 /// <paramref name="Cause"/> (an ability, relic, item...).</summary>
 public sealed record TimerChanged(long DeltaMs, string Cause) : RunEffect;
+/// <summary>One played action, for presentation. A spell names its target as both <paramref name="From"/> and
+/// <paramref name="To"/> (nothing moved; a hand reaching for "from" reaches for the target).</summary>
 public sealed record BattleStep(RogueChess.Engine.Core.GameStateSnapshot State, int From, int To, bool ByEnemy) : RunEffect;
 public sealed class CommandRejectedException : Exception
 {

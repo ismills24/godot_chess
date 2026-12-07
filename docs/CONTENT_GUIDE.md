@@ -11,6 +11,7 @@ How to add pieces, abilities and tiles. Read [RESOLUTION_RULES.md](RESOLUTION_RU
 | Tiles | `src/RogueChess.Engine/Content/Tiles/` |
 | Registration (map ids, sandbox palette) | `src/RogueChess.Engine/Content/ContentLibrary.cs` |
 | Relics, consumables | `src/RogueChess.Engine/Content/Relics/`, `Content/Consumables/` |
+| Spells and spell generators | `src/RogueChess.Engine/Content/Spells/` (see Recipe 8b) |
 | Rosters (what a character can have) | `rosters/*.json` (handmade; see Recipe 7b) |
 | Tests | `tests/RogueChess.Engine.Tests/ContentTests.cs` (`RunContentTests.cs` for relics, consumables, clock) |
 | Sandbox scenarios | `tools/make_scenarios.py` → `maps/sandbox/*.json` |
@@ -367,6 +368,32 @@ Maps may list them (an extension; the prototype kept them in the run state):
 | `RoyalPromotionRelic` | an owner's non-royal, non-pawn piece reaching its last rank becomes a Queen (abilities kept) |
 | `ExtraTurnPotion` | free action: bank one extra turn |
 | `FortifyPotion` | free action: every empty, non-wall cell in the target's row becomes a wall |
+
+## Recipe 8b: a spell or a spell generator
+
+A **spell** is one ability a side casts during its own turn without ending it: a free action, like a consumable.
+Each side banks at most one spell (`GameState.Spell(side)`, side variable `VarTarget.SpellSlot`); a new spell
+replaces the banked one, and casting empties it. The banked spell is the side's: it outlives the piece that made it.
+
+**Spells** subclass `SpellDef` (`Content/Spells/`). Give each a new, never-reused `Code` (the slot stores it) and add it
+to `Spells.All`. Override `GenerateTargets` (each target becomes a `Move.CastSpell(target)`, written
+`spell:throw-net@c5`, that the AI also searches) and `Cast(board, caster, target, into)` to propose the effect
+(return false for a target it doesn't accept; the engine empties the bank). `Value` is what a banked spell is worth
+to the AI. Set one up in tests or demos with `state.GiveSpell(side, spell)`.
+
+**Spell generators** are power-ups: subclass `SpellGeneratorAbility`, name the spell it makes, and decide when in a
+trigger, proposing `Generate(side)`. `PeriodicSpellGenerator` banks its spell at the end of every Nth turn of its
+owner (variable 0 counts). Register it with `.AddAbility(...)`. Generators are left out of random ability draws
+(`ArmySpec.Abilities` unset), so name them to hand them out: `"startingAbilities": ["net-thrower"]`.
+
+| Content | Behaviour |
+|---|---|
+| `NetThrower` (generator) | banks a Throw Net at the end of every 4th turn of its owner |
+| `ThrowNetSpell` | an enemy piece that isn't a king, and isn't already trapped, becomes Trapped |
+
+In a run, casting is `battle.move` with `{ "from": -1, "to": target, "spell": true }`. The enemy keeps playing until
+its turn passes, so an AI that casts still moves afterwards. The encounter HUD shows a spell button
+(`common/encounter.gd`).
 
 ## Testing a new piece
 

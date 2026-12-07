@@ -38,7 +38,9 @@ public class Verify_SoakTests
     // Miasma is left out: a paralysis that spreads to everything within 2 freezes a full board in a few plies and
     // ends the random games before they reach the other content. DiseaseTests covers it, with undo checks.
     private static readonly AbilityDef[] AllAbilities =
-        Content.Abilities.Where(a => a != DiseaseAbility.Miasma).Append(RevenantAbility.Forever).ToArray();
+        // Spell generators are added on fixed pieces below (MixedBoard), so they don't change the random draws.
+        Content.Abilities.Where(a => a != DiseaseAbility.Miasma && a is not Engine.Content.Spells.SpellGeneratorAbility)
+            .Append(RevenantAbility.Forever).ToArray();
 
     private static readonly TileDef[] HazardTiles =
     {
@@ -58,6 +60,7 @@ public class Verify_SoakTests
 
     internal static string Kind(Move m)
     {
+        if (m.IsSpell) return "spell";
         if (m.IsConsumable) return m.To >= 0 ? "consumable-targeted" : "consumable";
         if (m.Is(MoveFlags.Cast)) return "cast";
         if (m.Is(MoveFlags.Ability)) return "ability";
@@ -132,6 +135,12 @@ public class Verify_SoakTests
         if (rng.Next(2) == 0) s.AddGlobal(RoyalPromotionRelic.Black);
         ExtraTurnPotion.Instance.Give(s, 1 + rng.Next(2), 1 + rng.Next(2));
         FortifyPotion.Instance.Give(s, rng.Next(2), 1);
+        // Spells, drawn from no random numbers: White's king generates Throw Nets, and Black starts with one banked.
+        // Kept light so nets don't trap every marksman before it shoots.
+        var whiteKing = s.PiecesOnBoard(Side.White).First(p => p.Def.IsRoyal);
+        if (!whiteKing.HasAbility(Engine.Content.Spells.PeriodicSpellGenerator.NetThrower))
+            s.GrantAbility(whiteKing, Engine.Content.Spells.PeriodicSpellGenerator.NetThrower);
+        s.GiveSpell(Side.Black, Engine.Content.Spells.ThrowNetSpell.Instance);
         s.SeedRandom((ulong)seed * 7919 + 1);
         s.ClearHistory();
         Game.BeginGame(s);
@@ -314,7 +323,7 @@ public class Verify_SoakTests
             RandomGame(MixedBoard(seed), seed, maxPlies: 50, sample: 3, stats);
         _out.WriteLine(stats.ToString());
         Assert.True(stats.Plies > 250, stats.ToString());
-        foreach (var kind in new[] { "ability", "cast", "consumable", "capture", "quiet" })
+        foreach (var kind in new[] { "ability", "cast", "consumable", "spell", "capture", "quiet" })
             Assert.True(stats.Kinds.GetValueOrDefault(kind) > 0, $"no {kind} played: {stats}");
     }
 

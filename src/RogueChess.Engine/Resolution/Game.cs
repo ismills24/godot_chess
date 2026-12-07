@@ -62,8 +62,8 @@ public static class Game
         }
         state.RecordAction(new PlayedAction(side, state.Ply, action));
 
-        // A consumable is a free action (as in the prototype): no turn end, and the same side acts again.
-        if (!action.IsConsumable)
+        // A consumable or a spell is a free action (as in the prototype): no turn end, and the same side acts again.
+        if (!action.IsFreeAction)
         {
             RunTurnPhase(state, TurnEndPhase, new Fact(FactKinds.TurnEnded) { Side = side }, options, trace);
             var next = side.Opponent();
@@ -91,6 +91,7 @@ public static class Game
     internal static bool ResolveAction(GameState state, Move action, in ResolveOptions options, TurnTrace? trace, out string? failure)
     {
         if (action.IsConsumable) return ResolveConsumable(state, action, options, trace, out failure);
+        if (action.IsSpell) return ResolveSpell(state, action, options, trace, out failure);
         if (action.From < 0 || action.From >= state.Area)
         {
             failure = $"bad source square {action.From}";
@@ -164,6 +165,43 @@ public static class Game
         var source = SourceRef.ForGlobal(def, index);
         for (int i = 0; i < proposals.Count; i++) proposals[i] = proposals[i] with { Source = source };
         proposals.Add(Proposal.AddVar(VarTarget.OfGlobal(index), ConsumableDef.ChargesVar(side), -1, ConsumableDef.UsedCause) with { Source = source });
+
+        ResolutionTrace? rt = null;
+        if (trace != null)
+        {
+            rt = new ResolutionTrace(ActionPhase);
+            trace.Resolutions.Add(rt);
+        }
+        return Resolver.Rent().Resolve(state, ActionPhase, null, proposals, ActionInfo.None, options, rt, out failure);
+    }
+
+    /// <summary>
+    /// Cast the side to move's banked spell: its proposals plus emptying the bank, resolved as the action. The side
+    /// must hold a spell and the target must be one the spell accepts. The spell is the proposals' source.
+    /// </summary>
+    private static bool ResolveSpell(GameState state, Move action, in ResolveOptions options, TurnTrace? trace, out string? failure)
+    {
+        var side = state.SideToMove;
+        if (state.Spell(side) is not { } spell)
+        {
+            failure = $"{side} has no spell to cast";
+            return false;
+        }
+        if (action.To < -1 || action.To >= state.Area)
+        {
+            failure = $"bad spell target {action.To}";
+            return false;
+        }
+
+        var proposals = new List<Proposal>(4);
+        if (!spell.Cast(state, side, action.To, proposals))
+        {
+            failure = $"{spell.Name} can't be cast there";
+            return false;
+        }
+        var source = new SourceRef(SourceCategory.Rules, spell);
+        for (int i = 0; i < proposals.Count; i++) proposals[i] = proposals[i] with { Source = source };
+        proposals.Add(Proposal.SetVar(VarTarget.OfSide(side), VarTarget.SpellSlot, 0, Content.Spells.SpellDef.CastCause) with { Source = source });
 
         ResolutionTrace? rt = null;
         if (trace != null)

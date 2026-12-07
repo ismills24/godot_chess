@@ -7,6 +7,7 @@ using GodotChess.Sandbox;
 using GodotChess.Sandbox.Visuals;
 using RogueChess.Engine.Content;
 using RogueChess.Engine.Content.Abilities;
+using RogueChess.Engine.Content.Spells;
 using RogueChess.Engine.Core;
 using RogueChess.Engine.Notation;
 using RogueChess.Engine.Resolution;
@@ -43,7 +44,7 @@ public partial class ContentDemo : Node3D
     private readonly List<Node3D> _markers = new();
     private Node3D? _beer;
     private Control _hud = null!;
-    private Label _caption = null!, _turn = null!, _clocks = null!;
+    private Label _caption = null!, _turn = null!, _clocks = null!, _spells = null!;
     private readonly Dictionary<int, Label> _badges = new();
     private readonly Dictionary<int, Label> _tileLabels = new();
 
@@ -91,6 +92,8 @@ public partial class ContentDemo : Node3D
         _clocks = MakeLabel("", 26, new Color("bfe3ff"));
         _clocks.Visible = _demo.ShowClocks;
         box.AddChild(_clocks);
+        _spells = MakeLabel("", 26, new Color("9fe6ee"));
+        box.AddChild(_spells);
         _caption = MakeLabel("", 32, new Color("ffe08a"));
         _caption.HorizontalAlignment = HorizontalAlignment.Center;
         _caption.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -210,6 +213,17 @@ public partial class ContentDemo : Node3D
                                                  && f.Source.Piece is { } rescuer && _pieces.TryGetValue(rescuer.Id, out var friend):
                     // The ally lunges at the trapped piece and back: the cage breaks (SyncStatuses, after the wave).
                     Bump(friend, Center(f.From));
+                    busy = Math.Max(busy, 0.6);
+                    break;
+                case FactKinds.PieceChanged when f.Added && f.Cause == ThrowNetSpell.Cause && _pieces.TryGetValue(f.Piece!.Id, out var netted):
+                    // The net flies from the caster's spell generator (or its side's edge) and drops over the target.
+                    var thrower = Generator(_state.SideToMove) is { } g && _pieces.TryGetValue(g.Id, out var gNode) ? gNode.Position
+                        : Center(_state.Sq(_state.Width / 2, _state.SideToMove == Side.White ? 0 : _state.Height - 1));
+                    Net(thrower, netted.Position);
+                    busy = Math.Max(busy, 0.75);
+                    break;
+                case FactKinds.VarChanged when f.Var.Kind == VarTargetKind.Side && f.Slot == VarTarget.SpellSlot && f.NewValue != 0:
+                    if (f.Source.Piece is { } maker && _pieces.TryGetValue(maker.Id, out var makerNode)) Ring(makerNode.Position, NetColor, 0.7f);
                     busy = Math.Max(busy, 0.6);
                     break;
                 case FactKinds.PieceChanged when f.NewDef != null && _pieces.ContainsKey(f.Piece!.Id):
@@ -479,6 +493,39 @@ public partial class ContentDemo : Node3D
         t.TweenCallback(Callable.From(ring.QueueFree));
     }
 
+    private static readonly Color NetColor = new(0.55f, 0.9f, 0.95f);
+
+    /// <summary>A piece of <paramref name="side"/> carrying a spell generator, or null.</summary>
+    private Piece? Generator(Side side)
+        => _state.PiecesOnBoard(side).FirstOrDefault(p => p.Abilities.Any(a => a.Def is SpellGeneratorAbility));
+
+    /// <summary>Throw Net: a spinning mesh disc arcs from the thrower to the target, then spreads over it.</summary>
+    private void Net(Vector3 from, Vector3 to)
+    {
+        var net = new MeshInstance3D
+        {
+            Mesh = new TorusMesh { InnerRadius = 0.3f, OuterRadius = 0.42f, Rings = 16, RingSegments = 6 },
+            Position = from + Vector3.Up * 1.0f,
+            Scale = Vector3.One * 0.5f,
+            MaterialOverride = Translucent(NetColor, 2.2f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(net);
+        var top = (from + to) / 2 + Vector3.Up * 2.2f;
+        var t = CreateTween();
+        t.TweenMethod(Callable.From<float>(k =>
+        {
+            var a = from.Lerp(top, k); var b = top.Lerp(to + Vector3.Up * 0.9f, k);
+            net.Position = a.Lerp(b, k);
+            net.Rotation = new Vector3(0, k * Mathf.Tau * 1.5f, 0);
+        }), 0f, 1f, 0.45);
+        t.TweenProperty(net, "scale", new Vector3(1.5f, 1f, 1.5f), 0.2).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        t.Parallel().TweenProperty(net, "position:y", to.Y + 0.25f, 0.2);
+        t.TweenProperty(net, "transparency", 1f, 0.15);
+        t.TweenCallback(Callable.From(() => Ring(to, NetColor, 0.4f)));
+        t.TweenCallback(Callable.From(net.QueueFree));
+    }
+
     /// <summary>A ranged shot: a bright streak from the shooter to its target.</summary>
     private void Tracer(Vector3 from, Vector3 to)
     {
@@ -737,6 +784,10 @@ public partial class ContentDemo : Node3D
     private void UpdateHud()
     {
         _turn.Text = $"Turn {_state.Ply + 1} · {(_state.SideToMove == Side.White ? "White" : "Black")} to move";
+        bool spells = _state.PiecesOnBoard().Any(p => p.Abilities.Any(a => a.Def is SpellGeneratorAbility))
+            || _state.Spell(Side.White) != null || _state.Spell(Side.Black) != null;
+        _spells.Visible = spells;
+        _spells.Text = $"Banked spell · White: {_state.Spell(Side.White)?.Name ?? "none"} · Black: {_state.Spell(Side.Black)?.Name ?? "none"}";
         _clocks.Text = $"Clock bonus · White {_state.ClockMs(Side.White) / 1000.0:+0.#;-0.#;0} s · Black {_state.ClockMs(Side.Black) / 1000.0:+0.#;-0.#;0} s";
         foreach (var p in _state.PiecesOnBoard())
         {

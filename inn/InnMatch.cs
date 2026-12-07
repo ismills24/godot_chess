@@ -78,8 +78,9 @@ public partial class InnMatch : Node
     private static readonly BattleParameters PreviewBattle = new()
     {
         Width = 6, Height = 6,
-        // Your army: king, 4 pawns, a knight and a bishop (10 points), no abilities.
-        Player = new() { PieceValue = 10, MinimumPawns = 4, RequiredPieces = new[] { "knight", "bishop" } },
+        // Your army: king, 4 pawns, a knight and a bishop (10 points); the bishop is a Net Thrower.
+        Player = new() { PieceValue = 10, MinimumPawns = 4, RequiredPieces = new[] { "knight", "bishop" },
+            StartingAbilities = new[] { "net-thrower" }, StartingAbilityPieces = new[] { "bishop" } },
         // The bartender: no queens or rooks, one Bouncer on a knight or bishop, no other abilities.
         Enemy = new()
         {
@@ -295,6 +296,33 @@ public partial class InnMatch : Node
             return false;
         return Submit(RunCommand.Create("battle.move", new BattleMove(from, to, Free: move.Is(MoveFlags.Free)), _encounterId));
     }
+    /// <summary>Your banked spell's name ("Throw Net"), or "" while you hold none.</summary>
+    public string SpellName() => _state.Spell(Side.White)?.Name ?? "";
+    /// <summary>What your banked spell does, or "".</summary>
+    public string SpellDescription() => _state.Spell(Side.White)?.Description ?? "";
+    /// <summary>Your banked spell's id ("throw-net"), or "" while you hold none.</summary>
+    public string SpellId() => _state.Spell(Side.White)?.Id ?? "";
+    /// <summary>Each of your periodic spell generators on the board: {square, filled (your turns counted toward its
+    /// next spell), interval (turns per spell)}.</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> SpellCharges()
+    {
+        var list = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        foreach (var p in _state.PiecesOnBoard(Side.White))
+            foreach (var ability in p.Abilities)
+                if (ability.Def is RogueChess.Engine.Content.Spells.PeriodicSpellGenerator g)
+                    list.Add(new Godot.Collections.Dictionary { ["square"] = p.Square,
+                        ["filled"] = ability.Var(RogueChess.Engine.Content.Spells.PeriodicSpellGenerator.CountVar), ["interval"] = g.Interval });
+        return list;
+    }
+    /// <summary>Squares your banked spell can be cast at right now (empty when it isn't your move or you hold none).</summary>
+    public int[] SpellTargets() => IsPlayerTurn()
+        ? Legal().Where(m => m.IsSpell).Select(m => m.To).Distinct().ToArray() : Array.Empty<int>();
+    /// <summary>Cast your banked spell at <paramref name="target"/>. A free action: it stays your move.</summary>
+    public bool TryCastSpell(int target)
+    {
+        if (!IsPlayerTurn() || !Legal().Any(m => m.IsSpell && m.To == target)) return false;
+        return Submit(RunCommand.Create("battle.move", new BattleMove(-1, target, Spell: true), _encounterId));
+    }
     public bool Undo() => CanUndo() && Submit(RunCommand.Create("battle.undo", new { }, _encounterId));
     public bool Leave()
     {
@@ -369,7 +397,7 @@ public partial class InnMatch : Node
         {
             var agent = new AgentFactory().Create(AgentProfile.Novice with { TimeBudgetMs = 0, NodeBudget = 2000 });
             if (agent.Decide(_state.Clone()).Move is { } move)
-                Submit(RunCommand.Create("battle.move", new BattleMove(move.From, move.To, move.Promotion, move.Is(MoveFlags.Free)), _encounterId));
+                Submit(RunCommand.Create("battle.move", new BattleMove(move.From, move.To, move.Promotion, move.Is(MoveFlags.Free), move.IsSpell), _encounterId));
         }
         UpdateHint();
     }

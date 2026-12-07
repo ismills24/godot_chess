@@ -504,7 +504,7 @@ internal sealed class Search
             else if (m == _killers[ply, 0]) score = 800_000_000;
             else if (m == _killers[ply, 1]) score = 700_000_000;
             else if (m.Is(MoveFlags.Cast)) score = -1; // casts (up to 24 per caster) after every other move
-            else if (m.From < 0) score = 0; // consumable use: no history slot
+            else if (m.From < 0) score = 0; // consumable use or spell: no history slot
             else score = Math.Min(_history[m.From * _s.Area + m.To], 600_000_000);
 
             moves[write++] = m;

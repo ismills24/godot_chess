@@ -154,9 +154,11 @@ public static class EncounterGenerator
         return new GeneratedEncounter(encounter, seed, player, enemy, state);
     }
 
+    /// <summary>The named abilities, or with no names every ability but the spell generators: those are only handed
+    /// out by name, so adding one doesn't change the random armies (and replays) of existing seeds.</summary>
     private static List<AbilityDef> AbilityPool(IReadOnlyList<string>? ids, Catalog catalog) =>
         ids == null
-            ? catalog.Abilities.OrderBy(a => a.Id, StringComparer.Ordinal).ToList()
+            ? catalog.Abilities.Where(a => a is not Content.Spells.SpellGeneratorAbility).OrderBy(a => a.Id, StringComparer.Ordinal).ToList()
             : ids.Select(catalog.FindAbility).OfType<AbilityDef>().Distinct().ToList();
 
     private static void Place(GameState s, IReadOnlyList<ArmyPiece> army, Side side, List<int> rows, ref SplitMix rng)

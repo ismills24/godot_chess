@@ -15,7 +15,7 @@
       "y": 1,
       "parameters": {
         "width": 6, "height": 6,
-        "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
+        "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"], "startingAbilities": ["net-thrower"], "startingAbilityPieces": ["bishop"] },
         "enemy": {
           "pieceValue": 8, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"],
           "startingAbilities": ["bouncer"], "startingAbilityPieces": ["knight", "bishop"]

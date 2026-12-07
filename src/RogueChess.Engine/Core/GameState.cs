@@ -26,6 +26,7 @@ public sealed partial class GameState : IBoardView
     private readonly List<UndoEntry> _undo = new();
     private readonly int[] _extraTurns = new int[2];
     private readonly int[] _won = new int[2];
+    private readonly int[] _spell = new int[2];
     private readonly int[] _clockMs = new int[2];
     private readonly List<PlayedAction> _history = new();
     private int _nextPieceId = 1;
@@ -79,6 +80,17 @@ public sealed partial class GameState : IBoardView
 
     /// <summary>The raw value behind <see cref="HasWon"/> (side variable <see cref="Resolution.VarTarget.WonSlot"/>).</summary>
     public int WonCount(Side side) => _won[(int)side];
+
+    /// <summary>
+    /// The spell <paramref name="side"/> has banked, or null. A side banks at most one: a new spell replaces it
+    /// (<see cref="Content.Spells.SpellGeneratorAbility"/>). Casting it is a free action (<see cref="Move.CastSpell"/>).
+    /// Hashed and undoable. Content banks one with
+    /// <c>Proposal.SetVar(VarTarget.OfSide(side), VarTarget.SpellSlot, spell.Code, cause)</c>.
+    /// </summary>
+    public Content.Spells.SpellDef? Spell(Side side) => Content.Spells.Spells.FromCode(_spell[(int)side]);
+
+    /// <summary>The raw value behind <see cref="Spell"/>: the banked spell's <see cref="Content.Spells.SpellDef.Code"/>, 0 for none.</summary>
+    public int SpellCode(Side side) => _spell[(int)side];
 
     /// <summary>
     /// Total clock time (ms) the engine has granted (positive) or taken (negative) from <paramref name="side"/> so
@@ -139,6 +151,9 @@ public sealed partial class GameState : IBoardView
         AddAbility(piece, inst);
         return inst;
     }
+
+    /// <summary>Bank a spell for <paramref name="side"/> during setup (null empties the bank), replacing any it holds. Undoable.</summary>
+    public void GiveSpell(Side side, Content.Spells.SpellDef? spell) => SetSpell(side, spell?.Code ?? 0);
 
     /// <summary>Take a piece off the board during setup (e.g. the sandbox editor). Undoable.</summary>
     public void RemoveFromBoard(Piece piece)
@@ -290,6 +305,12 @@ public sealed partial class GameState : IBoardView
         RawSetExtraTurns(side, count);
     }
 
+    internal void SetSpell(Side side, int code)
+    {
+        _undo.Add(new UndoEntry(OpKind.Spell, a: (int)side, b: _spell[(int)side]));
+        RawSetSpell(side, code);
+    }
+
     internal void SetWon(Side side, int count)
     {
         _undo.Add(new UndoEntry(OpKind.Won, a: (int)side, b: _won[(int)side]));
@@ -400,6 +421,9 @@ public sealed partial class GameState : IBoardView
                 case OpKind.Won:
                     RawSetWon((Side)e.A, e.B);
                     break;
+                case OpKind.Spell:
+                    RawSetSpell((Side)e.A, e.B);
+                    break;
                 case OpKind.History:
                     _history.RemoveAt(_history.Count - 1);
                     break;
@@ -480,6 +504,12 @@ public sealed partial class GameState : IBoardView
         _won[(int)side] = count;
     }
 
+    private void RawSetSpell(Side side, int code)
+    {
+        Hash ^= SpellHash(side, _spell[(int)side]) ^ SpellHash(side, code);
+        _spell[(int)side] = code;
+    }
+
     private void RawSetRandom(ulong value)
     {
         Hash ^= RandomHash(RandomState) ^ RandomHash(value);
@@ -536,6 +566,9 @@ public sealed partial class GameState : IBoardView
     private static ulong WonHash(Side side, int count)
         => count == 0 ? 0 : Zobrist.Key(Zobrist.WonCategory, (ulong)side, (ulong)(uint)count);
 
+    private static ulong SpellHash(Side side, int code)
+        => code == 0 ? 0 : Zobrist.Key(Zobrist.SpellCategory, (ulong)side, (ulong)(uint)code);
+
     private static ulong RandomHash(ulong state)
         => state == 0 ? 0 : Zobrist.Key(Zobrist.RandomCategory, state);
 
@@ -544,7 +577,8 @@ public sealed partial class GameState : IBoardView
     {
         ulong h = SideHash(SideToMove) ^ EnPassantHash(EnPassantSquare) ^ RandomHash(RandomState)
                 ^ ExtraTurnsHash(Side.White, _extraTurns[0]) ^ ExtraTurnsHash(Side.Black, _extraTurns[1])
-                ^ WonHash(Side.White, _won[0]) ^ WonHash(Side.Black, _won[1]);
+                ^ WonHash(Side.White, _won[0]) ^ WonHash(Side.Black, _won[1])
+                ^ SpellHash(Side.White, _spell[0]) ^ SpellHash(Side.Black, _spell[1]);
         for (int sq = 0; sq < _board.Length; sq++)
         {
             if (_board[sq] is { } p) h ^= PieceHash(p, sq);
@@ -575,6 +609,7 @@ public sealed partial class GameState : IBoardView
         c.RandomState = RandomState;
         _extraTurns.CopyTo(c._extraTurns, 0);
         _won.CopyTo(c._won, 0);
+        _spell.CopyTo(c._spell, 0);
         _clockMs.CopyTo(c._clockMs, 0);
         c._history.AddRange(_history);
         c.Hash = Hash;
@@ -606,6 +641,7 @@ public sealed partial class GameState : IBoardView
         {
             if (_extraTurns[i] != 0) sb.Append($"extra-turns:{(Side)i}={_extraTurns[i]}\n");
             if (_won[i] != 0) sb.Append($"won:{(Side)i}={_won[i]}\n");
+            if (_spell[i] != 0) sb.Append($"spell:{(Side)i}={Spell((Side)i)?.Id ?? _spell[i].ToString()}\n");
             if (_clockMs[i] != 0) sb.Append($"clock:{(Side)i}={_clockMs[i]}\n");
         }
         return sb.ToString();
@@ -623,7 +659,7 @@ public sealed partial class GameState : IBoardView
     {
         Spawn, Remove, Put, Move, MovesMade, Def, AddAbility, RemoveAbility, AbilityVar,
         Tile, TileVar, AddGlobal, GlobalVar, Turn, EnPassant, Random,
-        ExtraTurns, Clock, History, Won,
+        ExtraTurns, Clock, History, Won, Spell,
     }
 
     private readonly struct UndoEntry

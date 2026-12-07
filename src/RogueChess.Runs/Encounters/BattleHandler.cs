@@ -138,7 +138,7 @@ public sealed class BattleHandler : IEncounterHandler
                 var legal = new List<Move>();
                 MoveGenerator.GenerateLegal(board, legal);
                 var candidates = legal.Where(m => m.From == requested.From && m.To == requested.To
-                    && m.Is(MoveFlags.Free) == requested.Free
+                    && m.Is(MoveFlags.Free) == requested.Free && m.IsSpell == requested.Spell
                     && (requested.Promotion < 0 || m.Promotion == requested.Promotion)).ToList();
                 if (candidates.Count == 0) throw new CommandRejectedException("That move is not legal.");
                 battle.UndoPositions.Add(board.Capture());
@@ -179,8 +179,11 @@ public sealed class BattleHandler : IEncounterHandler
     private void Advance(EncounterContext context, GameState board)
     {
         var outcome = board.Rules.Evaluate(board);
-        if (outcome == GameOutcome.Ongoing && board.SideToMove == Side.Black)
+        // The enemy plays until its turn passes: a free action (a spell, a consumable) leaves it to move again.
+        // Free actions spend what they use, so this ends; the cap only guards against a content bug.
+        for (int actions = 0; outcome == GameOutcome.Ongoing && board.SideToMove == Side.Black; actions++)
         {
+            if (actions >= MaxEnemyActionsPerTurn) throw new InvalidOperationException("The enemy kept acting without ending its turn.");
             var p = RunJson.Decode<BattleParameters>(context.Encounter.Definition.Parameters);
             var profile = p.Ai with { TimeBudgetMs = 0, Seed = RunRandom.Derive(context.Seed, $"ai/{context.Encounter.Definition.Id}") };
             var decision = new AgentFactory().Create(profile).Decide(board.Clone(), context.Cancellation);
@@ -194,13 +197,15 @@ public sealed class BattleHandler : IEncounterHandler
             GameOutcome.WhiteWins => "player", GameOutcome.BlackWins => "enemy", _ => "draw",
         });
     }
+    private const int MaxEnemyActionsPerTurn = 16;
+
     private static void Play(EncounterContext context, GameState board, Move move)
     {
         bool enemy = board.SideToMove == Side.Black;
         var result = Game.PlayTurn(board, move);
         if (!result.Accepted) throw new InvalidOperationException($"Battle resolution failed: {result.RejectReason}");
         board.ClearHistory();
-        context.Effects.Add(new BattleStep(board.Capture(), move.From, move.To, enemy));
+        context.Effects.Add(new BattleStep(board.Capture(), move.IsSpell ? move.To : move.From, move.To, enemy));
         // Clock time the engine gives or takes from your side (Chrono capture, clock relics) goes on the run clock.
         if (result.WhiteClockDeltaMs != 0) context.AdjustTimer(result.WhiteClockDeltaMs, "battle");
     }

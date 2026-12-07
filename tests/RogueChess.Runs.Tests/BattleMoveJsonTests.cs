@@ -12,6 +12,7 @@ public class BattleMoveJsonTests
     {
         string json = RunJson.Write(new BattleMove(12, 28));
         Assert.DoesNotContain("ree", json);
+        Assert.DoesNotContain("pell", json);
         Assert.Equal(new BattleMove(12, 28), RunJson.Read<BattleMove>(json));
     }
 
@@ -19,6 +20,13 @@ public class BattleMoveJsonTests
     public void A_free_move_round_trips()
     {
         var move = new BattleMove(3, 15, Free: true);
+        Assert.Equal(move, RunJson.Read<BattleMove>(RunJson.Write(move)));
+    }
+
+    [Fact]
+    public void A_spell_round_trips()
+    {
+        var move = new BattleMove(-1, 15, Spell: true);
         Assert.Equal(move, RunJson.Read<BattleMove>(RunJson.Write(move)));
     }
 }

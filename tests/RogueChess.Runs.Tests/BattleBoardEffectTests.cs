@@ -110,7 +110,7 @@ public class BattleBoardEffectTests
     }
 
     [Fact]
-    public void Every_prototype_encounter_gives_you_a_king_four_pawns_a_knight_and_a_bishop_with_no_abilities()
+    public void Every_prototype_encounter_gives_you_a_king_four_pawns_a_knight_and_a_bishop()
     {
         string dir = System.AppContext.BaseDirectory;
         while (!System.IO.File.Exists(System.IO.Path.Combine(dir, "run", "prototype.json"))) dir = System.IO.Path.GetDirectoryName(dir)!;
@@ -125,7 +125,13 @@ public class BattleBoardEffectTests
                 var army = RogueChess.Engine.Encounters.EncounterGenerator.GenerateArmy(player, Catalog, seed);
                 var kinds = army.Select(p => p.Def.Id).OrderBy(id => id).ToList();
                 Assert.Equal(new[] { "bishop", "king", "knight", "pawn", "pawn", "pawn", "pawn" }, kinds);
-                Assert.All(army, p => Assert.Empty(p.Abilities));
+                // The inn's bishop is a Net Thrower (spells); no other piece, and no other encounter's army, has an ability.
+                foreach (var piece in army)
+                {
+                    if (encounter.Id == "hanging-pawn" && piece.Def.Id == "bishop")
+                        Assert.Equal(new[] { "net-thrower" }, piece.Abilities.Select(a => a.Id));
+                    else Assert.Empty(piece.Abilities);
+                }
             }
         }
     }

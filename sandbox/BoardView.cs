@@ -190,6 +190,7 @@ public partial class BoardView : Control
         "scapegoat" => "Sg",
         "phantom" => "Ph",
         "predator" => "Pr",
+        "net-thrower" => "Nt",
         _ => name.Length >= 2 ? name[..2] : name,
     };
 
@@ -204,6 +205,7 @@ public partial class BoardView : Control
         "miasma" => new Color(0.6f, 0.25f, 0.75f),
         "infected" => new Color(0.4f, 0.6f, 0.1f),
         "trapped" => new Color(0.45f, 0.42f, 0.38f),
+        "net-thrower" => new Color(0.2f, 0.55f, 0.6f),
         _ => Color.FromHsv((id.GetHashCode() & 0xFFFF) / 65535f, 0.6f, 0.75f),
     };
 

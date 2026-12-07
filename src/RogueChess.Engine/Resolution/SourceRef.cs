@@ -64,7 +64,7 @@ public enum VarTargetKind : byte
     Tile,
     Global,
 
-    /// <summary>A side's variables (slots <see cref="VarTarget.ExtraTurnsSlot"/> and <see cref="VarTarget.WonSlot"/>).</summary>
+    /// <summary>A side's variables (slots <see cref="VarTarget.ExtraTurnsSlot"/>, <see cref="VarTarget.WonSlot"/> and <see cref="VarTarget.SpellSlot"/>).</summary>
     Side,
 }
 
@@ -78,6 +78,10 @@ public readonly record struct VarTarget(VarTargetKind Kind, int PieceId = -1, Ab
     /// <summary>Side variable 1: above zero, the side has won outright (<see cref="GameState.HasWon"/>), e.g. its
     /// king reached the coin. Content declares a win with <c>Proposal.AddVar(VarTarget.OfSide(side), WonSlot, 1, cause)</c>.</summary>
     public const int WonSlot = 1;
+
+    /// <summary>Side variable 2: the <see cref="Content.Spells.SpellDef.Code"/> of the side's banked spell, 0 for none
+    /// (<see cref="GameState.Spell"/>). Set it (don't add to it): a new spell replaces the banked one.</summary>
+    public const int SpellSlot = 2;
 
     public static VarTarget OfAbility(Piece piece, AbilityDef ability) => new(VarTargetKind.Ability, piece.Id, ability);
     public static VarTarget OfTile(int square) => new(VarTargetKind.Tile, Square: square);

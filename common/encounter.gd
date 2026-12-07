@@ -6,10 +6,15 @@ const BoardInspect := preload("res://common/board_inspect.gd")
 const ChessSet := preload("res://inn/chess_set.gd")
 const InnMatch := preload("res://inn/InnMatch.cs")
 const RunClock := preload("res://common/run_clock.gd")
+const SpellSlot := preload("res://common/spell_slot.gd")
+const SpellCharge := preload("res://common/spell_charge.gd")
 const ShaderWarmup := preload("res://common/shader_warmup.gd")
 const MENU_SCENE := "res://menu/MainMenu.tscn"
 const AudioSettings := preload("res://common/audio_settings.gd")
 const FPS_CAP := 60
+## Encounter sound (the inn's fire and crowd, the gutter's coin...). Off: every encounter is silent;
+## your volume setting comes back when you leave.
+const SOUND_ENABLED := false
 
 @export var skip_intro := false
 @export var preview_kind := "bartender"
@@ -43,6 +48,10 @@ var _status: Label
 var _hint: Label
 var _undo_button: Button
 var _leave_button: Button
+var _spell_slot: SpellSlot
+var _spell_charge: SpellCharge
+## Choosing where to cast your banked spell: _reach holds its targets.
+var _casting := false
 var _chosen := -1
 var _reach: Array = []
 var _threat: Array = []
@@ -58,6 +67,9 @@ func _ready() -> void:
 	($Display.material as ShaderMaterial).set_shader_parameter("stage_texture", _stage.get_texture())
 	_base_fov = _camera.fov
 	AudioSettings.load_and_apply()
+	# A prewarmed encounter is built behind the menu: it goes quiet when it's shown (_begin_play).
+	if not prewarm:
+		_silence()
 	_build_encounter()
 	_match = InnMatch.new()
 	_match.set("PreviewKind", preview_kind)
@@ -79,6 +91,13 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Engine.max_fps = _previous_fps_cap
+	if not SOUND_ENABLED:
+		AudioSettings.load_and_apply()
+
+
+func _silence() -> void:
+	if not SOUND_ENABLED:
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Master"), true)
 	_release_encounter()
 
 
@@ -159,6 +178,7 @@ func _begin_play() -> void:
 	_match.connect("Thinking", func() -> void:
 		_say(_thinking_text())
 		_undo_button.disabled = true
+		_spell_slot.usable = false
 		_leave_button.disabled = true)
 	_match.connect("Finished", _on_finished)
 	_match.connect("Refreshed", _on_refreshed)
@@ -167,6 +187,7 @@ func _begin_play() -> void:
 		_say(message))
 	_board.show_pieces(_match.Pieces(), false)
 	_playing = true
+	_silence()
 	_build_hud()
 	_match.StartClock()
 	_play_started()
@@ -178,9 +199,11 @@ func _on_refreshed() -> void:
 	_show_tiles()
 	_after_refresh()
 	_chosen = -1
+	_casting = false
 	_refresh_marks()
 	_undo_button.disabled = _finished or not _match.CanUndo()
 	_leave_button.disabled = false
+	_refresh_spell()
 	_say_turn()
 
 
@@ -190,9 +213,11 @@ func _on_moved(from: int, to: int, by_enemy: bool) -> void:
 		return
 	_board.show_pieces(_match.Pieces())
 	_show_tiles()
-	_last = [from, to]
+	_last = [from, to].filter(func(square: int) -> bool: return square >= 0)
 	_chosen = -1
+	_casting = false
 	_refresh_marks()
+	_refresh_spell()
 	_after_move()
 	_say_turn()
 
@@ -202,6 +227,7 @@ func _on_finished(winner: String) -> void:
 	_leave_button.text = "Return to map"
 	_leave_button.disabled = false
 	_undo_button.disabled = true
+	_refresh_spell()
 	_finish_encounter(winner)
 
 
@@ -245,6 +271,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_click(_square_under(event.position))
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		_chosen = -1
+		_cancel_cast()
 		_refresh_marks()
 	elif event is InputEventMouseMotion:
 		var square := _square_under(event.position)
@@ -269,6 +296,15 @@ func _set_zoom(zoom: float) -> void:
 func _click(square: int) -> void:
 	if not _can_play():
 		return
+	if _casting:
+		_casting = false
+		if square in _reach:
+			_reach = []
+			_threat = []
+			_match.TryCastSpell(square)
+			return
+		_refresh_spell()
+		_say_turn()
 	if _chosen >= 0 and square in _reach:
 		var from := _chosen
 		_chosen = -1
@@ -285,7 +321,7 @@ func _click(square: int) -> void:
 
 
 func _refresh_marks() -> void:
-	if _chosen < 0:
+	if _chosen < 0 and not _casting:
 		_reach = []
 		_threat = []
 	_board.mark(_chosen, _reach, _threat, _last, _match.CheckedKing())
@@ -318,6 +354,19 @@ func _build_hud() -> void:
 		save.text = "Save run"
 		save.pressed.connect(func() -> void: get_parent().SaveNow())
 		actions.add_child(save)
+	_spell_charge = SpellCharge.new()
+	_spell_charge.setup(_board, _camera)
+	_hud.add_child(_spell_charge)
+	_spell_slot = SpellSlot.new()
+	_spell_slot.pressed.connect(_on_spell_pressed)
+	_hud.add_child(_spell_slot)
+	# Pinned to the bottom-left corner, 22 px in.
+	_spell_slot.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_spell_slot.offset_left = 22
+	_spell_slot.offset_right = 22 + SpellSlot.SIZE
+	_spell_slot.offset_top = -22 - SpellSlot.SIZE
+	_spell_slot.offset_bottom = -22
+	_refresh_spell()
 	_inspect.add_hint(_hud)
 	var clock := RunClock.new()
 	clock.track(_match)
@@ -345,6 +394,47 @@ func _build_hud() -> void:
 	_hud.add_child(_hint)
 	create_tween().tween_property(_hint, "modulate:a", 1.0, 0.6)
 	create_tween().tween_property(_status, "modulate:a", 1.0, 0.6)
+
+
+## The spell slot (bottom left): empty, or your banked spell's icon. Shown when you can get spells
+## (a generator of yours) or hold one. The circles over your generators show their next spell coming.
+func _refresh_spell() -> void:
+	if not _spell_slot:
+		return
+	var charges: Array = _match.SpellCharges()
+	var spell: String = _match.SpellId()
+	_spell_slot.visible = spell != "" or not charges.is_empty()
+	_spell_slot.spell_id = spell
+	_spell_slot.casting = _casting
+	_spell_slot.usable = not _finished and _can_play() and not _match.SpellTargets().is_empty()
+	_spell_slot.tooltip_text = (_match.SpellName() + ": " + _match.SpellDescription()
+		+ " Casting doesn't end your turn. Click to choose a target.") if spell != "" else "No spell ready."
+	_spell_charge.show_charges([] if _finished else charges)
+
+
+func _on_spell_pressed() -> void:
+	if not _can_play() or _match.SpellName() == "":
+		return
+	if _casting:
+		_cancel_cast()
+		_refresh_marks()
+		return
+	_chosen = -1
+	_casting = true
+	_reach = Array(_match.SpellTargets())
+	_threat = _reach.duplicate()
+	_refresh_marks()
+	_refresh_spell()
+	_say(_match.SpellName() + ": choose a target.")
+
+
+func _cancel_cast() -> void:
+	if _casting:
+		_casting = false
+		_reach = []
+		_threat = []
+		_refresh_spell()
+		_say_turn()
 
 
 func _say(text: String) -> void:

@@ -6,6 +6,7 @@ using RogueChess.Engine.Content.Abilities;
 using RogueChess.Engine.Content.BoardEffects;
 using RogueChess.Engine.Content.Consumables;
 using RogueChess.Engine.Content.Relics;
+using RogueChess.Engine.Content.Spells;
 using RogueChess.Engine.Content.Tiles;
 using RogueChess.Engine.Core;
 using RogueChess.Engine.Notation;
@@ -125,6 +126,15 @@ public static class DemoScenarios
         new("wall-placement", "abilities", "Wall Placement", "Instead of moving, raises a wall on a square within 2.",
             "5k/6/r5/6/6/1R3K w - - 0 1", Grant(("b1", CasterAbility.WallPlacement)),
             new DemoStep[] { new("b1a2@wall-placement", "The rook raises a wall on a2."), new("show:a4", "The black rook's slide now stops at the wall.", 1.2) }),
+
+        // ------------------------------------------------------------------ spell generators (power-ups that bank spells)
+        new("net-thrower", "abilities", "Net Thrower", "Spell generator: at the end of every 4th turn of its owner, banks a Throw Net. Throw Net traps an enemy that isn't a king. Casting a spell doesn't end the turn; you bank one spell at most.",
+            "5k/6/3r2/6/6/1N3K w - - 0 1", s => s.GrantAbility(At(s, "b1"), PeriodicSpellGenerator.NetThrower, 2),
+            new DemoStep[] { new("f1e1", "The knight counts White's turns: 3 of 4.", 0.6), new("f6e6", "", 0.3),
+                new("e1f1", "The 4th turn ends: White banks a Throw Net.", 1.0), new("e6f6", "", 0.3),
+                new("spell:throw-net@d4", "White nets the rook. Casting doesn't end the turn...", 1.0),
+                new("b1c3", "...so White still moves.", 0.6),
+                new("f6e6", "The netted rook can't move until an ally frees it.", 1.4) }),
 
         // ------------------------------------------------------------------ diseases (contagious statuses)
         new("plague", "abilities", "Plague (disease)", "Every 2 of its turns, spreads to one random piece next to it, friend or foe. Kills its carrier after 4 turns.",
