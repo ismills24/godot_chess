@@ -20,6 +20,9 @@ const LIP_Z := 0.08
 const LAYOUT := Vector3(0, 0.50, 0.88)
 ## Hero roofs are pushed out along their view rays by this factor (see ChimneyCorner.tscn).
 const HERO_SCALE := 8.0
+## The street below the near rows. From the raised seat you see down past the ledge to it, so
+## the near houses stand on it rather than ending in mid-air over the fog.
+const GROUND_Y := -24.0
 const ATLAS := "res://experiments/chimney_corner/textures/city_atlas.png"
 
 # Atlas tiles, (column, row) of 64 px in a 256 px texture.
@@ -130,9 +133,9 @@ func _build_city() -> void:
 	rng.seed = 1888
 	# Walls under the two generated hero roofs (their authored shells, at real scale).
 	var left_top := hero(Vector3(-0.43, -0.30, -1.30))
-	_walls(left_top.x - 4.16, left_top.x + 4.16, left_top.z + 3.04, 6.08, left_top.y, FACADES[1], 0.30, 2)
+	_walls(left_top.x - 4.16, left_top.x + 4.16, left_top.z + 3.04, 6.08, left_top.y, FACADES[1], 0.30, _storeys(left_top.y))
 	var mid_top := hero(Vector3(0.92, -0.95, -2.45))
-	_walls(mid_top.x - 3.28, mid_top.x + 3.28, mid_top.z + 2.40, 4.8, mid_top.y, FACADES[0], 0.30, 3)
+	_walls(mid_top.x - 3.28, mid_top.x + 3.28, mid_top.z + 2.40, 4.8, mid_top.y, FACADES[0], 0.30, _storeys(mid_top.y))
 	# Lead flats close the shells' tops: without them the gap between the cornice and the hero
 	# roof's eaves showed straight through the house to lit dormers on the row behind.
 	for shell_top: Array in [[left_top, 4.16, 3.04, 6.08], [mid_top, 3.28, 2.40, 4.8]]:
@@ -172,9 +175,19 @@ func _build_city() -> void:
 				var rise := rng.randf_range(-1.4, 1.4) * (1.0 + distance / 50.0)
 				# Lower storeys are under the next row's roofs and the fog: draw only what shows.
 				_far = distance > 70.0
-				_house(x, x + width, front + jitter, depth, eaves + rise, 4 if distance < 30.0 else 2 if _far else 3)
+				_house(x, x + width, front + jitter, depth, eaves + rise, maxi(_storeys(eaves + rise), 2 if _far else 3))
 			x += width + (rng.randf_range(2.0, 5.0) if rng.randf() < 0.12 else 0.0)
 	_tower()
+	# The street under every row, from under our own building out to the last terrace: setts in
+	# 3 m tiles near, coarser where the fog takes them. Seen down the gaps between the houses.
+	_quad_strip(Vector3(-36.0, GROUND_Y, 1.0), Vector3(36.0, GROUND_Y, 1.0),
+		Vector3(36.0, GROUND_Y, -30.0), Vector3(-36.0, GROUND_Y, -30.0), STONE, 3.0, 3.0)
+	_quad_strip(Vector3(-140.0, GROUND_Y, -30.0), Vector3(140.0, GROUND_Y, -30.0),
+		Vector3(140.0, GROUND_Y, -130.0), Vector3(-140.0, GROUND_Y, -130.0), STONE, 10.0, 10.0)
+
+## Storeys of 3.1 m from these eaves down to the street (none for rows already below it).
+static func _storeys(eaves: float) -> int:
+	return maxi(0, ceili((eaves - GROUND_Y) / 3.1))
 
 ## A terraced house: facade of window bays facing the camera, cornice, roof, chimney stacks.
 func _house(x0: float, x1: float, front: float, depth: float, eaves: float, floors: int) -> void:
