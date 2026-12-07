@@ -178,12 +178,32 @@ func _build_city() -> void:
 				_house(x, x + width, front + jitter, depth, eaves + rise, maxi(_storeys(eaves + rise), 2 if _far else 3))
 			x += width + (rng.randf_range(2.0, 5.0) if rng.randf() < 0.12 else 0.0)
 	_tower()
-	# The street under every row, from under our own building out to the last terrace: setts in
-	# 3 m tiles near, coarser where the fog takes them. Seen down the gaps between the houses.
+	_neighbour()
+	# The street under every row, from under our own building out to the last terrace: dark
+	# wet setts (the lead tile) in 3 m tiles near, coarser where the fog takes them. Seen only
+	# down the gaps between the houses, 24 m below.
 	_quad_strip(Vector3(-36.0, GROUND_Y, 1.0), Vector3(36.0, GROUND_Y, 1.0),
-		Vector3(36.0, GROUND_Y, -30.0), Vector3(-36.0, GROUND_Y, -30.0), STONE, 3.0, 3.0)
+		Vector3(36.0, GROUND_Y, -30.0), Vector3(-36.0, GROUND_Y, -30.0), LEAD, 3.0, 3.0)
 	_quad_strip(Vector3(-140.0, GROUND_Y, -30.0), Vector3(140.0, GROUND_Y, -30.0),
-		Vector3(140.0, GROUND_Y, -130.0), Vector3(-140.0, GROUND_Y, -130.0), STONE, 10.0, 10.0)
+		Vector3(140.0, GROUND_Y, -130.0), Vector3(-140.0, GROUND_Y, -130.0), LEAD, 10.0, 10.0)
+
+## The next house along our terrace, four storeys lower: past the parapet's right end you look
+## down onto its slates, not 24 m of open street. Built after the rows so their layout holds.
+func _neighbour() -> void:
+	var x0 := 0.8
+	var x1 := 10.8
+	var front := 1.0
+	var back := -12.0
+	var eaves := -15.0
+	_walls(x0, x1, front, front - back, eaves, FACADES[2], 0.25, _storeys(eaves))
+	# Ridge running away from us, so both slopes face up toward the seat.
+	var mid := (x0 + x1) * 0.5
+	var rise := (x1 - x0) * 0.5 * tan(deg_to_rad(22.0))
+	_quad_strip(Vector3(x0 - 0.2, eaves, front), Vector3(x0 - 0.2, eaves, back),
+		Vector3(mid, eaves + rise, back), Vector3(mid, eaves + rise, front), SLATES[0], 2.4, 2.4)
+	_quad_strip(Vector3(x1 + 0.2, eaves, back), Vector3(x1 + 0.2, eaves, front),
+		Vector3(mid, eaves + rise, front), Vector3(mid, eaves + rise, back), SLATES[0], 2.4, 2.4)
+	_stacks(x0 + 0.8, x1 - 0.8, back + 2.5, eaves + rise * 0.5)
 
 ## Storeys of 3.1 m from these eaves down to the street (none for rows already below it).
 static func _storeys(eaves: float) -> int:
