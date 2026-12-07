@@ -74,15 +74,43 @@
 	  "vae_name": "trellis_2_shape_vae_bf16.safetensors"
 	}
   },
-  "9": {
-	"class_type": "CFGOverride",
+  "40": {
+	"class_type": "KSamplerSelect",
+	"inputs": {
+	  "sampler_name": "euler"
+	}
+  },
+  "41": {
+	"class_type": "ManualSigmas",
+	"inputs": {
+	  "sigmas": "1.00000000000000000, 0.98214285714285721, 0.96153846153846145, 0.93750000000000000, 0.90909090909090917, 0.87499999999999989, 0.83333333333333337, 0.78124999999999989, 0.71428571428571441, 0.62500000000000000, 0.49999999999999994, 0.31250000000000011, 0.00000000000000000"
+	}
+  },
+  "42": {
+	"class_type": "ManualSigmas",
+	"inputs": {
+	  "sigmas": "1.00000000000000000, 0.97058823529411775, 0.93749999999999989, 0.90000000000000002, 0.85714285714285710, 0.80769230769230760, 0.75000000000000000, 0.68181818181818188, 0.59999999999999998, 0.50000000000000000, 0.37499999999999994, 0.21428571428571436, 0.00000000000000000"
+	}
+  },
+  "11": {
+	"class_type": "ModelSamplingSD3",
 	"inputs": {
 	  "model": [
 		"7",
 		0
 	  ],
+	  "shift": 5
+	}
+  },
+  "9": {
+	"class_type": "CFGOverride",
+	"inputs": {
+	  "model": [
+		"11",
+		0
+	  ],
 	  "cfg": 1,
-	  "start_percent": 0.667,
+	  "start_percent": 0.7692308431952548,
 	  "end_percent": 1
 	}
   },
@@ -96,16 +124,6 @@
 	  "multiplier": 0.7
 	}
   },
-  "11": {
-	"class_type": "ModelSamplingSD3",
-	"inputs": {
-	  "model": [
-		"10",
-		0
-	  ],
-	  "shift": 5
-	}
-  },
   "12": {
 	"class_type": "EmptyTrellis2LatentStructure",
 	"inputs": {
@@ -113,10 +131,10 @@
 	}
   },
   "13": {
-	"class_type": "KSampler",
+	"class_type": "SamplerCustom",
 	"inputs": {
 	  "model": [
-		"11",
+		"10",
 		0
 	  ],
 	  "positive": [
@@ -131,12 +149,17 @@
 		"12",
 		0
 	  ],
-	  "seed": 56,
-	  "steps": 12,
+	  "noise_seed": 42,
 	  "cfg": 7.5,
-	  "sampler_name": "euler",
-	  "scheduler": "normal",
-	  "denoise": 1
+	  "sampler": [
+		"40",
+		0
+	  ],
+	  "sigmas": [
+		"41",
+		0
+	  ],
+	  "add_noise": true
 	}
   },
   "14": {
@@ -170,15 +193,25 @@
 	  ]
 	}
   },
-  "16": {
-	"class_type": "CFGOverride",
+  "50": {
+	"class_type": "ModelSamplingSD3",
 	"inputs": {
 	  "model": [
 		"7",
 		0
 	  ],
+	  "shift": 3
+	}
+  },
+  "16": {
+	"class_type": "CFGOverride",
+	"inputs": {
+	  "model": [
+		"50",
+		0
+	  ],
 	  "cfg": 1,
-	  "start_percent": 0.769,
+	  "start_percent": 0.666666759259249,
 	  "end_percent": 1
 	}
   },
@@ -193,7 +226,7 @@
 	}
   },
   "18": {
-	"class_type": "KSampler",
+	"class_type": "SamplerCustom",
 	"inputs": {
 	  "model": [
 		"17",
@@ -211,12 +244,17 @@
 		"15",
 		2
 	  ],
-	  "seed": 42,
-	  "steps": 20,
+	  "noise_seed": 42,
 	  "cfg": 7.5,
-	  "sampler_name": "euler",
-	  "scheduler": "normal",
-	  "denoise": 1
+	  "sampler": [
+		"40",
+		0
+	  ],
+	  "sigmas": [
+		"42",
+		0
+	  ],
+	  "add_noise": true
 	}
   },
   "19": {

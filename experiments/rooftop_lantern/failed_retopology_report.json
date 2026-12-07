@@ -1,0 +1,82 @@
+{
+  "source": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\7ba20ec46891\\model_00001.glb",
+  "source_sha256": "00e7056231ce7ec1c3502c118f69d951ca522267d19a1aac165a759be569b897",
+  "before": {
+    "vertices": 962491,
+    "faces": 1954508,
+    "triangles": 1954510,
+    "boundary_edges": 55940,
+    "nonmanifold_edges": 107895,
+    "nonmanifold_vertices": 61984,
+    "inconsistent_edges": 20021,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "signed_volume": 0.0026983572022355492,
+    "closed_manifold": false
+  },
+  "height": 0.5,
+  "source_preserved_in_blend": true,
+  "self_intersections_checked": false,
+  "texture_rebake_required": true,
+  "rig": null,
+  "repair_voxel_size": 0.00390625,
+  "after_repair": {
+    "vertices": 37390,
+    "faces": 36870,
+    "triangles": 73704,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "nonmanifold_vertices": 0,
+    "inconsistent_edges": 0,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "signed_volume": 0.0036416284989118203,
+    "closed_manifold": true
+  },
+  "after_precondition": {
+    "vertices": 8933,
+    "faces": 13901,
+    "triangles": 16584,
+    "boundary_edges": 412,
+    "nonmanifold_edges": 412,
+    "nonmanifold_vertices": 0,
+    "inconsistent_edges": 0,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "signed_volume": 0.0036349784516832495,
+    "closed_manifold": false
+  },
+  "precondition_reverted": true,
+  "before_quad": {
+    "vertices": 74224,
+    "faces": 147372,
+    "triangles": 147372,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "nonmanifold_vertices": 0,
+    "inconsistent_edges": 0,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "signed_volume": 0.0036416225110057782,
+    "closed_manifold": true
+  },
+  "quad_operator_result": [
+    "CANCELLED"
+  ],
+  "quad_succeeded": false,
+  "topology": "automatic_quad_remesh_requires_art_review",
+  "after": {
+    "vertices": 74224,
+    "faces": 147372,
+    "triangles": 147372,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "nonmanifold_vertices": 0,
+    "inconsistent_edges": 0,
+    "loose_vertices": 0,
+    "degenerate_faces": 0,
+    "signed_volume": 0.0036416225110057782,
+    "closed_manifold": true
+  },
+  "export_passed": false
+}

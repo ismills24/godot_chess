@@ -4,14 +4,19 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 import urllib.request
 import urllib.error
 import uuid
-
-import harness_config
+import hashlib
 
 HERE = Path(__file__).resolve().parent
+# Windows embedded Python's isolated ._pth omits the script directory.
+# Add only this tool's directory so sibling modules work without changing ComfyUI.
+sys.path.insert(0, str(HERE))
+import harness_config
+
 ROOT = HERE.parents[1]
 CONFIG = harness_config.load()
 COMFY = ROOT / CONFIG['comfy_portable'] / 'ComfyUI'
@@ -33,7 +38,7 @@ def doctor():
         stats = request('/system_stats')
         schemas = request('/object_info')
         from build_workflows import build
-        missing = sorted({n['class_type'] for n in build(True).values()} - schemas.keys())
+        missing = sorted({n['class_type'] for n in build(False).values()} - schemas.keys())
         from download_models import MODELS
         absent = [name for _, name, _ in MODELS if not (COMFY/'models'/name).is_file()]
         report.update({'version': stats['system']['comfyui_version'], 'devices': stats['devices'],
@@ -45,6 +50,8 @@ def doctor():
         raise RuntimeError('Harness dependencies are incomplete')
 
 def generate(args):
+    if args.textured:
+        raise ValueError('Legacy --textured forces reduction to 25K and is retired. Generate geometry, run export-official, inspect it, then bake onto the reviewed target.')
     reference = Path(args.reference).resolve(strict=True)
     if reference.suffix.lower() not in ('.png', '.jpg', '.jpeg', '.webp'):
         raise ValueError('Use a PNG, JPEG or WebP reference')
@@ -61,10 +68,13 @@ def generate(args):
     graph['31']['inputs']['filename_prefix'] = f'asset_harness/{job}/model'
     for node in graph.values():
         if node['class_type'] == 'KSampler': node['inputs']['seed'] = args.seed
+        if node['class_type'] == 'SamplerCustom': node['inputs']['noise_seed'] = args.seed
     (directory/'prompt.json').write_text(json.dumps(graph, indent=2))
     response = request('/prompt', {'prompt': graph, 'client_id': f'asset-harness-{job}'})
     if response.get('node_errors'): raise RuntimeError(response['node_errors'])
     manifest = {'job': job, 'prompt_id': response['prompt_id'], 'reference': str(reference),
+        'reference_sha256': hashlib.sha256(reference.read_bytes()).hexdigest(),
+        'sampling_revision': 'official-sigmas-12steps-guidance06-v1',
         'workflow': workflow_name, 'seed': args.seed, 'humanoid': args.humanoid,
         'pose_reviewed': args.pose_confirmed, 'directory': str(directory)}
     (directory/'job.json').write_text(json.dumps(manifest, indent=2))
@@ -124,8 +134,16 @@ if __name__ == '__main__':
     proc.add_argument('--repair', action='store_true'); proc.add_argument('--quad', action='store_true')
     proc.add_argument('--target-faces', type=int, default=12000); proc.add_argument('--height', type=float, default=2)
     proc.add_argument('--rig', help='JSON bone landmarks in normalized Blender Z-up coordinates')
+    exp = sub.add_parser('export-official')
+    exp.add_argument('input'); exp.add_argument('output')
+    exp.add_argument('--grid-size', type=int, choices=[512,1024,1536], default=512)
+    exp.add_argument('--target', type=int, default=500000)
     args = parser.parse_args()
     if args.command == 'doctor': doctor()
     elif args.command == 'generate': generate(args)
     elif args.command == 'status': status(args.manifest)
+    elif args.command == 'export-official':
+        subprocess.run([str(ROOT/'.tools/trellis_official_export/Scripts/python.exe'),
+            str(HERE/'official_export.py'), args.input, args.output,
+            '--grid-size', str(args.grid_size), '--target', str(args.target)], check=True)
     else: process(args)

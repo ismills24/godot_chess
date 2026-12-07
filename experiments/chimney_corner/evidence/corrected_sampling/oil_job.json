@@ -1,0 +1,16 @@
+{
+  "job": "cdeddf5dfdb2",
+  "prompt_id": "c49241db-42b5-4bdb-8226-7f4d545beabf",
+  "reference": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\experiments\\rooftop_lantern\\reference_oil.png",
+  "reference_sha256": "17fce857453964e08d6029d0d8e06fbfcd9955ce7cbde3e3469100ca96ac8f0e",
+  "sampling_revision": "official-sigmas-12steps-guidance06-v1",
+  "workflow": "trellis2_512_geometry",
+  "seed": 42,
+  "humanoid": false,
+  "pose_reviewed": false,
+  "directory": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\cdeddf5dfdb2",
+  "generated_models": [
+    "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\cdeddf5dfdb2\\model_00001.glb"
+  ],
+  "status": "generated"
+}

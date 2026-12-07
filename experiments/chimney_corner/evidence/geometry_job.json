@@ -1,0 +1,14 @@
+{
+  "job": "be2c2ab62fbe",
+  "prompt_id": "f112f078-9f3c-4993-88c9-6be6577b4518",
+  "reference": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\experiments\\chimney_corner\\references\\chimney_reference.png",
+  "workflow": "trellis2_512_geometry",
+  "seed": 42,
+  "humanoid": false,
+  "pose_reviewed": false,
+  "directory": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\be2c2ab62fbe",
+  "generated_models": [
+    "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\be2c2ab62fbe\\model_00001.glb"
+  ],
+  "status": "generated"
+}

@@ -94,6 +94,23 @@
           "quiescenceDepth": 4, "choiceMargin": 60, "rootNoise": 30, "blunderChance": 0.05
         }
       }
+    },
+    {
+      "id": "chimney-corner",
+      "name": "Chimney Corner",
+      "kind": "rooftop",
+      "x": 2,
+      "y": 3,
+      "parameters": {
+        "width": 6, "height": 6,
+        "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
+        "enemy": { "pieceValue": 9, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"] },
+        "ai": {
+          "id": "rooftop-opponent", "name": "Rooftop opponent",
+          "maxDepth": 2, "nodeBudget": 40000, "timeBudgetMs": 0,
+          "quiescenceDepth": 3, "choiceMargin": 60, "rootNoise": 20, "blunderChance": 0.05
+        }
+      }
     }
   ]
 }

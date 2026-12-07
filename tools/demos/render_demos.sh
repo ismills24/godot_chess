@@ -34,3 +34,20 @@ for pair in "${pairs[@]}"; do
   python tools/demos/make_gif.py "$frames" "$demos/$folder/$id.gif" --width 640 --step 2 --fps 15
   rm -rf "$frames"
 done
+
+# Presentation-time capture of the anchored rooftop smoke at the actual gameplay framing.
+if [ $# -eq 0 ] || [[ "$want" == *" chimney-smoke "* ]]; then
+  timeout 180 "$godot" --path . --resolution 1600x900 \
+    --script res://experiments/chimney_corner/capture_smoke.gd > "$tmp/chimney-smoke.log" 2>&1 \
+    || { tail -20 "$tmp/chimney-smoke.log"; exit 1; }
+  python tools/demos/make_gif.py artifacts/asset_harness/roof_smoke_frames \
+    "$demos/other/chimney-smoke.gif" --width 800 --step 1 --fps 10
+fi
+
+# The rooftop's living lights: the lantern flame through a draught, and the city's windows.
+for shot in flame windows; do
+  if [ $# -eq 0 ] || [[ "$want" == *" chimney-$shot "* ]]; then
+    timeout 180 "$godot" --path . --resolution 1600x900       --script res://experiments/chimney_corner/capture_lights.gd -- $shot "artifacts/demos/chimney_$shot"       > "$tmp/chimney-$shot.log" 2>&1 || { tail -20 "$tmp/chimney-$shot.log"; exit 1; }
+    python tools/demos/make_gif.py "artifacts/demos/chimney_$shot" "$demos/other/chimney-$shot.gif"       --width $([ $shot = flame ] && echo 560 || echo 720) --step 1 --fps 10
+  fi
+done

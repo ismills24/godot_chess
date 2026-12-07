@@ -1,0 +1,36 @@
+{
+  "visible_triangle_coordinates_and_winding_exact": true,
+  "regenerated_shape_exact": true,
+  "source_triangles": 14220,
+  "textured_triangles": 14220,
+  "source_zero_area_triangles": 89,
+  "textured_zero_area_triangles": 89,
+  "uv_vertex_count": 10644,
+  "texture_images": 2,
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 1.0,
+        "roughnessFactor": 1.0,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 1,
+          "texCoord": 0
+        }
+      },
+      "doubleSided": true
+    }
+  ],
+  "source_sha256": "0407bfda7b3677267eabe6767642f2f28d3e1235044ec1810b66814f2d2d035e",
+  "textured_sha256": "840dde8bfffd1aba530281261113e570544d9644a1ec48adf1c0a50146641b84",
+  "bytes": 1553392
+}

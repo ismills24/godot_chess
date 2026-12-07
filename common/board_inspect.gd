@@ -67,10 +67,20 @@ func setup(board: Node3D, scenery: Array[Node], camera: Camera3D,
 		_collect(branch)
 
 
+## Effect sheets (camera-facing glows, fog and smoke quads) join this group to opt out of the
+## black dimming overlay, which would darken their whole rectangle; they fade by dim_amount().
+const SELF_DIMMING := &"inspect_self_dimming"
+
+
+## How far the scenery is dimmed for inspection, 0 to 1.
+func dim_amount() -> float:
+	return _amount
+
+
 func _collect(node: Node) -> void:
 	if node == _board:
 		return
-	if node is GeometryInstance3D:
+	if node is GeometryInstance3D and not node.is_in_group(SELF_DIMMING):
 		_scenery.append(node)
 		_original_overlays.append(node.material_overlay)
 		_original_shadows.append(node.cast_shadow)

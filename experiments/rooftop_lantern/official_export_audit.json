@@ -1,0 +1,46 @@
+{
+  "input_sha256": "37781f6e5f5fd0ada6686b6792be6e892a42f060ba48efbc24ab65d31e83bd5b",
+  "upstream_source_sha256": "ef51a1ba0f2748ffb4c265b47d382cee956f23c6a52d0f3587e6d8beccb7e54a",
+  "source_url": "https://github.com/microsoft/TRELLIS.2/blob/main/o-voxel/o_voxel/postprocess.py",
+  "scope": "Official geometry stages executed verbatim; UV unwrapping and texture baking omitted",
+  "remesh": false,
+  "target": 1000000,
+  "before": {
+    "vertices": 1010338,
+    "triangles": 2043284,
+    "boundary_edges": 14830,
+    "overfull_edges": 26264,
+    "inconsistent_edges": 80616
+  },
+  "after": {
+    "vertices": 488428,
+    "triangles": 941603,
+    "boundary_edges": 34215,
+    "overfull_edges": 0,
+    "inconsistent_edges": 1
+  },
+  "bounds_before": [
+    [
+      -0.2657756805419922,
+      -0.5000410079956055,
+      -0.23668861389160156
+    ],
+    [
+      0.2658557891845703,
+      0.49999046325683594,
+      0.23714828491210938
+    ]
+  ],
+  "bounds_after": [
+    [
+      -0.2657451629638672,
+      -0.5000410079956055,
+      -0.2366623878479004
+    ],
+    [
+      0.26584529876708984,
+      0.49999046325683594,
+      0.23714828491210938
+    ]
+  ]
+}

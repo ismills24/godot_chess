@@ -1,0 +1,52 @@
+[
+  {
+    "target": 100000,
+    "actual": {
+      "vertices": 55332,
+      "triangles": 98075,
+      "boundary_edges": 8832,
+      "overfull_edges": 4,
+      "inconsistent_edges": 0
+    },
+    "steps": 37,
+    "final_threshold": 1e-06,
+    "stopped_above_target": false,
+    "surface_distance": {
+      "source_to_trial": {
+        "p99_height": 0.0004164632991887629,
+        "max_sampled_height": 0.010881300084292889
+      },
+      "trial_to_source": {
+        "p99_height": 0.00021606679365504533,
+        "max_sampled_height": 0.002188201528042555
+      }
+    },
+    "method": "Independent CuMesh collapse from official output; no weld, smoothing, remesh or extra hole filling; threshold capped at 1e-5",
+    "visual_review_required": true
+  },
+  {
+    "target": 30000,
+    "actual": {
+      "vertices": 18259,
+      "triangles": 28364,
+      "boundary_edges": 3860,
+      "overfull_edges": 0,
+      "inconsistent_edges": 0
+    },
+    "steps": 57,
+    "final_threshold": 9.999999999999999e-06,
+    "stopped_above_target": false,
+    "surface_distance": {
+      "source_to_trial": {
+        "p99_height": 0.002385789528489113,
+        "max_sampled_height": 0.012190189212560654
+      },
+      "trial_to_source": {
+        "p99_height": 0.0005267370142973959,
+        "max_sampled_height": 0.0025423644110560417
+      }
+    },
+    "method": "Independent CuMesh collapse from official output; no weld, smoothing, remesh or extra hole filling; threshold capped at 1e-5",
+    "visual_review_required": true
+  }
+]

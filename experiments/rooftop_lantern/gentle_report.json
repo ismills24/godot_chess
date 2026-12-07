@@ -1,0 +1,21 @@
+{
+  "raw_triangles": 1954518,
+  "candidates": [
+    {
+      "target": 1000000,
+      "triangles": 999998,
+      "method": "Blender collapse decimation directly from raw; no welding, reconstruction, smoothing or hole filling"
+    },
+    {
+      "target": 500000,
+      "triangles": 499999,
+      "method": "Blender collapse decimation directly from raw; no welding, reconstruction, smoothing or hole filling"
+    },
+    {
+      "target": 250000,
+      "triangles": 249999,
+      "method": "Blender collapse decimation directly from raw; no welding, reconstruction, smoothing or hole filling"
+    }
+  ],
+  "lower_generation": "Unavailable: original already uses lowest supported 512 generation resolution"
+}

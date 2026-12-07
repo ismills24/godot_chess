@@ -1,0 +1,56 @@
+[
+  {
+    "asset": "chimney",
+    "source_sha256": "d7dc8aad9f1ae3f7ea808330ecfedb828a395138f70e83f4c303846c04babacd",
+    "upstream_sha256": "ef51a1ba0f2748ffb4c265b47d382cee956f23c6a52d0f3587e6d8beccb7e54a",
+    "remesh": true,
+    "remesh_band": 1,
+    "remesh_project": 0,
+    "grid_size": 512,
+    "decimation_target": 500000,
+    "before": {
+      "vertices": 697401,
+      "triangles": 1402240,
+      "boundary_edges": 17349,
+      "overfull_edges": 20326,
+      "inconsistent_edges": 71327
+    },
+    "after": {
+      "vertices": 240519,
+      "triangles": 481168,
+      "boundary_edges": 0,
+      "overfull_edges": 49,
+      "inconsistent_edges": 0
+    },
+    "elapsed_seconds": 1.844000000000051,
+    "scope": "Official demo geometry settings on preserved native-ComfyUI decoder output; not official inference or full texture export",
+    "caveat": "Open surfaces and nonmanifold topology are supported by O-Voxel; counts alone do not prove visual defects."
+  },
+  {
+    "asset": "lantern",
+    "source_sha256": "37781f6e5f5fd0ada6686b6792be6e892a42f060ba48efbc24ab65d31e83bd5b",
+    "upstream_sha256": "ef51a1ba0f2748ffb4c265b47d382cee956f23c6a52d0f3587e6d8beccb7e54a",
+    "remesh": true,
+    "remesh_band": 1,
+    "remesh_project": 0,
+    "grid_size": 512,
+    "decimation_target": 500000,
+    "before": {
+      "vertices": 1010338,
+      "triangles": 2043284,
+      "boundary_edges": 14830,
+      "overfull_edges": 26264,
+      "inconsistent_edges": 80616
+    },
+    "after": {
+      "vertices": 235180,
+      "triangles": 470246,
+      "boundary_edges": 0,
+      "overfull_edges": 112,
+      "inconsistent_edges": 0
+    },
+    "elapsed_seconds": 2.391000000000531,
+    "scope": "Official demo geometry settings on preserved native-ComfyUI decoder output; not official inference or full texture export",
+    "caveat": "Open surfaces and nonmanifold topology are supported by O-Voxel; counts alone do not prove visual defects."
+  }
+]

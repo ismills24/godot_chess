@@ -1,0 +1,32 @@
+{
+  "decoder_to_glb_vertices_exact_after_axis_rotation": true,
+  "decoder_to_glb_faces_exact": true,
+  "decoder": {
+    "vertices": 965145,
+    "triangles": 1954518,
+    "boundary_edges": 55942,
+    "overfull_edges": 51948,
+    "inconsistent_edges": 405753
+  },
+  "glb": {
+    "vertices": 965145,
+    "triangles": 1954518,
+    "boundary_edges": 55942,
+    "overfull_edges": 51948,
+    "inconsistent_edges": 405753
+  },
+  "fields": {
+    "grid": 512,
+    "coordinate_min": [
+      144,
+      127,
+      0
+    ],
+    "coordinate_max": [
+      367,
+      384,
+      511
+    ],
+    "duplicate_coords": 0
+  }
+}

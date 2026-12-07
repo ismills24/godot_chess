@@ -1,0 +1,229 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://common/Encounter.tscn" id="1"]
+[ext_resource type="Script" path="res://experiments/chimney_corner/rooftop.gd" id="2"]
+[ext_resource type="Texture2D" path="res://experiments/chimney_corner/references/city_atmospheric.png" id="3"]
+[ext_resource type="Texture2D" path="res://menu/props/cobbles.jpg" id="4"]
+[ext_resource type="Shader" path="res://experiments/chimney_corner/atmosphere.gdshader" id="5"]
+[ext_resource type="PackedScene" path="res://experiments/chimney_corner/props/chimney_corrected.glb" id="6"]
+[ext_resource type="PackedScene" path="res://experiments/chimney_corner/props/oil_corrected.glb" id="7"]
+[ext_resource type="PackedScene" path="res://experiments/chimney_corner/props/left_roof.glb" id="9"]
+[ext_resource type="Shader" path="res://common/scenery_pixel_finish.gdshader" id="10"]
+
+[ext_resource type="PackedScene" path="res://experiments/chimney_corner/RoofStructure.tscn" id="11"]
+
+[ext_resource type="PackedScene" path="res://experiments/chimney_corner/props/middle_roof.glb" id="12"]
+
+[sub_resource type="ShaderMaterial" id="SceneryPixelFinish"]
+resource_local_to_scene = true
+shader = ExtResource("10")
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 1
+background_color = Color(0.11, 0.13, 0.17, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.46, 0.53, 0.68, 1)
+ambient_light_energy = 0.5
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.29, 0.41, 0.44, 1)
+fog_density = 0.9
+fog_sky_affect = 0.0
+fog_height = -13.0
+fog_height_density = 0.05
+fog_depth_curve = 0.5
+fog_depth_begin = 5.0
+fog_depth_end = 190.0
+
+[sub_resource type="ShaderMaterial" id="CityMaterial"]
+render_priority = -1
+shader = ExtResource("5")
+shader_parameter/plate = true
+shader_parameter/plate_texture = ExtResource("3")
+
+[sub_resource type="QuadMesh" id="CityMesh"]
+size = Vector2(12, 6.75)
+
+[sub_resource type="ShaderMaterial" id="NearHazeMaterial"]
+resource_local_to_scene = true
+shader = ExtResource("5")
+shader_parameter/opacity = 0.32
+shader_parameter/phase = 4.0
+shader_parameter/mist_color = Color(0.25, 0.34, 0.37, 1)
+
+[sub_resource type="StandardMaterial3D" id="Stone"]
+albedo_color = Color(0.30, 0.32, 0.31, 1)
+albedo_texture = ExtResource("4")
+roughness = 0.95
+uv1_triplanar = true
+uv1_scale = Vector3(1.2, 1.2, 1.2)
+
+[sub_resource type="BoxMesh" id="Ledge"]
+size = Vector3(1.12, 0.10, 0.60)
+material = SubResource("Stone")
+
+[sub_resource type="BoxMesh" id="Roof"]
+size = Vector3(3, 0.12, 2.5)
+material = SubResource("Stone")
+
+[sub_resource type="BoxMesh" id="ReturnLedge"]
+size = Vector3(0.16, 0.13, 0.95)
+material = SubResource("Stone")
+
+[sub_resource type="ShaderMaterial" id="HazeMaterial"]
+resource_local_to_scene = true
+shader = ExtResource("5")
+shader_parameter/opacity = 0.45
+shader_parameter/mist_color = Color(0.28, 0.38, 0.42, 1)
+
+[sub_resource type="QuadMesh" id="HazeMesh"]
+size = Vector2(9, 2.2)
+
+[sub_resource type="QuadMesh" id="PlumeMesh"]
+size = Vector2(1, 1)
+
+[sub_resource type="ShaderMaterial" id="PlumeA"]
+resource_local_to_scene = true
+shader = ExtResource("5")
+shader_parameter/smoke = true
+shader_parameter/anchored_plume = true
+shader_parameter/opacity = 0.55
+shader_parameter/phase = 0
+shader_parameter/mist_color = Color(0.19, 0.22, 0.25, 1)
+
+[sub_resource type="ShaderMaterial" id="PlumeB"]
+resource_local_to_scene = true
+shader = ExtResource("5")
+shader_parameter/smoke = true
+shader_parameter/anchored_plume = true
+shader_parameter/opacity = 0.55
+shader_parameter/phase = 2.1
+shader_parameter/mist_color = Color(0.19, 0.22, 0.25, 1)
+
+[sub_resource type="ShaderMaterial" id="PlumeC"]
+resource_local_to_scene = true
+shader = ExtResource("5")
+shader_parameter/smoke = true
+shader_parameter/anchored_plume = true
+shader_parameter/opacity = 0.55
+shader_parameter/phase = 4.7
+shader_parameter/mist_color = Color(0.19, 0.22, 0.25, 1)
+
+[sub_resource type="ShaderMaterial" id="PlumeD"]
+resource_local_to_scene = true
+shader = ExtResource("5")
+shader_parameter/smoke = true
+shader_parameter/anchored_plume = true
+shader_parameter/opacity = 0.55
+shader_parameter/phase = 7.3
+shader_parameter/mist_color = Color(0.19, 0.22, 0.25, 1)
+
+[node name="ChimneyCorner" instance=ExtResource("1")]
+script = ExtResource("2")
+preview_kind = "rooftop"
+encounter_title = "CHIMNEY CORNER"
+skip_intro = true
+
+[node name="WorldEnvironment" parent="Stage"]
+environment = SubResource("Environment")
+
+[node name="Display" parent="."]
+material = SubResource("SceneryPixelFinish")
+
+[node name="Camera" parent="Stage"]
+fov = 60.0
+far = 420.0
+
+[node name="City" type="MeshInstance3D" parent="Stage/World"]
+position = Vector3(0, -0.9, -8)
+rotation = Vector3(-0.45, 0, 0)
+mesh = SubResource("CityMesh")
+material_override = SubResource("CityMaterial")
+cast_shadow = 0
+
+[node name="RoofStructure" parent="Stage/World" instance=ExtResource("11")]
+
+[node name="NearHaze" type="MeshInstance3D" parent="Stage/World"]
+mesh = SubResource("HazeMesh")
+material_override = SubResource("NearHazeMaterial")
+cast_shadow = 0
+
+[node name="Chimney" parent="Stage/World" instance=ExtResource("6")]
+position = Vector3(-0.78, -0.25, -0.24)
+rotation = Vector3(0, 0.12, 0)
+scale = Vector3(1.3, 1.3, 1.3)
+
+[node name="Lantern" parent="Stage/World" instance=ExtResource("7")]
+position = Vector3(-0.47, 0.02, -0.035)
+rotation = Vector3(0, 1.3, 0)
+scale = Vector3(0.33, 0.33, 0.33)
+
+[node name="LeftRoof" parent="Stage/World" instance=ExtResource("9")]
+position = Vector3(-3.44, -5.9, -16.56)
+scale = Vector3(8.8, 8.8, 8.8)
+
+[node name="Haze" type="MeshInstance3D" parent="Stage/World"]
+position = Vector3(0, -0.65, -5)
+rotation = Vector3(-0.45, 0, 0)
+mesh = SubResource("HazeMesh")
+material_override = SubResource("HazeMaterial")
+cast_shadow = 0
+
+[node name="Twilight" type="DirectionalLight3D" parent="Stage/World"]
+rotation_degrees = Vector3(-38, 70, 0)
+light_color = Color(0.78, 0.68, 0.88, 1)
+light_energy = 0.55
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 12.0
+
+[node name="LanternFill" type="OmniLight3D" parent="Stage/World"]
+position = Vector3(-0.47, 0.148, -0.035)
+light_color = Color(1, 0.6, 0.28, 1)
+light_energy = 0.62
+omni_range = 1.9
+omni_attenuation = 2.0
+
+[node name="BoardFill" type="OmniLight3D" parent="Stage/World"]
+position = Vector3(0.35, 0.7, 0.45)
+light_color = Color(0.86, 0.84, 0.86, 1)
+light_energy = 0.22
+omni_range = 2.0
+
+
+
+
+
+
+[node name="PlumeA" type="MeshInstance3D" parent="Stage/World"]
+mesh = SubResource("PlumeMesh")
+material_override = SubResource("PlumeA")
+cast_shadow = 0
+
+[node name="PlumeB" type="MeshInstance3D" parent="Stage/World"]
+mesh = SubResource("PlumeMesh")
+material_override = SubResource("PlumeB")
+cast_shadow = 0
+
+[node name="PlumeC" type="MeshInstance3D" parent="Stage/World"]
+mesh = SubResource("PlumeMesh")
+material_override = SubResource("PlumeC")
+cast_shadow = 0
+
+[node name="PlumeD" type="MeshInstance3D" parent="Stage/World"]
+mesh = SubResource("PlumeMesh")
+material_override = SubResource("PlumeD")
+cast_shadow = 0
+
+
+
+
+[node name="MiddleRoof" parent="Stage/World" instance=ExtResource("12")]
+position = Vector3(7.36, -11.1, -25.76)
+scale = Vector3(6.96, 6.96, 6.96)
+rotation = Vector3(0, -0.08, 0)
+
+
+
+
+

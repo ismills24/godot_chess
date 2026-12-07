@@ -15,7 +15,41 @@ run() { echo "== $*"; timeout 180 "$godot" --path . --resolution 1600x900 "$@" >
 dotnet build GodotChess.csproj -nologo -v q
 mkdir -p "$demos/assets" "$demos/scenes" "$demos/other"
 
+# Isolated TRELLIS pipeline trial: reviewed Blender studio render (no game scene yet).
+if [ -f experiments/rooftop_lantern/preview.png ]; then
+  cp experiments/rooftop_lantern/preview.png "$demos/assets/rooftop-lantern.png"
+fi
+if [ -f experiments/rooftop_lantern/raw_reference_comparison.png ]; then
+  cp experiments/rooftop_lantern/raw_reference_comparison.png "$demos/assets/lantern_raw_reference_comparison.png"
+  cp experiments/rooftop_lantern/reference_clean.png "$demos/assets/lantern_reference_clean.png"
+fi
+if [ -f experiments/rooftop_lantern/official_export_comparison.png ]; then
+  cp experiments/rooftop_lantern/official_export_comparison.png "$demos/assets/lantern_official_export_comparison.png"
+fi
+for suffix in '' '_rear'; do
+  if [ -f "experiments/rooftop_lantern/official_reduction_comparison${suffix}.png" ]; then
+    cp "experiments/rooftop_lantern/official_reduction_comparison${suffix}.png" "$demos/assets/lantern_official_reduction${suffix}.png"
+  fi
+done
+run --script res://experiments/rooftop_lantern/preview_ingame.gd
+cp experiments/rooftop_lantern/ingame_detail.png "$demos/assets/rooftop-lantern-ingame.png"
+cp experiments/rooftop_lantern/ingame_pixel.png "$demos/assets/rooftop-lantern-board.png"
+if [ -f experiments/rooftop_lantern/lantern_98k_textured.glb ]; then
+  run --script res://experiments/rooftop_lantern/preview_ingame.gd -- --textured-98k
+  cp experiments/rooftop_lantern/textured_98k_ingame_lit_detail.png "$demos/assets/lantern_98k_textured_detail.png"
+  cp experiments/rooftop_lantern/textured_98k_ingame_pixel.png "$demos/assets/lantern_98k_textured_board.png"
+fi
+
 # Piece styles, each on its matching board, from White's chair (preview_board.gd writes <prefix>_*.png).
+if [ -f experiments/chimney_corner/props/oil_corrected.glb ]; then
+  run --script res://experiments/chimney_corner/capture_corrected_props.gd
+  cp experiments/chimney_corner/props/oil_ingame.png "$demos/assets/rooftop-oil-lantern.png"
+  cp experiments/chimney_corner/props/chimney_ingame.png "$demos/assets/rooftop-corrected-chimney.png"
+  cp experiments/chimney_corner/props/roof_ingame.png "$demos/assets/rooftop-left-roof.png"
+  # The baked low-poly city below the rooftop, through a narrow lens from the player's seat.
+  run --script res://experiments/chimney_corner/capture_detail.gd -- "$(win "$demos/assets/rooftop-city.png")" 12 -12 -45 18 cooked
+fi
+
 for style in wood porcelain marble metal plastic grain cel; do
   run --script res://experiments/board/preview_board.gd -- "$(win "$demos/assets/pieces-$style")" "$style"
 done
@@ -28,8 +62,8 @@ for scene in experiments/wood_set/WoodSetPreview experiments/wood_set/WoodBoardP
   run --script res://tools/demos/capture_scene.gd -- "res://$scene.tscn" "$(win "$demos/assets/$name.png")"
 done
 
-# The places' play views (seated at the board, no intro): the inn, the gutter, the sewer and the town gate.
-for scene in inn/Inn gutter/Gutter sewer/Sewer town_gate/TownGate; do
+# The places' play views (seated at the board, no intro): the inn, the gutter, the sewer, the town gate and the rooftop.
+for scene in inn/Inn gutter/Gutter sewer/Sewer town_gate/TownGate experiments/chimney_corner/ChimneyCorner; do
   name=$(basename "$scene" | sed -E 's/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z')
   run --script res://experiments/board/capture_play.gd -- "res://$scene.tscn" "$(win "$demos/scenes/$name.png")"
 done

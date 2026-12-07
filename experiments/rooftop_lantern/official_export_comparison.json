@@ -1,0 +1,15 @@
+{
+  "models": [
+    {
+      "label": "Before: raw cleaner lantern",
+      "source": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\clean_reference\\model_00001.glb",
+      "triangles": 2043284
+    },
+    {
+      "label": "After: official geometry stages",
+      "source": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\official_export\\processed.glb",
+      "triangles": 941603
+    }
+  ],
+  "presentation": "Same display height, camera, studio lighting and smooth shading. Renderer applies no geometry processing; each GLB is imported as supplied."
+}

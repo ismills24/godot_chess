@@ -1,0 +1,15 @@
+{
+  "models": [
+    {
+      "label": "Original reference",
+      "source": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\7ba20ec46891\\model_00001.glb",
+      "triangles": 1954518
+    },
+    {
+      "label": "Cleaner opaque reference",
+      "source": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\clean_reference\\model_00001.glb",
+      "triangles": 2043284
+    }
+  ],
+  "presentation": "Same display height, camera, studio lighting and smooth shading. No modifiers, normal recalculation, welding, repair or simplification."
+}

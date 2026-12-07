@@ -1,0 +1,24 @@
+[
+  {
+    "asset": "chimney",
+    "triangles": 14997,
+    "dimensions": [
+      0.3631976246833801,
+      0.38855457305908203,
+      1.0039362907409668
+    ],
+    "path": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\experiments\\chimney_corner\\props\\chimney_corrected.glb",
+    "bytes": 1813824
+  },
+  {
+    "asset": "oil",
+    "triangles": 29975,
+    "dimensions": [
+      0.443583607673645,
+      0.5136585831642151,
+      1.0036084651947021
+    ],
+    "path": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\experiments\\chimney_corner\\props\\oil_corrected.glb",
+    "bytes": 1732128
+  }
+]

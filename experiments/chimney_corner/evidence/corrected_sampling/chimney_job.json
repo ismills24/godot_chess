@@ -1,0 +1,16 @@
+{
+  "job": "c830223c183e",
+  "prompt_id": "82ccd845-def7-458a-9fa4-2c97c9a08e2e",
+  "reference": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\experiments\\chimney_corner\\references\\chimney_reference.png",
+  "reference_sha256": "2094df7684d06a4d74a8da5ad0fcde18169cdaa4844ad3583bad288c15672bb9",
+  "sampling_revision": "official-sigmas-12steps-guidance06-v1",
+  "workflow": "trellis2_512_geometry",
+  "seed": 42,
+  "humanoid": false,
+  "pose_reviewed": false,
+  "directory": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\c830223c183e",
+  "generated_models": [
+    "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\c830223c183e\\model_00001.glb"
+  ],
+  "status": "generated"
+}

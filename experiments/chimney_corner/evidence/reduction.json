@@ -1,0 +1,27 @@
+[
+  {
+    "target": 15000,
+    "actual": {
+      "vertices": 10895,
+      "triangles": 14220,
+      "boundary_edges": 783,
+      "overfull_edges": 3,
+      "inconsistent_edges": 11
+    },
+    "steps": 69,
+    "final_threshold": 9.999999999999999e-06,
+    "stopped_above_target": false,
+    "surface_distance": {
+      "source_to_trial": {
+        "p99_height": 0.0019611266907304525,
+        "max_sampled_height": 0.011719846166670322
+      },
+      "trial_to_source": {
+        "p99_height": 0.0010422304039821029,
+        "max_sampled_height": 0.008387906476855278
+      }
+    },
+    "method": "Independent CuMesh collapse from official output; no weld, smoothing, remesh or extra hole filling; threshold capped at 1e-5",
+    "visual_review_required": true
+  }
+]

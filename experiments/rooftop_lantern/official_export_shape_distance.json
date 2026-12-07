@@ -1,0 +1,18 @@
+{
+  "sample_count_each_direction": 100000,
+  "seed": 42,
+  "units": "fraction of original height",
+  "not_exact_hausdorff": true,
+  "raw_to_processed": {
+    "mean": 7.2069833549903706e-06,
+    "p95": 1.9789576981565915e-05,
+    "p99": 8.893507765606046e-05,
+    "max_sampled": 0.0031682883854955435
+  },
+  "processed_to_raw": {
+    "mean": 4.459113824850647e-06,
+    "p95": 1.7417858543922193e-05,
+    "p99": 6.037053753971122e-05,
+    "max_sampled": 0.001758354133926332
+  }
+}

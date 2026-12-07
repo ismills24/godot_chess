@@ -1,0 +1,13 @@
+{
+  "source_blend": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\7ba20ec46891\\reconstruction_smooth\\asset.blend",
+  "triangles": 2900,
+  "texture_size": 512,
+  "materials": 1,
+  "glb_bytes": 622744,
+  "texture_rebake_required": false,
+  "rig": "none: rigid prop",
+  "texture_source": [
+    "artifacts/asset_harness/667b13c46d15/model_00001.glb"
+  ],
+  "material_provenance": "TRELLIS vertex color rebaked to albedo; Blender-authored uniform metallic 0.35 and roughness 0.65; cloudy glass remains opaque"
+}

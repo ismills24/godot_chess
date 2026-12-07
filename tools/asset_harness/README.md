@@ -1,5 +1,30 @@
 # Local image-to-3D asset harness
 
+**Routine workflow:** use the concise [TRELLIS skill](skill/SKILL.md).
+Read relevant sections of [asset pipeline decisions](../../docs/ASSET_GENERATION_PIPELINE.md)
+for textures, reduction or troubleshooting. The lantern tests supersede the aggressive reduction/
+voxel-repair recipes below for shape-sensitive props. The geometry-only generator
+now uses the official 12-step shifted schedules and guidance interval. Legacy
+`--textured` is refused because it forces a destructive 25K reduction. The no-weld texture bake uses the local adapter
+documented in that decision record. Raw exports are not guaranteed watertight.
+
+For the official-demo geometry export (run after releasing ComfyUI GPU memory):
+
+```powershell
+python tools/asset_harness/harness.py generate reference.png --seed 42
+python tools/asset_harness/harness.py status artifacts/asset_harness/JOB/job.json
+python tools/asset_harness/harness.py export-official artifacts/asset_harness/JOB/model_00001.glb artifacts/asset_harness/NEW_EXPORT --grid-size 512
+./.tools/ComfyUI_windows_portable/python_embeded/python.exe tools/asset_harness/verify_official_sampling.py
+```
+
+`export-official` uses the existing isolated `.tools/trellis_official_export` environment
+and hash-pinned upstream geometry block: remesh enabled, band 1, projection 0,
+500K target. It preserves source geometry and refuses a nonempty destination.
+This is a high-detail inspection export, not a game-ready budget or texture bake.
+The sampling check verifies float32 timesteps and every guidance decision. Native
+INT8 weights, preprocessing, RNG and 512 resolution still differ from a complete
+official BF16/1024-cascade run; matching these settings is not full pipeline parity.
+
 Agent-neutral commands for Codex, Claude, or a person. No Claude dependency, paid service,
 custom ComfyUI node pack, or Blender add-on is required. This does not replace gameplay assets automatically.
 
@@ -34,6 +59,8 @@ archive, checks its SHA-256, extracts it, then downloads and verifies the model 
 It reuses the existing Blender path; on another machine set it in `config.local.json`, not `config.json`.
 An existing archive/model with the wrong checksum causes an error, not silent replacement.
 The embedded Python at `<portable>/python_embeded/python.exe` can run these CLI scripts too.
+The CLI adds its own directory to the import path for the isolated Windows embedded
+Python; the PowerShell service launcher also uses that interpreter directly.
 
 ## Reference requirements
 

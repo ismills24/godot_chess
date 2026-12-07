@@ -1,0 +1,26 @@
+{
+  "source": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\cdeddf5dfdb2\\model_00001.glb",
+  "source_sha256": "6b1a969a84408ca951797ecacc5d47da2b817a9b1622a38a603e9e4359c7c18d",
+  "upstream_sha256": "ef51a1ba0f2748ffb4c265b47d382cee956f23c6a52d0f3587e6d8beccb7e54a",
+  "grid_size": 512,
+  "decimation_target": 500000,
+  "remesh": true,
+  "remesh_band": 1,
+  "remesh_project": 0,
+  "before": {
+    "vertices": 757157,
+    "triangles": 1541912,
+    "boundary_edges": 26731,
+    "overfull_edges": 41002,
+    "inconsistent_edges": 323900
+  },
+  "after": {
+    "vertices": 241585,
+    "triangles": 483874,
+    "boundary_edges": 0,
+    "overfull_edges": 389,
+    "inconsistent_edges": 0
+  },
+  "scope": "Official demo geometry settings; no UV/texture export or additional game-budget reduction",
+  "output_sha256": "53693cb463cfc6a79bb254c4a25c35b645cacaa714cd919873051482f3f76695"
+}

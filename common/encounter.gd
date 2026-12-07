@@ -18,6 +18,7 @@ const SOUND_ENABLED := false
 
 @export var skip_intro := false
 @export var preview_kind := "bartender"
+@export_file("*.json") var preview_config := "res://run/prototype.json"
 @export var autoplay_arg := ""
 @export var encounter_title := "CHESS"
 @export var status_color := Color("e8e0c8")
@@ -73,6 +74,7 @@ func _ready() -> void:
 	_build_encounter()
 	_match = InnMatch.new()
 	_match.set("PreviewKind", preview_kind)
+	_match.set("PreviewConfig", preview_config)
 	add_child(_match)
 	_match.Begin(false)
 	_board.resize(_match.Width, _match.Height)

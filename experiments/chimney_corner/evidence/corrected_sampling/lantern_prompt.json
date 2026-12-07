@@ -1,0 +1,295 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "harness_d1eb90829136.png"
+    }
+  },
+  "2": {
+    "class_type": "LoadBackgroundRemovalModel",
+    "inputs": {
+      "bg_removal_name": "birefnet.safetensors"
+    }
+  },
+  "3": {
+    "class_type": "RemoveBackground",
+    "inputs": {
+      "bg_removal_model": [
+        "2",
+        0
+      ],
+      "image": [
+        "1",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "ImageCropToMask",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "masks": [
+        "3",
+        0
+      ],
+      "width": 1024,
+      "height": 1024,
+      "pad_factor": 1.0,
+      "grow_mask": 0,
+      "background": "#000000"
+    }
+  },
+  "5": {
+    "class_type": "CLIPVisionLoader",
+    "inputs": {
+      "clip_name": "dino_v3_L_naf_fp32.safetensors"
+    }
+  },
+  "6": {
+    "class_type": "Trellis2Conditioning",
+    "inputs": {
+      "clip_vision_model": [
+        "5",
+        0
+      ],
+      "image": [
+        "4",
+        0
+      ]
+    }
+  },
+  "7": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "trellis_2_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "8": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "trellis_2_shape_vae_bf16.safetensors"
+    }
+  },
+  "40": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler"
+    }
+  },
+  "41": {
+    "class_type": "ManualSigmas",
+    "inputs": {
+      "sigmas": "1.00000000000000000, 0.98214285714285721, 0.96153846153846145, 0.93750000000000000, 0.90909090909090917, 0.87499999999999989, 0.83333333333333337, 0.78124999999999989, 0.71428571428571441, 0.62500000000000000, 0.49999999999999994, 0.31250000000000011, 0.00000000000000000"
+    }
+  },
+  "42": {
+    "class_type": "ManualSigmas",
+    "inputs": {
+      "sigmas": "1.00000000000000000, 0.97058823529411775, 0.93749999999999989, 0.90000000000000002, 0.85714285714285710, 0.80769230769230760, 0.75000000000000000, 0.68181818181818188, 0.59999999999999998, 0.50000000000000000, 0.37499999999999994, 0.21428571428571436, 0.00000000000000000"
+    }
+  },
+  "11": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": [
+        "7",
+        0
+      ],
+      "shift": 5
+    }
+  },
+  "9": {
+    "class_type": "CFGOverride",
+    "inputs": {
+      "model": [
+        "11",
+        0
+      ],
+      "cfg": 1,
+      "start_percent": 0.7692308431952548,
+      "end_percent": 1
+    }
+  },
+  "10": {
+    "class_type": "RescaleCFG",
+    "inputs": {
+      "model": [
+        "9",
+        0
+      ],
+      "multiplier": 0.7
+    }
+  },
+  "12": {
+    "class_type": "EmptyTrellis2LatentStructure",
+    "inputs": {
+      "batch_size": 1
+    }
+  },
+  "13": {
+    "class_type": "SamplerCustom",
+    "inputs": {
+      "model": [
+        "10",
+        0
+      ],
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "6",
+        1
+      ],
+      "latent_image": [
+        "12",
+        0
+      ],
+      "noise_seed": 42,
+      "cfg": 7.5,
+      "sampler": [
+        "40",
+        0
+      ],
+      "sigmas": [
+        "41",
+        0
+      ],
+      "add_noise": true
+    }
+  },
+  "14": {
+    "class_type": "VaeDecodeStructureTrellis2",
+    "inputs": {
+      "samples": [
+        "13",
+        0
+      ],
+      "vae": [
+        "8",
+        0
+      ],
+      "resolution": "32"
+    }
+  },
+  "15": {
+    "class_type": "Trellis2ShapeStage",
+    "inputs": {
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "6",
+        1
+      ],
+      "voxel": [
+        "14",
+        0
+      ]
+    }
+  },
+  "50": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": [
+        "7",
+        0
+      ],
+      "shift": 3
+    }
+  },
+  "16": {
+    "class_type": "CFGOverride",
+    "inputs": {
+      "model": [
+        "50",
+        0
+      ],
+      "cfg": 1,
+      "start_percent": 0.666666759259249,
+      "end_percent": 1
+    }
+  },
+  "17": {
+    "class_type": "RescaleCFG",
+    "inputs": {
+      "model": [
+        "16",
+        0
+      ],
+      "multiplier": 0.5
+    }
+  },
+  "18": {
+    "class_type": "SamplerCustom",
+    "inputs": {
+      "model": [
+        "17",
+        0
+      ],
+      "positive": [
+        "15",
+        0
+      ],
+      "negative": [
+        "15",
+        1
+      ],
+      "latent_image": [
+        "15",
+        2
+      ],
+      "noise_seed": 42,
+      "cfg": 7.5,
+      "sampler": [
+        "40",
+        0
+      ],
+      "sigmas": [
+        "42",
+        0
+      ],
+      "add_noise": true
+    }
+  },
+  "19": {
+    "class_type": "VaeDecodeShapeTrellis",
+    "inputs": {
+      "samples": [
+        "18",
+        0
+      ],
+      "vae": [
+        "8",
+        0
+      ]
+    }
+  },
+  "30": {
+    "class_type": "MeshToFile3D",
+    "inputs": {
+      "mesh": [
+        "19",
+        0
+      ]
+    }
+  },
+  "31": {
+    "class_type": "Save3DAdvanced",
+    "inputs": {
+      "model_3d": [
+        "30",
+        0
+      ],
+      "filename_prefix": "asset_harness/d1eb90829136/model",
+      "viewport_state": "",
+      "width": 1024,
+      "height": 1024
+    }
+  }
+}

@@ -2,6 +2,10 @@
 
 How to add pieces, abilities and tiles. Read [RESOLUTION_RULES.md](RESOLUTION_RULES.md) for *why* things resolve the way they do; this guide is the *how*.
 
+For generated 3D assets and encounter environments, read
+[the tested asset pipeline](ASSET_GENERATION_PIPELINE.md) before using the legacy
+harness recipes. The next rooftop encounter brief is [Chimney Corner](CHIMNEY_CORNER_HANDOFF.md).
+
 ## Where things live
 
 | What | Where |

@@ -1,0 +1,27 @@
+{
+  "vertices_after_uv_seam_weld": 1400,
+  "triangles": 2900,
+  "boundary_edges": 0,
+  "nonmanifold_edges": 0,
+  "nonmanifold_vertices": 0,
+  "inconsistent_edges": 0,
+  "degenerate_faces": 0,
+  "volume": 0.004293727060331684,
+  "bvh_candidate_pairs": 0,
+  "nonadjacent_triangle_intersections": 0,
+  "intersection_pairs": [],
+  "materials": 1,
+  "texture_dimensions": [
+    [
+      512,
+      512
+    ],
+    [
+      512,
+      512
+    ]
+  ],
+  "glb_bytes": 622744,
+  "height_m": 0.5016424655914307,
+  "passed": true
+}

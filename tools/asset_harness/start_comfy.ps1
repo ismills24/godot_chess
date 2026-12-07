@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$config = & python (Join-Path $PSScriptRoot 'harness_config.py') | Out-String | ConvertFrom-Json
+$python = Join-Path $repoRoot '.tools/ComfyUI_windows_portable/python_embeded/python.exe'
+$config = & $python (Join-Path $PSScriptRoot 'harness_config.py') | Out-String | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Could not read harness config.' }
 $portable = Join-Path $repoRoot $config.comfy_portable
 try {

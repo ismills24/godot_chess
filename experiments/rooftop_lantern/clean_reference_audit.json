@@ -1,0 +1,23 @@
+{
+  "generation_settings_identical": true,
+  "seed": 42,
+  "cleanup_applied": false,
+  "original": {
+    "file": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\7ba20ec46891\\model_00001.glb",
+    "sha256": "00e7056231ce7ec1c3502c118f69d951ca522267d19a1aac165a759be569b897",
+    "vertices": 965145,
+    "triangles": 1954518,
+    "boundary_edges": 55942,
+    "overfull_edges": 51948,
+    "inconsistent_edges": 405753
+  },
+  "clean_reference": {
+    "file": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\clean_reference\\model_00001.glb",
+    "sha256": "37781f6e5f5fd0ada6686b6792be6e892a42f060ba48efbc24ab65d31e83bd5b",
+    "vertices": 1010338,
+    "triangles": 2043284,
+    "boundary_edges": 14830,
+    "overfull_edges": 26264,
+    "inconsistent_edges": 80616
+  }
+}

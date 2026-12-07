@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 621.47 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3080 Ti
+
+PASS play: 22171 sharp samples unchanged; 57051 scenery samples filtered
+PASS inspect: 11918 sharp samples unchanged; 6052 scenery samples filtered
+PASS aspect_900: 9096 sharp samples unchanged; 33806 scenery samples filtered
+PASS aspect_2100: 22171 sharp samples unchanged; 71956 scenery samples filtered
+PASS after_move: 22171 sharp samples unchanged; 57079 scenery samples filtered

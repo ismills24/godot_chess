@@ -70,6 +70,7 @@ public partial class InnMatch : Node
     /// <summary>The encounter kind the standalone preview (F6, no run) plays. "bartender" plays <see cref="PreviewBattle"/>;
     /// any other kind plays that kind's first encounter in run/prototype.json, so a scene previews the real game.</summary>
     [Export] public string PreviewKind { get; set; } = "bartender";
+    [Export] public string PreviewConfig { get; set; } = "res://run/prototype.json";
     public int Width => _state.Width;
     public int Height => _state.Height;
     public GameState DisplayState => _state;
@@ -113,11 +114,11 @@ public partial class InnMatch : Node
     }
 
     /// <summary>The parameters of the first encounter of <paramref name="kind"/> in run/prototype.json.</summary>
-    private static System.Text.Json.JsonElement PrototypeParameters(string kind)
+    private System.Text.Json.JsonElement PrototypeParameters(string kind)
     {
-        var definition = RunJson.Read<RunDefinition>(FileAccess.GetFileAsString("res://run/prototype.json"));
+        var definition = RunJson.Read<RunDefinition>(FileAccess.GetFileAsString(PreviewConfig));
         return definition.Encounters.FirstOrDefault(e => e.Kind == kind)?.Parameters
-            ?? throw new InvalidOperationException($"run/prototype.json has no '{kind}' encounter to preview.");
+            ?? throw new InvalidOperationException($"{PreviewConfig} has no '{kind}' encounter to preview.");
     }
 
     public void Begin(bool autoplay = false)

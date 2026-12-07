@@ -1,0 +1,38 @@
+[
+  {
+    "asset": "chimney",
+    "target": 15000,
+    "actual": {
+      "vertices": 6970,
+      "triangles": 13970,
+      "boundary_edges": 0,
+      "overfull_edges": 10,
+      "inconsistent_edges": 0
+    },
+    "scope": "Additional CuMesh reduction from official demo remesh; not official demo default, no textures, visual review required"
+  },
+  {
+    "asset": "lantern",
+    "target": 100000,
+    "actual": {
+      "vertices": 50100,
+      "triangles": 99922,
+      "boundary_edges": 0,
+      "overfull_edges": 33,
+      "inconsistent_edges": 0
+    },
+    "scope": "Additional CuMesh reduction from official demo remesh; not official demo default, no textures, visual review required"
+  },
+  {
+    "asset": "lantern",
+    "target": 1500,
+    "actual": {
+      "vertices": 922,
+      "triangles": 1414,
+      "boundary_edges": 0,
+      "overfull_edges": 3,
+      "inconsistent_edges": 0
+    },
+    "scope": "Additional CuMesh reduction from official demo remesh; not official demo default, no textures, visual review required"
+  }
+]

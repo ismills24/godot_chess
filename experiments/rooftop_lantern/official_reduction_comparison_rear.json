@@ -1,0 +1,20 @@
+{
+  "models": [
+    {
+      "label": "Official source",
+      "source": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\official_export\\processed.glb",
+      "triangles": 941603
+    },
+    {
+      "label": "100K trial",
+      "source": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\official_reduction\\trial_100000.glb",
+      "triangles": 98073
+    },
+    {
+      "label": "30K trial",
+      "source": "C:\\Users\\isaac\\Documents\\git\\godot_chess\\artifacts\\asset_harness\\official_reduction\\trial_30000.glb",
+      "triangles": 28364
+    }
+  ],
+  "presentation": "Same display height, camera, studio lighting and smooth shading. Renderer applies no geometry processing; each GLB is imported as supplied."
+}

@@ -5,6 +5,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
+def official_sigmas(shift, steps=12):
+    """Official flow_euler shifted linspace, including the terminal zero."""
+    values = [shift * (1 - i / steps) / (1 + (shift - 1) * (1 - i / steps)) for i in range(steps + 1)]
+    # ManualSigmas' parser does not support scientific notation.
+    return ', '.join(f'{value:.17f}' for value in values)
+
+def guidance_end_percent(shift):
+    # CFGOverride is inclusive: keep the t=0.6 boundary sample guided.
+    cutoff = 0.6 - 1e-7
+    return 1 - cutoff / (shift - (shift - 1) * cutoff)
+
 def build(textured=False):
     graph = {}
     def node(id, kind, **inputs):
@@ -17,22 +28,26 @@ def build(textured=False):
     node(6, 'Trellis2Conditioning', clip_vision_model=['5', 0], image=['4', 0])
     node(7, 'UNETLoader', unet_name='trellis_2_int8_convrot.safetensors', weight_dtype='default')
     node(8, 'VAELoader', vae_name='trellis_2_shape_vae_bf16.safetensors')
-    node(9, 'CFGOverride', model=['7', 0], cfg=1, start_percent=0.667, end_percent=1)
+    node(40, 'KSamplerSelect', sampler_name='euler')
+    node(41, 'ManualSigmas', sigmas=official_sigmas(5))
+    node(42, 'ManualSigmas', sigmas=official_sigmas(3))
+    node(11, 'ModelSamplingSD3', model=['7', 0], shift=5)
+    node(9, 'CFGOverride', model=['11', 0], cfg=1, start_percent=guidance_end_percent(5), end_percent=1)
     node(10, 'RescaleCFG', model=['9', 0], multiplier=0.7)
-    node(11, 'ModelSamplingSD3', model=['10', 0], shift=5)
     node(12, 'EmptyTrellis2LatentStructure', batch_size=1)
-    node(13, 'KSampler', model=['11', 0], positive=['6', 0], negative=['6', 1], latent_image=['12', 0], seed=56, steps=12, cfg=7.5, sampler_name='euler', scheduler='normal', denoise=1)
+    node(13, 'SamplerCustom', model=['10', 0], positive=['6', 0], negative=['6', 1], latent_image=['12', 0], noise_seed=42, cfg=7.5, sampler=['40', 0], sigmas=['41', 0], add_noise=True)
     node(14, 'VaeDecodeStructureTrellis2', samples=['13', 0], vae=['8', 0], resolution='32')
     node(15, 'Trellis2ShapeStage', positive=['6', 0], negative=['6', 1], voxel=['14', 0])
-    node(16, 'CFGOverride', model=['7', 0], cfg=1, start_percent=0.769, end_percent=1)
+    node(50, 'ModelSamplingSD3', model=['7', 0], shift=3)
+    node(16, 'CFGOverride', model=['50', 0], cfg=1, start_percent=guidance_end_percent(3), end_percent=1)
     node(17, 'RescaleCFG', model=['16', 0], multiplier=0.5)
-    node(18, 'KSampler', model=['17', 0], positive=['15', 0], negative=['15', 1], latent_image=['15', 2], seed=42, steps=20, cfg=7.5, sampler_name='euler', scheduler='normal', denoise=1)
+    node(18, 'SamplerCustom', model=['17', 0], positive=['15', 0], negative=['15', 1], latent_image=['15', 2], noise_seed=42, cfg=7.5, sampler=['40', 0], sigmas=['42', 0], add_noise=True)
     node(19, 'VaeDecodeShapeTrellis', samples=['18', 0], vae=['8', 0])
     mesh = ['19', 0]
     if textured:
         node(20, 'VAELoader', vae_name='trellis_2_texture_vae_bf16.safetensors')
         node(21, 'Trellis2TextureStage', positive=['15', 0], negative=['15', 1], shape_latent=['18', 0])
-        node(22, 'KSampler', model=['7', 0], positive=['21', 0], negative=['21', 1], latent_image=['21', 2], seed=43, steps=12, cfg=1, sampler_name='euler', scheduler='normal', denoise=1)
+        node(22, 'SamplerCustom', model=['50', 0], positive=['21', 0], negative=['21', 1], latent_image=['21', 2], noise_seed=43, cfg=1, sampler=['40', 0], sigmas=['42', 0], add_noise=True)
         node(23, 'VaeDecodeTextureTrellis', samples=['22', 0], vae=['20', 0], shape_subdivides=['19', 1])
         node(27, 'DecimateMesh', mesh=mesh, target_face_count=25000, placement_mode='midpoint')
         node(24, 'UnwrapMesh', mesh=['27', 0], segmenter='pec', resolution=1024, padding=2, weld_distance=0.0002)
@@ -78,11 +93,12 @@ def ui_workflow(graph, schemas):
     for node in nodes:
         for slot, output in enumerate(node['outputs']):
             output['links'] = outputs.get((str(node['id']), slot), [])
-    return {'last_node_id': 31, 'last_link_id': len(links), 'nodes': nodes, 'links': links, 'groups': [], 'config': {}, 'extra': {}, 'version': 0.4}
+    return {'last_node_id': max(map(int,graph)), 'last_link_id': len(links), 'nodes': nodes, 'links': links, 'groups': [], 'config': {}, 'extra': {}, 'version': 0.4}
 
 if __name__ == '__main__':
     schemas = json.loads((ROOT / '.tools/comfy_object_info.json').read_text(encoding='utf-8-sig'))
-    for textured in (False, True):
+    # Preserve the old one-shot textured graph as historical; it forces 25K faces.
+    for textured in (False,):
         name = 'trellis2_512_textured' if textured else 'trellis2_512_geometry'
         graph = build(textured)
         for id, data in graph.items():

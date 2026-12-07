@@ -1,0 +1,57 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 621.47 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3080 Ti
+
+MESH @MeshInstance3D@4 indices 36 LOD KEYS []
+MESH @MeshInstance3D@5 indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00397298485041, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 4, 0, 3, 0, 0, 0, 6, 0, 4, 0, 0, 0, 7, 0, 6, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11,
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00146344583482, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 210204 LOD KEYS [{ "edge_length": 0.00011077392264, "index_data": [62, 0, 175, 3, 2, 0, 64, 0, 175, 3, 62, 0, 136, 0, 71, 3, 176, 3, 136, 0, 176, 3, 64, 0, 60, 0, 61,
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00305507471785, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 5, 0, 3, 0, 0, 0, 7, 0, 5, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11, 0, 9, 0, 0, 0, 13
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00189191184472, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 173712 LOD KEYS [{ "edge_length": 0.00010818320152, "index_data": [0, 0, 2, 0, 3, 0, 8, 0, 66, 0, 6, 0, 27, 0, 11, 0, 145, 0, 15, 0, 11, 0, 27, 0, 29, 0, 17, 0, 15, 0
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00277611869387, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 5, 0, 3, 0, 0, 0, 7, 0, 5, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11, 0, 9, 0, 0, 0, 13
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00156069220975, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 114912 LOD KEYS [{ "edge_length": 0.00015277101193, "index_data": [15, 0, 148, 0, 147, 0, 15, 0, 147, 0, 3, 0, 4, 0, 5, 0, 148, 0, 4, 0, 148, 0, 15, 0, 6, 0, 150, 0, 
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00397298485041, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 4, 0, 3, 0, 0, 0, 6, 0, 4, 0, 0, 0, 7, 0, 6, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11,
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00166125933174, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 147528 LOD KEYS [{ "edge_length": 0.00013792666141, "index_data": [9, 0, 1, 0, 8, 0, 17, 0, 5, 0, 6, 0, 17, 0, 6, 0, 14, 0, 8, 0, 5, 0, 17, 0, 20, 0, 27, 1, 9, 0, 21,
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00277611869387, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 5, 0, 3, 0, 0, 0, 7, 0, 5, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11, 0, 9, 0, 0, 0, 13
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00156069220975, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 114912 LOD KEYS [{ "edge_length": 0.00015277101193, "index_data": [15, 0, 148, 0, 147, 0, 15, 0, 147, 0, 3, 0, 4, 0, 5, 0, 148, 0, 4, 0, 148, 0, 15, 0, 6, 0, 150, 0, 
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00277611869387, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 5, 0, 3, 0, 0, 0, 7, 0, 5, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11, 0, 9, 0, 0, 0, 13
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00156069220975, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 114912 LOD KEYS [{ "edge_length": 0.00015277101193, "index_data": [15, 0, 148, 0, 147, 0, 15, 0, 147, 0, 3, 0, 4, 0, 5, 0, 148, 0, 4, 0, 148, 0, 15, 0, 6, 0, 150, 0, 
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00277611869387, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 5, 0, 3, 0, 0, 0, 7, 0, 5, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11, 0, 9, 0, 0, 0, 13
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00156069220975, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 114912 LOD KEYS [{ "edge_length": 0.00015277101193, "index_data": [15, 0, 148, 0, 147, 0, 15, 0, 147, 0, 3, 0, 4, 0, 5, 0, 148, 0, 4, 0, 148, 0, 15, 0, 6, 0, 150, 0, 
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00277611869387, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 5, 0, 3, 0, 0, 0, 7, 0, 5, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11, 0, 9, 0, 0, 0, 13
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00156069220975, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 114912 LOD KEYS [{ "edge_length": 0.00015277101193, "index_data": [15, 0, 148, 0, 147, 0, 15, 0, 147, 0, 3, 0, 4, 0, 5, 0, 148, 0, 4, 0, 148, 0, 15, 0, 6, 0, 150, 0, 
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00277611869387, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 5, 0, 3, 0, 0, 0, 7, 0, 5, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11, 0, 9, 0, 0, 0, 13
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00156069220975, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 114912 LOD KEYS [{ "edge_length": 0.00015277101193, "index_data": [15, 0, 148, 0, 147, 0, 15, 0, 147, 0, 3, 0, 4, 0, 5, 0, 148, 0, 4, 0, 148, 0, 15, 0, 6, 0, 150, 0, 
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00277611869387, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 5, 0, 3, 0, 0, 0, 7, 0, 5, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11, 0, 9, 0, 0, 0, 13
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00156069220975, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 114912 LOD KEYS [{ "edge_length": 0.00015277101193, "index_data": [15, 0, 148, 0, 147, 0, 15, 0, 147, 0, 3, 0, 4, 0, 5, 0, 148, 0, 4, 0, 148, 0, 15, 0, 6, 0, 150, 0, 
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00397298485041, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 4, 0, 3, 0, 0, 0, 6, 0, 4, 0, 0, 0, 7, 0, 6, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11,
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00146344583482, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 210204 LOD KEYS [{ "edge_length": 0.00011077392264, "index_data": [62, 0, 175, 3, 2, 0, 64, 0, 175, 3, 62, 0, 136, 0, 71, 3, 176, 3, 136, 0, 176, 3, 64, 0, 60, 0, 61,
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00305507471785, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 5, 0, 3, 0, 0, 0, 7, 0, 5, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11, 0, 9, 0, 0, 0, 13
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00189191184472, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 173712 LOD KEYS [{ "edge_length": 0.00010818320152, "index_data": [0, 0, 2, 0, 3, 0, 8, 0, 66, 0, 6, 0, 27, 0, 11, 0, 145, 0, 15, 0, 11, 0, 27, 0, 29, 0, 17, 0, 15, 0
+MESH Shadow indices 6 LOD KEYS []
+MESH Base indices 3024 LOD KEYS [{ "edge_length": 0.00397298485041, "index_data": [0, 0, 3, 0, 1, 0, 0, 0, 4, 0, 3, 0, 0, 0, 6, 0, 4, 0, 0, 0, 7, 0, 6, 0, 0, 0, 9, 0, 7, 0, 0, 0, 11,
+MESH Body indices 9936 LOD KEYS [{ "edge_length": 0.00146344583482, "index_data": [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 1, 0, 2, 0, 4, 0, 3, 0, 4, 0, 5, 0, 3, 0, 4, 0, 6, 0, 5, 0, 6, 0, 7, 
+MESH Head indices 210204 LOD KEYS [{ "edge_length": 0.00011077392264, "index_data": [62, 0, 175, 3, 2, 0, 64, 0, 175, 3, 62, 0, 136, 0, 71, 3, 176, 3, 136, 0, 176, 3, 64, 0, 60, 0, 61,
+MESH Shadow indices 6 LOD KEYS []
