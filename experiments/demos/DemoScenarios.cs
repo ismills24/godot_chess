@@ -136,6 +136,15 @@ public static class DemoScenarios
                 new("b1c3", "...so White still moves.", 0.6),
                 new("f6e6", "The netted rook can't move until an ally frees it.", 1.4) }),
 
+        new("mason", "abilities", "Mason", "Spell generator: at the end of every 4th turn of its owner, banks a Raise Wall. Raise Wall puts a wall on any empty square, even next to a king. Casting a spell doesn't end the turn; you bank one spell at most.",
+            "5k/6/3r2/6/6/1N3K w - - 0 1", s => s.GrantAbility(At(s, "b1"), PeriodicSpellGenerator.Mason, 2),
+            new DemoStep[] { new("f1e1", "The knight counts White's turns: 3 of 4.", 0.6), new("f6e6", "", 0.3),
+                new("e1f1", "The 4th turn ends: White banks a Raise Wall.", 1.0),
+                new("d4d1", "Black's rook checks along the first rank.", 0.8),
+                new("spell:raise-wall@e1", "White raises a wall right next to its king. Casting doesn't end the turn...", 1.2),
+                new("b1c3", "...so White still moves.", 0.6),
+                new("e6f6", "The wall cuts the rook's line until a piece breaks it.", 1.4) }),
+
         // ------------------------------------------------------------------ diseases (contagious statuses)
         new("plague", "abilities", "Plague (disease)", "Every 2 of its turns, spreads to one random piece next to it, friend or foe. Kills its carrier after 4 turns.",
             "k5/6/1pn3/1Q4/PP4/5K w - - 0 1", Grant(("b3", DiseaseAbility.Plague)),

@@ -424,7 +424,8 @@ func _on_spell_pressed() -> void:
 	_chosen = -1
 	_casting = true
 	_reach = Array(_match.SpellTargets())
-	_threat = _reach.duplicate()
+	# Throw Net aims at enemy pieces (threat marks); Raise Wall at empty squares (plain move dots).
+	_threat = _reach.duplicate() if _match.SpellId() == "throw-net" else []
 	_refresh_marks()
 	_refresh_spell()
 	_say(_match.SpellName() + ": choose a target.")

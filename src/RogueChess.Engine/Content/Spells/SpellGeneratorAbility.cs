@@ -37,6 +37,9 @@ public sealed class PeriodicSpellGenerator : SpellGeneratorAbility
     /// <summary>Net Thrower: a Throw Net at the end of every 4th turn of its owner.</summary>
     public static readonly PeriodicSpellGenerator NetThrower = new("net-thrower", "Net Thrower", ThrowNetSpell.Instance, interval: 4);
 
+    /// <summary>Mason: a Raise Wall at the end of every 4th turn of its owner.</summary>
+    public static readonly PeriodicSpellGenerator Mason = new("mason", "Mason", RaiseWallSpell.Instance, interval: 4);
+
     public PeriodicSpellGenerator(string id, string name, SpellDef spell, int interval)
         : base(id, name, spell, value: 2, varCount: 1)
     {

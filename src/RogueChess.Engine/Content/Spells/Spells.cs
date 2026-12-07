@@ -9,6 +9,7 @@ public static class Spells
     public static readonly IReadOnlyList<SpellDef> All = new SpellDef[]
     {
         ThrowNetSpell.Instance,
+        RaiseWallSpell.Instance,
     };
 
     /// <summary>The spell with this <see cref="SpellDef.Code"/>, or null (0 = no spell).</summary>

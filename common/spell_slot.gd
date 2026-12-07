@@ -1,6 +1,6 @@
 extends Control
 ## Your spell slot, in the bottom-left of an encounter's HUD. An empty box means no spell is
-## banked; a banked spell shows its icon (Throw Net: a net). Click it to pick a target.
+## banked; a banked spell shows its icon (Throw Net: a net; Raise Wall: a brick wall). Click it to pick a target.
 
 signal pressed
 
@@ -48,6 +48,27 @@ func _draw() -> void:
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	if spell_id == "throw-net":
 		_draw_net(size * 0.5, size.x * 0.34, 1.0 if usable else 0.45)
+	elif spell_id == "raise-wall":
+		_draw_wall(size * 0.5, size.x * 0.62, 1.0 if usable else 0.45)
+
+
+## A short stretch of brick wall: four courses, alternate courses offset by half a brick.
+func _draw_wall(center: Vector2, width: float, alpha: float) -> void:
+	var brick := Color(0.66, 0.38, 0.27, alpha)
+	var mortar := Color(0.2, 0.15, 0.11, alpha)
+	var courses := 4
+	var h := width * 0.62 / courses
+	var w := width / 3.0
+	var top_left := center - Vector2(width, h * courses) * 0.5
+	draw_rect(Rect2(top_left - Vector2(2, 2), Vector2(width, h * courses) + Vector2(4, 4)), mortar)
+	for row in courses:
+		var y := top_left.y + row * h
+		var x := top_left.x - (w * 0.5 if row % 2 == 1 else 0.0)
+		while x < top_left.x + width:
+			var x0 := maxf(x, top_left.x)
+			var x1 := minf(x + w, top_left.x + width)
+			draw_rect(Rect2(Vector2(x0 + 1.5, y + 1.5), Vector2(x1 - x0 - 3.0, h - 3.0)), brick)
+			x += w
 
 
 ## A round fishing net: a diamond mesh inside a rope ring, knots where the strands cross.
