@@ -73,7 +73,7 @@ are 0.1 s apart (10 fps = real time).
 it is gone; instead the chimney moved left (x -0.78) so its base clears the frame edge, the
 lantern stands just right of it (x -0.47), and the parapet runs on to x -1.5. The whole play set
 (parapet, board, chimney, lantern, both fills) sits 8 cm nearer the seat (`rooftop.gd` LIP,
-`build_rooftop_set.gd` LIP_Z), so the board centre is seen at ~41° instead of ~38° and is larger
+`build_rooftop_set.gd` LIP_Z), so the board centre is seen at ~41° instead of ~38° (since raised: the seat now sits at 0.98 m, centre ~51°, far rank ~34°) and is larger
 in frame. The seat tilts ~5.5° further down (look-at y 0.084) to keep the board's front edge
 above the status line. The sky plate, its plumes and fog banks stay where they were composed
 (`BACKDROP_VIEW`, the previous seat): world-fixed like the city, so everything past the parapet

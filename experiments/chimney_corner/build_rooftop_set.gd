@@ -11,8 +11,8 @@ extends SceneTree
 ## low-poly with point-sampled 64 px tiles: PS1 technique, two draw calls.
 
 ## The seated camera (rooftop.gd SEAT): faces are wound toward it and unseen sides skipped.
-const CAMERA := Vector3(0, 0.66, 0.80)
-const LOOK_AT := Vector3(0, 0.084, -0.14)
+const CAMERA := Vector3(0, 0.98, 0.80)
+const LOOK_AT := Vector3(0, 0.19, -0.22)
 ## The play set stands this much nearer the seat than authored (rooftop.gd LIP).
 const LIP_Z := 0.08
 ## Where the city was laid out from: the hero roofs in ChimneyCorner.tscn were pushed out along

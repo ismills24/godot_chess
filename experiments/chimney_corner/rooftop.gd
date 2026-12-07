@@ -2,19 +2,19 @@ extends "res://common/encounter.gd"
 ## Presentation only. The shared encounter owns commands, undo, clock and inspection.
 ## Fixed seated camera: inspection rotates the board, never the distant environment.
 ##
-## One honest camera for everything, play set and city alike: a raised seat looking down about
-## 26 degrees through a wide lens (scene FOV 60), so the board reads at a playable angle and the
-## skyline still sits in the top of the frame. build_rooftop_set.gd bakes its camera-facing faces
-## for this eye, so keep SEAT in step with its CAMERA constant.
-const SEAT := [Vector3(0, 0.66, 0.80), Vector3(0, 0.084, -0.14)]
+## One honest camera for everything, play set and city alike: a high seat looking down on the
+## board at about 51 degrees at its centre (34 at the far rank) through a wide lens (scene FOV
+## 60), so the opponent's pieces stand clear of each other and the skyline still fills the top
+## of the frame. build_rooftop_set.gd bakes its camera-facing faces for this eye, so keep SEAT in
+## step with its CAMERA constant.
+const SEAT := [Vector3(0, 0.98, 0.80), Vector3(0, 0.19, -0.22)]
 ## The play set (parapet, board, chimney, lantern and its lights) stands this much nearer the
-## seat than authored, for a steeper look at the board; the seat tilts ~5.5 degrees further
-## down to keep the board's front edge in frame. build_rooftop_set.gd's LIP_Z matches.
+## seat than authored, for a steeper look at the board. build_rooftop_set.gd's LIP_Z matches.
 const LIP := Vector3(0, 0, 0.08)
 const LIP_NODES := ["Chimney", "Lantern", "LanternFill", "BoardFill"]
 ## The painted sky plate, its plumes and the fog banks were composed for this view. They stay
 ## put in the world (as everything 20-260 m out would) rather than following the seat's tilt.
-const BACKDROP_VIEW := [Vector3(0, 0.66, 0.80), Vector3(0, 0.20, -0.14)]
+const BACKDROP_VIEW := [Vector3(0, 0.98, 0.80), Vector3(0, 0.52, -0.14)]
 var _view: Transform3D
 
 var _mist_materials: Array[ShaderMaterial] = []
