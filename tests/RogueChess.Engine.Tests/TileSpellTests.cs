@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RogueChess.Engine.Content;
+using RogueChess.Engine.Content.Abilities;
 using RogueChess.Engine.Content.Spells;
 using RogueChess.Engine.Content.Tiles;
 using RogueChess.Engine.Core;
@@ -13,10 +14,10 @@ using Xunit;
 namespace RogueChess.Engine.Tests;
 
 /// <summary>
-/// The Mason banks a Raise Wall at the end of every 4th turn of its owner. Raise Wall turns any empty square of
-/// plain floor into a wall, anywhere on the board, next to any piece.
+/// Tile spells: the Mason, Pyromancer and Cryomancer bank Raise Wall, Ignite and Freeze at the end of every 4th turn
+/// of their owner. Each turns any empty square of plain floor, anywhere on the board, into its tile (wall, fire, ice).
 /// </summary>
-public class RaiseWallSpellTests
+public class TileSpellTests
 {
     private static GameState Rogue(string fen) => Fen.Parse(fen, RuleSet.Rogue);
     private static int Sq(IBoardView s, string name) => MoveText.ParseSquare(s, name);
@@ -53,9 +54,9 @@ public class RaiseWallSpellTests
     {
         var catalog = ContentLibrary.CreateCatalog();
         Assert.Same(PeriodicSpellGenerator.Mason, catalog.FindAbility("mason"));
-        Assert.Same(RaiseWallSpell.Instance, PeriodicSpellGenerator.Mason.Spell);
-        Assert.Same(RaiseWallSpell.Instance, Spells.FromId("raise-wall"));
-        Assert.Same(RaiseWallSpell.Instance, Spells.FromCode(RaiseWallSpell.Instance.Code));
+        Assert.Same(TileSpell.RaiseWall, PeriodicSpellGenerator.Mason.Spell);
+        Assert.Same(TileSpell.RaiseWall, Spells.FromId("raise-wall"));
+        Assert.Same(TileSpell.RaiseWall, Spells.FromCode(TileSpell.RaiseWall.Code));
         Assert.Equal(Spells.All.Count, Spells.All.Select(x => x.Code).Distinct().Count());
     }
 
@@ -70,7 +71,7 @@ public class RaiseWallSpellTests
         }
         Assert.Null(s.Spell(Side.White));
         Play(s, "f2f1");
-        Assert.Same(RaiseWallSpell.Instance, s.Spell(Side.White));
+        Assert.Same(TileSpell.RaiseWall, s.Spell(Side.White));
     }
 
     [Fact]
@@ -78,7 +79,7 @@ public class RaiseWallSpellTests
     {
         var s = WithMason();
         s.SetTile(Sq(s, "c3"), FireTile.Instance);
-        s.GiveSpell(Side.White, RaiseWallSpell.Instance);
+        s.GiveSpell(Side.White, TileSpell.RaiseWall);
         var targets = Moves(s).Where(m => m.StartsWith("spell:")).ToHashSet();
 
         Assert.Equal(36 - 4 - 1, targets.Count); // 6x6, minus 4 pieces, minus the fire square
@@ -91,7 +92,7 @@ public class RaiseWallSpellTests
         foreach (var bad in new[] { "d4", "b1", "c3" })
         {
             Assert.False(Game.PlayTurn(s, Move.CastSpell(Sq(s, bad))).Accepted, bad);
-            Assert.Same(RaiseWallSpell.Instance, s.Spell(Side.White));
+            Assert.Same(TileSpell.RaiseWall, s.Spell(Side.White));
         }
     }
 
@@ -99,7 +100,7 @@ public class RaiseWallSpellTests
     public void Casting_raises_a_wall_that_stops_a_slider_and_keeps_the_turn()
     {
         var s = WithMason();
-        s.GiveSpell(Side.White, RaiseWallSpell.Instance);
+        s.GiveSpell(Side.White, TileSpell.RaiseWall);
         Play(s, "spell:raise-wall@d2");
 
         Assert.Same(WallTile.Instance, s.TileAt(Sq(s, "d2")).Def);
@@ -116,13 +117,71 @@ public class RaiseWallSpellTests
     public void Undo_removes_the_wall_and_restores_the_bank()
     {
         var s = WithMason();
-        s.GiveSpell(Side.White, RaiseWallSpell.Instance);
+        s.GiveSpell(Side.White, TileSpell.RaiseWall);
         ulong hash = s.Hash;
         int mark = s.UndoDepth;
         Play(s, "spell:raise-wall@d2");
         s.UndoTo(mark);
         Assert.Equal(hash, s.Hash);
         Assert.True(s.TileAt(Sq(s, "d2")).Def.IsDefault);
-        Assert.Same(RaiseWallSpell.Instance, s.Spell(Side.White));
+        Assert.Same(TileSpell.RaiseWall, s.Spell(Side.White));
+    }
+
+    [Theory]
+    [InlineData("pyromancer", "ignite")]
+    [InlineData("cryomancer", "freeze")]
+    [InlineData("mason", "raise-wall")]
+    public void Each_generator_is_registered_with_its_spell(string generator, string spell)
+    {
+        var catalog = ContentLibrary.CreateCatalog();
+        var g = Assert.IsType<PeriodicSpellGenerator>(catalog.FindAbility(generator));
+        Assert.Same(Spells.FromId(spell), g.Spell);
+        Assert.Equal(4, g.Interval);
+        Assert.Same(g.Spell, Spells.FromCode(g.Spell.Code));
+    }
+
+    [Fact]
+    public void Ignite_sets_an_empty_square_on_fire_with_the_fire_mages_timers()
+    {
+        var s = WithMason();
+        s.GiveSpell(Side.White, TileSpell.Ignite);
+        Assert.DoesNotContain("spell:ignite@d4", Moves(s)); // a piece
+        Play(s, "spell:ignite@d2");
+
+        var tile = s.TileAt(Sq(s, "d2"));
+        Assert.Same(FireTile.Instance, tile.Def);
+        Assert.Equal(4, tile.Var(StatusTile.TurnsLeftVar));
+        Assert.Equal(3, tile.Var(StatusTile.StatusTurnsVar));
+        Assert.Equal(Side.White, s.SideToMove);
+
+        Play(s, "f1e1");
+        Play(s, "d4d2"); // the rook walks into the fire
+        Assert.True(Must(s, "d2").HasAbility(OnFireAbility.Instance));
+        Assert.DoesNotContain(Moves(s), m => m.StartsWith("spell:ignite@d2"));
+    }
+
+    [Fact]
+    public void Freeze_ices_an_empty_square_and_freezes_the_piece_that_enters()
+    {
+        var s = WithMason();
+        s.GiveSpell(Side.White, TileSpell.Freeze);
+        Play(s, "spell:freeze@d2");
+        var tile = s.TileAt(Sq(s, "d2"));
+        Assert.Same(FreezeTile.Instance, tile.Def);
+        Assert.Equal(4, tile.Var(StatusTile.TurnsLeftVar));
+
+        Play(s, "f1e1");
+        Play(s, "d4d2");
+        Assert.True(Must(s, "d2").HasAbility(FrozenAbility.Instance));
+    }
+
+    [Fact]
+    public void A_fire_or_ice_spell_cannot_overwrite_a_wall()
+    {
+        var s = WithMason();
+        s.SetTile(Sq(s, "d2"), WallTile.Instance);
+        s.GiveSpell(Side.White, TileSpell.Ignite);
+        Assert.False(Game.PlayTurn(s, Move.CastSpell(Sq(s, "d2"))).Accepted);
+        Assert.Same(WallTile.Instance, s.TileAt(Sq(s, "d2")).Def);
     }
 }

@@ -69,3 +69,4 @@ for scene in inn/Inn gutter/Gutter sewer/Sewer town_gate/TownGate experiments/ch
 done
 
 run --script res://tools/demos/capture_scene.gd -- res://menu/MainMenu.tscn "$(win "$demos/other/main-menu.png")" 150
+run --script res://tools/demos/capture_scene.gd -- res://experiments/spells/SpellSlotIcons.tscn "$(win "$demos/other/spell-slot-icons.png")" 30

@@ -38,7 +38,13 @@ public sealed class PeriodicSpellGenerator : SpellGeneratorAbility
     public static readonly PeriodicSpellGenerator NetThrower = new("net-thrower", "Net Thrower", ThrowNetSpell.Instance, interval: 4);
 
     /// <summary>Mason: a Raise Wall at the end of every 4th turn of its owner.</summary>
-    public static readonly PeriodicSpellGenerator Mason = new("mason", "Mason", RaiseWallSpell.Instance, interval: 4);
+    public static readonly PeriodicSpellGenerator Mason = new("mason", "Mason", TileSpell.RaiseWall, interval: 4);
+
+    /// <summary>Pyromancer: an Ignite (fire on any empty square) at the end of every 4th turn of its owner.</summary>
+    public static readonly PeriodicSpellGenerator Pyromancer = new("pyromancer", "Pyromancer", TileSpell.Ignite, interval: 4);
+
+    /// <summary>Cryomancer: a Freeze (ice on any empty square) at the end of every 4th turn of its owner.</summary>
+    public static readonly PeriodicSpellGenerator Cryomancer = new("cryomancer", "Cryomancer", TileSpell.Freeze, interval: 4);
 
     public PeriodicSpellGenerator(string id, string name, SpellDef spell, int interval)
         : base(id, name, spell, value: 2, varCount: 1)

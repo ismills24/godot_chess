@@ -36,6 +36,8 @@ public static class ContentLibrary
             // spell generators (power-ups that bank a spell for their side)
             .AddAbility(Spells.PeriodicSpellGenerator.NetThrower, "NetThrower")
             .AddAbility(Spells.PeriodicSpellGenerator.Mason, "Mason")
+            .AddAbility(Spells.PeriodicSpellGenerator.Pyromancer, "Pyromancer")
+            .AddAbility(Spells.PeriodicSpellGenerator.Cryomancer, "Cryomancer")
             // diseases (contagious statuses)
             .AddAbility(DiseaseAbility.Plague, "Plague")
             .AddAbility(DiseaseAbility.Rot, "Rot")

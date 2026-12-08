@@ -192,6 +192,8 @@ public partial class BoardView : Control
         "predator" => "Pr",
         "net-thrower" => "Nt",
         "mason" => "Ms",
+        "pyromancer" => "Py",
+        "cryomancer" => "Cr",
         _ => name.Length >= 2 ? name[..2] : name,
     };
 
@@ -208,6 +210,8 @@ public partial class BoardView : Control
         "trapped" => new Color(0.45f, 0.42f, 0.38f),
         "net-thrower" => new Color(0.2f, 0.55f, 0.6f),
         "mason" => new Color(0.6f, 0.5f, 0.4f),
+        "pyromancer" => new Color(0.9f, 0.35f, 0.1f),
+        "cryomancer" => new Color(0.45f, 0.75f, 0.95f),
         _ => Color.FromHsv((id.GetHashCode() & 0xFFFF) / 65535f, 0.6f, 0.75f),
     };
 

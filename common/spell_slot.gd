@@ -1,6 +1,7 @@
 extends Control
 ## Your spell slot, in the bottom-left of an encounter's HUD. An empty box means no spell is
-## banked; a banked spell shows its icon (Throw Net: a net; Raise Wall: a brick wall). Click it to pick a target.
+## banked; a banked spell shows its icon (Throw Net: a net; Raise Wall: a brick wall;
+## Ignite: a flame; Freeze: a snowflake). Click it to pick a target.
 
 signal pressed
 
@@ -50,6 +51,37 @@ func _draw() -> void:
 		_draw_net(size * 0.5, size.x * 0.34, 1.0 if usable else 0.45)
 	elif spell_id == "raise-wall":
 		_draw_wall(size * 0.5, size.x * 0.62, 1.0 if usable else 0.45)
+	elif spell_id == "ignite":
+		_draw_flame(size * 0.5, size.x * 0.36, 1.0 if usable else 0.45)
+	elif spell_id == "freeze":
+		_draw_snowflake(size * 0.5, size.x * 0.34, 1.0 if usable else 0.45)
+
+
+## A flame: an outer orange teardrop with a yellow core, both pointed at the top.
+func _draw_flame(center: Vector2, radius: float, alpha: float) -> void:
+	for layer in [[1.0, Color(0.92, 0.32, 0.08, alpha)], [0.6, Color(1.0, 0.8, 0.25, alpha)]]:
+		var r: float = radius * layer[0]
+		var base := center + Vector2(0, radius * 0.55)
+		var pts := PackedVector2Array()
+		for i in 25:
+			var t := PI * 0.15 + (PI * 1.7) * i / 24.0
+			pts.append(base + Vector2.from_angle(t - PI * 0.5) * r * 0.62)
+		pts.append(base + Vector2(0, -r * 1.35))
+		draw_colored_polygon(pts, layer[1])
+
+
+## A six-armed snowflake with a pair of side twigs on each arm.
+func _draw_snowflake(center: Vector2, radius: float, alpha: float) -> void:
+	var ice := Color(0.78, 0.92, 1.0, alpha)
+	var dark := Color(0.12, 0.25, 0.38, alpha)
+	for pass_ in [[dark, 6.0], [ice, 3.0]]:
+		for k in 6:
+			var dir := Vector2.from_angle(TAU * k / 6.0 - PI * 0.5)
+			draw_line(center, center + dir * radius, pass_[0], pass_[1], true)
+			var mid := center + dir * radius * 0.58
+			for side in [-1.0, 1.0]:
+				var twig := dir.rotated(side * PI / 4.0)
+				draw_line(mid, mid + twig * radius * 0.32, pass_[0], pass_[1], true)
 
 
 ## A short stretch of brick wall: four courses, alternate courses offset by half a brick.
