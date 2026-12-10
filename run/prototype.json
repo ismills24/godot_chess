@@ -129,9 +129,9 @@
         "boardEffects": [
           {
             "id": "forge-hammer", "name": "Red-hot anvil",
-            "description": "Before every 3rd turn of yours, from your 2nd, the smith heats the square under one of your pieces (never your king) red hot. When your turn ends his hammer smashes whatever stands on it: move off, or lose it.",
+            "description": "Before every 4th turn of yours, from your 2nd, the smith heats the square under one of your pieces (never your king) red hot. When your turn ends his hammer smashes whatever stands on it: move off, or lose it.",
             "condition": { "type": "TurnInterval", "params": { "interval": 1 } },
-            "effect": { "type": "ForgeHammer", "params": { "interval": 3, "startTurn": 2, "side": "white" } }
+            "effect": { "type": "ForgeHammer", "params": { "interval": 4, "startTurn": 2, "side": "white" } }
           }
         ],
         "ai": {
