@@ -16,7 +16,7 @@ mapfile -t pairs < <(grep -oE 'new\("[a-z0-9-]+", "[a-z-]+",' experiments/demos/
   | sed -E 's#new\("([^"]+)", "([^"]+)",#\1 \2 res://experiments/demos/ContentDemo.tscn#')
 pairs+=("tidal-wave board-effects res://experiments/tidal_wave/TidalWaveDemo.tscn")
 pairs+=("reinforcements board-effects res://experiments/reinforcements/ReinforcementsDemo.tscn")
-pairs+=("forge-sparks board-effects res://experiments/forge/ForgeSparksDemo.tscn")
+pairs+=("forge-hammer-smith board-effects res://experiments/forge/ForgeHammerDemo.tscn")
 pairs+=("armor-break abilities res://experiments/armor/ArmorBreakDemo.tscn")
 pairs+=("armor-break-knight abilities res://experiments/armor/ArmorBreakDemo.tscn")
 pairs+=("armor-break-bishop abilities res://experiments/armor/ArmorBreakDemo.tscn")

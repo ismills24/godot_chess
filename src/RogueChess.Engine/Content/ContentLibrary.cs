@@ -52,12 +52,13 @@ public static class ContentLibrary
             .AddTile(SlipperyTile.Instance, "SlipperyTile")
             .AddTile(TombTile.Instance, "TombTile")
             .AddTile(CoinTile.Instance, "CoinTile")
+            .AddTile(RedHotTile.Instance, "RedHotTile")
             // relics (built per owner) and consumables, under the prototype's ids
             .AddRelic("time-bank", TimeBankRelic.For, "TimeBankRelic")
             .AddRelic("royal-promotion", RoyalPromotionRelic.For, "RoyalPromotionRelic")
             .AddConsumable(ExtraTurnPotion.Instance, "ExtraTurnPotion")
             .AddConsumable(FortifyPotion.Instance, "FortifyPotion")
-            // board effects (WallsPlacement, WindGust, CheckerboardWipe, TidalWave, Reinforcements) and their conditions
+            // board effects (WallsPlacement, WindGust, CheckerboardWipe, TidalWave, Reinforcements, RandomTiles, ForgeHammer) and their conditions
             .AddBoardEffects()
             // handmade rosters (rosters/*.json, embedded); after the pieces and abilities they name
             .AddEmbeddedRosters();

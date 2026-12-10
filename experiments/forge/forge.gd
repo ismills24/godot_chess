@@ -9,10 +9,12 @@ extends "res://common/encounter.gd"
 ## on the view ray through its spot on the plate, so from the seat it lines up with the painting.
 ## Inspection rotates the board, never the camera, so the alignment holds.
 ##
-## The smith keeps a bar of iron hot on the anvil's horn, his hammer resting on it. When the forge's
-## sparks set squares on fire (the `forge-sparks` board effect lays Fire tiles), he brings the
-## hammer down on it and the sparks arc off the blow onto those squares, which catch
-## (common/forge_sparks.gd via the chess set). Play carries on meanwhile.
+## The smith keeps a bar of iron hot on the anvil's horn, his hammer resting on it. The red-hot
+## anvil (the `forge-hammer` board effect): now and then your turn starts with the square under one
+## of your pieces glowing red hot (a Red hot tile, shown by common/red_hot_square.gd via the chess
+## set). When your turn ends he lifts the hammer off his work, raises it over that square and
+## smashes it: sparks burst off the blow, whatever stands there is crushed, and the square cools.
+## His reply waits for the blow (InnMatch.Busy).
 
 ## The opening: you on your stool, your eye this far above and in front of the board's centre,
 ## looking across the anvil at the smith with the painted courtyard behind him. The plate and the
@@ -87,9 +89,11 @@ const WORK_PAST_BOARD := 0.075
 const WORK_SIZE := Vector3(0.1, 0.014, 0.014)
 ## And how far toward the smith along the horn, so it's in his hammer's reach.
 const WORK_TOWARD_SMITH := 0.03
-const FIRE_TILE := "fire"
 ## The board's finish: brushed light steel and blackened steel squares in a forged frame.
 const BOARD_FINISH := "steel"
+const RED_HOT_TILE := "red-hot"
+## How long a crushed piece lies flattened before it's set aside.
+const CRUSHED_SECONDS := 0.45
 ## The work's tint at rest, and as it flares under a blow.
 const WORK_COOL := Color(1, 1, 1)
 const WORK_FLARE := Color(1.6, 1.5, 1.3)
@@ -111,8 +115,7 @@ var _noise := FastNoiseLite.new()
 var _work: MeshInstance3D
 var _work_material: StandardMaterial3D
 var _work_point := Vector3.ZERO
-## Fire squares the game has laid that wait for his hammer blow before they're shown.
-var _pending_fire: Array = []
+## A hammer blow is under way: the board holds still for it.
 var _striking := false
 
 
@@ -426,49 +429,66 @@ func _place_work(anvil: Node3D) -> void:
 		_smith.set_work(_work_point)
 
 
-## Fire squares wait for the smith's hammer: new ones are held back while he strikes, then lit by
-## the sparks off the blow. Ones that went (burnt out, or taken back by an undo) die down at once.
-func _show_tiles() -> void:
-	var tiles: Array = _match.Tiles()
-	if _playing:
-		var shown: Array = _board.fire_squares()
-		for entry: Dictionary in tiles:
-			var square := int(entry["square"])
-			if entry.get("id", "") == FIRE_TILE and square not in shown and square not in _pending_fire:
-				_pending_fire.append(square)
-		if not _pending_fire.is_empty() and not _striking:
-			_strike_sparks()
-	_board.show_tiles(tiles.filter(func(entry: Dictionary) -> bool:
-		return not (entry.get("id", "") == FIRE_TILE and int(entry["square"]) in _pending_fire)))
+## The squares the game has red hot right now.
+func _hot_tiles() -> Array:
+	return _match.Tiles().filter(func(entry: Dictionary) -> bool: return entry.get("id", "") == RED_HOT_TILE) \
+		.map(func(entry: Dictionary) -> int: return int(entry["square"]))
 
 
-## He brings his hammer down on the hot iron and the sparks off the blow arc onto the squares in
-## `_pending_fire`, which catch where they land. Play isn't held up: he strikes with his other
-## hand, and the game's turn carries on.
-func _strike_sparks() -> void:
+## Your move has come in (the game's state already has it, and the turn end after it). If a red-hot
+## square on the board has gone, the smith's hammer fell on it when your turn ended: play your move
+## with whatever stood there still standing, then bring the hammer down and crush it. His reply
+## waits until the blow has landed.
+func _smash_after_your_move(from: int, to: int) -> void:
+	var live: Array = _hot_tiles()
+	var struck: Array = _board.hot_squares().filter(func(square: int) -> bool: return square not in live)
+	if struck.is_empty():
+		return
+	_match.Busy = true
 	_striking = true
-	while not _pending_fire.is_empty():
-		_smith.strike()
+	var pieces: Array = _match.Pieces()
+	var standing := {}
+	for entry: Dictionary in pieces:
+		standing[int(entry["id"])] = true
+	# Whoever stood on each struck square as your turn ended, if the blow took them: the piece you
+	# moved onto it, or the one you left there.
+	var crushed: Array[int] = []
+	var staged := pieces.duplicate()
+	for square: int in struck:
+		var entry: Dictionary = _board.piece_entry_at(from) if to == square else (_board.piece_entry_at(square) if from != square else {})
+		if entry.is_empty() or standing.has(int(entry["id"])):
+			continue
+		var victim := entry.duplicate()
+		victim["square"] = square
+		staged.append(victim)
+		crushed.append(int(entry["id"]))
+	_board.show_pieces(staged)
+	await get_tree().create_timer(ChessSet.MOVE_SECONDS + 0.1).timeout
+	if not is_inside_tree():
+		return
+	for square: int in struck:
+		var point: Vector3 = _board.to_global(_board.square_point(square))
+		_smith.smash(point)
 		await _smith.struck
 		if not is_inside_tree():
 			return
-		# Only what's still on fire (an undo may have taken some back).
-		var live: Array = _match.Tiles().filter(func(entry: Dictionary) -> bool:
-			return entry.get("id", "") == FIRE_TILE).map(func(entry: Dictionary) -> int: return int(entry["square"]))
-		var squares := _pending_fire.filter(func(square: int) -> bool: return square in live)
-		_pending_fire.clear()
-		_sparks_onto(squares)
-		_show_tiles()
-		await _smith.strike_done
-		if not is_inside_tree():
-			return
+		_board.fire().burst(_board.fire().to_local(point))
+		_board.hot().quench(square)
+		_flash_work()
+		var holder: Node3D = _board.piece_at(square)
+		if holder and int(holder.get_meta("entry", {}).get("id", -1)) in crushed:
+			_crush(holder)
+	await get_tree().create_timer(CRUSHED_SECONDS).timeout
 	_striking = false
+	_match.Busy = false
 
 
-## The sparks off a blow, arcing from the work onto `squares` (game indices), which catch.
-func _sparks_onto(squares: Array) -> void:
-	_flash_work()
-	_board.ignite_fire(squares, true, _work_point)
+## A piece the hammer lands on is squashed flat, and springs back as it's set aside.
+func _crush(holder: Node3D) -> void:
+	var tween := holder.create_tween()
+	tween.tween_property(holder, "scale", Vector3(1.35, 0.12, 1.35), 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(CRUSHED_SECONDS)
+	tween.tween_property(holder, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## The iron flares white-hot under the blow, and cools back.
@@ -478,10 +498,10 @@ func _flash_work() -> void:
 	tween.tween_property(_work_material, "albedo_color", WORK_COOL, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
-## The shared warm-up, then the fire's own draws behind the same cover: a burning square (embers,
-## glow, flames), a spray of sparks off the work and the board's marks, from the play shot. Its
-## flames and sparks are MultiMesh instances, a variant the scene draws nowhere else, so the first
-## blow would otherwise stall a frame to compile them.
+## The shared warm-up, then the hammer's own draws behind the same cover: a red-hot square (its
+## glow, wash and embers), a burning square, a spray of sparks off the work and the board's marks,
+## from the play shot. The embers and sparks are MultiMesh instances, a variant the scene draws
+## nowhere else, so the first hot square or blow would otherwise stall a frame to compile them.
 func _warm_up() -> void:
 	_build_cover()
 	_inspect.prepare_warmup()
@@ -496,6 +516,7 @@ func _warm_up() -> void:
 	# Key -1: no square of the game's, so a real fire is never touched.
 	fire.ignite(-1, _board.square_point(squares / 2), 0.0, false)
 	fire.burst(fire.to_local(_work_point))
+	_board.hot().heat(-1, _board.square_point(0), false)
 	for frame in 3:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -503,6 +524,7 @@ func _warm_up() -> void:
 		return
 	fire.douse(-1, false)
 	fire.stop_sparks()
+	_board.hot().quench(-1, false)
 	_board.mark(-1, [], [], [])
 	_camera.transform = shot
 	_inspect.reset()
@@ -512,17 +534,20 @@ func _warm_up() -> void:
 
 func _board_ready() -> void:
 	_board.fire().reduced_motion = _reduced_motion
+	_board.hot().reduced_motion = _reduced_motion
 
 
 func _scene_allows_inspect() -> bool:
-	# The sparks fly from the anvil onto the board: hold the board still while they're in the air.
+	# The hammer comes down on the board: hold it still while he swings.
 	return not _striking
 
 
-func _before_move(from: int, _to: int, by_enemy: bool) -> void:
+func _before_move(from: int, to: int, by_enemy: bool) -> void:
 	if by_enemy:
 		_smith.reach(_board.to_global(_board.square_point(from)))
 		await get_tree().create_timer(Blacksmith.REACH_SECONDS).timeout
+	else:
+		await _smash_after_your_move(from, to)
 
 
 func _finish_encounter(winner: String) -> void:

@@ -21,7 +21,8 @@ public static class BoardEffectJson
         .AddBoardEffect("CheckerboardWipe", Create)
         .AddBoardEffect("TidalWave", Create)
         .AddBoardEffect("Reinforcements", entry => Create(entry, catalog))
-        .AddBoardEffect("RandomTiles", entry => Create(entry, catalog));
+        .AddBoardEffect("RandomTiles", entry => Create(entry, catalog))
+        .AddBoardEffect("ForgeHammer", Create);
 
     public static (GlobalDef Def, int[] Vars) Create(JsonElement entry) => Create(entry, null);
 
@@ -80,6 +81,8 @@ public static class BoardEffectJson
                 return ParseReinforcements(p, catalog ?? throw new FormatException("Reinforcements needs a catalog"));
             case "RandomTiles":
                 return ParseRandomTiles(p, catalog ?? throw new FormatException("RandomTiles needs a catalog"));
+            case "ForgeHammer":
+                return ParseForgeHammer(p);
             case var other:
                 throw new FormatException($"unknown board effect '{other}'");
         }
@@ -166,6 +169,26 @@ public static class BoardEffectJson
         if (cause.Length == 0) throw new FormatException("RandomTiles: cause can't be empty");
         return new RandomTilesEffect(count, choices, Bool(p, "includeOccupied", false), Bool(p, "replaceTiles", false), squares, cause);
     }
+
+    /// <summary>
+    /// <c>{ "interval": 3, "startTurn": 2, "side": "white" }</c>: the side's pieces get marked red hot before its
+    /// turn <c>startTurn</c> and every <c>interval</c> of its turns after (both at least 1); the side defaults to
+    /// White (the player) and must be white or black.
+    /// </summary>
+    private static ForgeHammerEffect ParseForgeHammer(JsonElement? p)
+    {
+        int interval = StrictInt(p, "interval", ForgeHammerEffect.DefaultInterval, "ForgeHammer: interval");
+        if (interval < 1) throw new FormatException("ForgeHammer needs an interval of at least 1");
+        int startTurn = StrictInt(p, "startTurn", ForgeHammerEffect.DefaultStartTurn, "ForgeHammer: startTurn");
+        if (startTurn < 1) throw new FormatException("ForgeHammer needs a startTurn of at least 1");
+        var sideText = String(p, "side");
+        if (sideText != null && !sideText.Equals("white", StringComparison.OrdinalIgnoreCase) && !sideText.Equals("black", StringComparison.OrdinalIgnoreCase))
+            throw new FormatException($"ForgeHammer: side must be white or black, not '{sideText}'");
+        return new ForgeHammerEffect(interval, startTurn, SideParam(p, "side"));
+    }
+
+    private static int StrictInt(JsonElement? p, string name, int fallback, string what)
+        => p is { } o ? StrictInt(o, name, fallback, what) : fallback;
 
     private static TileChoice ParseTileChoice(JsonElement o, Catalog catalog)
     {

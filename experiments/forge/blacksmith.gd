@@ -9,10 +9,11 @@ extends "res://common/scene_kit.gd"
 ## something (you); nod() greets you; settle() puts his eyes back on the board; reach(point)
 ## stretches his hand out to a point on the board and back. Now and then he strokes his beard.
 ## His other hand holds a hammer: with set_work(point) its head rests on his work there, and
-## strike() raises it and brings it down on the work (struck fires at the blow, strike_done once
-## the hammer is back at rest).
+## smash(point) lifts it off the work, raises it high over a point on the board, leaning in over the
+## anvil, and brings it down there (struck fires at the blow, strike_done once the hammer is back
+## at rest on the work).
 
-## The hammer has come down on the work: the sparks fly now.
+## The hammer has come down: the sparks fly now.
 signal struck
 ## The hammer is back at rest after a strike.
 signal strike_done
@@ -28,10 +29,18 @@ const ELBOW_TO_WRIST := 0.21
 const HAMMER_LENGTH := 0.46
 ## The arm that holds the hammer (index into _shoulders: 1, his right, toward the anvil's horn).
 const HAMMER_ARM := 1
-## How long strike() takes to raise the hammer, to bring it down, and to settle back.
-const RAISE_SECONDS := 0.3
-const BLOW_SECONDS := 0.08
-const SETTLE_SECONDS := 0.4
+## How long smash() takes to swing the hammer up over its target, to hold it there, to bring it
+## down, to rest on the blow, and to carry it back to the work.
+const RAISE_SECONDS := 0.55
+const HOLD_SECONDS := 0.18
+const BLOW_SECONDS := 0.09
+const REST_SECONDS := 0.3
+const RETURN_SECONDS := 0.6
+## How high over its target the hammer's head is raised, and how far back toward him.
+const RAISE_HEIGHT := 0.3
+const RAISE_BACK := 0.1
+## How far he leans in over the anvil to bring the hammer down on the far side of the board.
+const SMASH_LEAN := 0.7
 
 var _shirt := _paint(Color("5e4129"), 0.97)
 var _shirt_roll := _paint(Color("6c4c30"), 0.97)
@@ -68,6 +77,10 @@ var _reach_point := Vector3.ZERO
 var _work := Vector3.ZERO
 var _has_work := false
 var _raise := 0.0
+## Where a smash lands (world space), and how far the hammer has gone from the work toward it (0 on
+## the work, 1 over the target).
+var _target := Vector3.ZERO
+var _toward := 0.0
 var _striking := false
 ## Boxes waiting to be merged: joint -> material -> [Transform3D].
 var _parts := {}
@@ -269,20 +282,29 @@ func set_work(point: Vector3) -> void:
 	_has_work = true
 
 
-## Raises the hammer and brings it down on the work: `struck` at the blow, `strike_done` once
-## it's back at rest. A strike already under way carries on (and still signals).
-func strike() -> void:
+## Lifts the hammer off the work, swings it up high over `point` (world space: a square on the
+## board), leaning in over the anvil, and brings it down there: `struck` at the blow, `strike_done`
+## once it's back at rest on the work. A smash already under way carries on (and still signals).
+func smash(point: Vector3) -> void:
 	if _striking:
 		return
 	_striking = true
+	_target = point
 	var tween := create_tween()
+	tween.set_parallel()
+	tween.tween_property(self, "_toward", 1.0, RAISE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(self, "_raise", 1.0, RAISE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.tween_property(self, "_raise", 0.0, BLOW_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.tween_callback(func() -> void: struck.emit())
-	# The hammer bounces off the iron and settles.
-	tween.tween_property(self, "_raise", 0.12, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	tween.tween_property(self, "_raise", 0.0, SETTLE_SECONDS - 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(func() -> void:
+	tween.chain().tween_interval(HOLD_SECONDS)
+	tween.chain().tween_property(self, "_raise", 0.0, BLOW_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(func() -> void: struck.emit())
+	# The hammer jumps off the blow, rests, then he carries it back to the work.
+	tween.chain().tween_property(self, "_raise", 0.08, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.chain().tween_property(self, "_raise", 0.0, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.chain().tween_interval(REST_SECONDS)
+	tween.chain().tween_property(self, "_raise", 0.35, RETURN_SECONDS * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "_toward", 0.0, RETURN_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.chain().tween_property(self, "_raise", 0.0, RETURN_SECONDS * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(func() -> void:
 		_striking = false
 		strike_done.emit())
 
@@ -303,13 +325,15 @@ func _aim_arm(side: int, point: Vector3, weight: float, forearm: float) -> void:
 	_wrists[side].rotation.x = 0.0
 
 
-## Where the hammer's head is aimed: on the work, or raised up off it toward him.
+## Where the hammer's head is aimed: on the work or on a smash's target (or on the way between),
+## raised up off it toward him by _raise.
 func _hammer_point() -> Vector3:
-	var back := global_position - _work
+	var base := _work.lerp(_target, _toward)
+	var back := global_position - base
 	back.y = 0.0
 	back = back.normalized() if back.length() > 0.001 else Vector3.BACK
-	var high := _work + Vector3(0, 0.22, 0) + back * 0.08
-	return _work.lerp(high, _raise) + Vector3(0, 0.02, 0)
+	var high := base + Vector3(0, RAISE_HEIGHT, 0) + back * RAISE_BACK
+	return base.lerp(high, _raise) + Vector3(0, 0.02, 0)
 
 
 func _animate() -> void:
@@ -320,7 +344,7 @@ func _animate() -> void:
 	# Slow, heavy breathing.
 	_torso.scale = Vector3(1.0 + 0.014 * sin(t * 1.2), 1.0, 1.0 + 0.018 * sin(t * 1.2))
 	# He leans in hard to reach across the anvil: his arms are short for it.
-	_torso.rotation.x = _torso_pitch + 0.03 * sin(t * 0.35) + 0.4 * _reach - 0.1 * _look - 0.08 * _raise
+	_torso.rotation.x = _torso_pitch + 0.03 * sin(t * 0.35) + 0.4 * _reach - 0.1 * _look - 0.08 * _raise + SMASH_LEAN * _toward
 	_torso.rotation.z = 0.02 * sin(t * 0.3)
 	var study := Vector2(0.16 * sin(t * 0.33) + 0.07 * sin(t * 0.87), _study_pitch + 0.05 * sin(t * 0.55))
 	var looking := study
