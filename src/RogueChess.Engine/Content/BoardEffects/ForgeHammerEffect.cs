@@ -4,6 +4,7 @@ using System.Linq;
 using RogueChess.Engine.Content.Tiles;
 using RogueChess.Engine.Core;
 using RogueChess.Engine.Resolution;
+using RogueChess.Engine.Rules;
 
 namespace RogueChess.Engine.Content.BoardEffects;
 
@@ -16,7 +17,8 @@ namespace RogueChess.Engine.Content.BoardEffects;
 /// before every <see cref="Interval"/>-th of its turns after that, one of its pieces is drawn with the game's
 /// seeded generator (<see cref="TriggerContext.Random"/>, one draw) and its square turns
 /// <see cref="RedHotTile"/> (cause <see cref="MarkCause"/>). Never a royal piece, and only a piece on plain floor,
-/// so the mark never wipes another tile out. No such piece: no mark that cycle.</item>
+/// so the mark never wipes another tile out. Pieces with a legal move in the coming turn come first: one that
+/// can't move (a blocked pawn) is drawn only when none can. No such piece at all: no mark that cycle.</item>
 /// <item><b>Dodge</b>: the side then plays its turn and can move the piece off the square.</item>
 /// <item><b>Smash</b>: at the end of <see cref="Side"/>'s turn, every red-hot square is struck (cause
 /// <see cref="Cause"/>): whatever piece stands on it then is destroyed, whoever owns it and whatever it is
@@ -89,8 +91,30 @@ public sealed class ForgeHammerEffect : BoardEffect
             .OrderBy(sq => sq)
             .ToList();
         if (candidates.Count == 0) return;
+        // Prefer a piece that can actually step off the square: a blocked pawn is only picked when none can.
+        var movable = Movable(board);
+        var dodgeable = candidates.Where(movable.Contains).ToList();
+        if (dodgeable.Count > 0) candidates = dodgeable;
         int target = candidates[ctx.Random(candidates.Count)];
         ctx.Propose(Proposal.ChangeTile(target, RedHotTile.Instance, MarkCause));
+    }
+
+    /// <summary>
+    /// The squares of <see cref="Side"/>'s pieces that have at least one legal move in its coming turn. Worked out
+    /// on a copy of the board with <see cref="Side"/> to move, so the real game (its undo log, hash and random
+    /// stream) is untouched.
+    /// </summary>
+    private HashSet<int> Movable(IBoardView board)
+    {
+        var squares = new HashSet<int>();
+        if (board is not GameState state) return squares;
+        var copy = state.Clone();
+        copy.SetSideToMove(Side);
+        var moves = new List<Move>();
+        MoveGenerator.GenerateLegal(copy, moves);
+        foreach (var m in moves)
+            if (!m.IsFreeAction && m.From >= 0) squares.Add(m.From);
+        return squares;
     }
 
     private static void Smash(TriggerContext ctx)

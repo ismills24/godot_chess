@@ -81,6 +81,31 @@ public class ForgeHammerTests
         Assert.NotNull(At(s, "a1") ?? At(s, "b1"));
     }
 
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(2UL)]
+    [InlineData(3UL)]
+    [InlineData(7UL)]
+    [InlineData(11UL)]
+    [InlineData(42UL)]
+    public void A_piece_that_can_move_is_marked_before_a_blocked_one(ulong seed)
+    {
+        // The c3 pawn is blocked by Black's c4 pawn and has nothing to take; the f2 rook can move.
+        var s = WithHammer("7k/8/8/8/2p5/2P5/5R2/K7 w - - 0 1", seed);
+        Wait(s);
+        Wait(s);
+        Assert.Equal(new[] { Sq(s, "f2") }, Hot(s));
+    }
+
+    [Fact]
+    public void A_blocked_piece_is_marked_when_no_other_can_move()
+    {
+        var s = WithHammer("7k/8/8/8/2p5/2P5/8/K7 w - - 0 1");
+        Wait(s);
+        Wait(s);
+        Assert.Equal(new[] { Sq(s, "c3") }, Hot(s));
+    }
+
     [Fact]
     public void The_smash_captures_the_piece_left_on_the_square_and_the_square_cools()
     {
