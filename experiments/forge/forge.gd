@@ -404,6 +404,9 @@ func _build_work() -> void:
 	_work.material_override = _work_material
 	_work.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_work.rotation.z = PI * 0.5
+	# Not shown (user, 2026-12-10): the bar read as a stray hot rod beside the board. It still
+	# marks the spot on the horn where the smith rests his hammer between blows.
+	_work.visible = false
 	$Stage/World.add_child(_work)
 
 
