@@ -15,6 +15,7 @@ public static class PieceVisualAssembler
     public static Node3D Assemble(ResolvedPieceVisual visual)
     {
         var root = new Node3D();
+        root.SetMeta("armored", visual.Armored);
         root.AddChild(new MeshInstance3D
         {
             Name = "ContactShadow", Mesh = new PlaneMesh { Size = new Vector2(1.45f, 1.45f) },
@@ -43,6 +44,7 @@ public static class PieceVisualAssembler
             model.Set("dark_wood", visual.Dark);
             model.Set("style", PieceStyle);
             model.Set("fat", visual.Fat);
+            model.Set("armored", visual.Armored);
         }
 
         if (model != null && recipe != null && float.IsFinite(recipe.Scale) && recipe.Scale > 0

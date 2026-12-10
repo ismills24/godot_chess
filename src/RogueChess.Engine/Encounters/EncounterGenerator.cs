@@ -9,7 +9,9 @@ using RogueChess.Engine.Rules;
 namespace RogueChess.Engine.Encounters;
 
 /// <summary>One piece of a generated army: what it is and which abilities it carries.</summary>
-public sealed record ArmyPiece(PieceDef Def, IReadOnlyList<AbilityDef> Abilities)
+/// <param name="Vars">Variables for some of the abilities (the starting ability's <see cref="ArmySpec.StartingAbilityVars"/>);
+/// abilities not listed start with their defaults.</param>
+public sealed record ArmyPiece(PieceDef Def, IReadOnlyList<AbilityDef> Abilities, IReadOnlyDictionary<AbilityDef, int[]>? Vars = null)
 {
     public int Value => Def.Value + Abilities.Sum(a => a.Value);
     public override string ToString() => Abilities.Count == 0 ? Def.Name : $"{Def.Name} [{string.Join(", ", Abilities.Select(a => a.Name))}]";
@@ -36,8 +38,8 @@ public static class EncounterGenerator
         var rng = new SplitMix(seed ^ 0xA5A5_5A5A_0F0F_F0F0UL);
         var defs = new List<PieceDef>();
         var abilities = new List<List<AbilityDef>>();
-
-        void Add(PieceDef d) { defs.Add(d); abilities.Add(new List<AbilityDef>()); }
+        var vars = new List<Dictionary<AbilityDef, int[]>?>();
+        void Add(PieceDef d) { defs.Add(d); abilities.Add(new List<AbilityDef>()); vars.Add(null); }
 
         var royal = catalog.Pieces.FirstOrDefault(p => p.IsRoyal);
         if (spec.HasKing && royal != null) Add(royal);
@@ -117,12 +119,15 @@ public static class EncounterGenerator
                 if (spec.RandomStartingAbilityCarrier == true && eligible.Count > 0) strongest = eligible[rng.Next(eligible.Count)];
                 var options = strongest < 0 ? new List<AbilityDef>() : starting.Where(a => !abilities[strongest].Contains(a)).ToList();
                 if (options.Count == 0) break;
-                abilities[strongest].Add(options[rng.Next(options.Count)]);
+                var pick = options[rng.Next(options.Count)];
+                abilities[strongest].Add(pick);
+                if (spec.StartingAbilityVars is { Count: > 0 })
+                    (vars[strongest] ??= new Dictionary<AbilityDef, int[]>())[pick] = spec.StartingAbilityVars.ToArray();
                 given.Add(strongest);
             }
         }
 
-        return defs.Select((d, i) => new ArmyPiece(d, abilities[i])).ToList();
+        return defs.Select((d, i) => new ArmyPiece(d, abilities[i], vars[i])).ToList();
     }
 
     /// <summary>
@@ -172,7 +177,7 @@ public static class EncounterGenerator
         void Put(ArmyPiece piece, int x, int y)
         {
             var p = s.Place(piece.Def, side, s.Sq(x, y));
-            foreach (var a in piece.Abilities) s.GrantAbility(p, a);
+            foreach (var a in piece.Abilities) s.GrantAbility(p, a, piece.Vars?.GetValueOrDefault(a) ?? System.Array.Empty<int>());
             occupied.Add(s.Sq(x, y));
         }
 

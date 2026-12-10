@@ -33,6 +33,7 @@ public static class ContentLibrary
             .AddAbility(CannibalAbility.Instance, "Cannibal")
             .AddAbility(ChronoCaptureAbility.Instance, "ChronoCapture")
             .AddAbility(InfectedAbility.Instance, "Infected")
+            .AddAbility(ArmoredAbility.Instance, "Armored")
             // spell generators (power-ups that bank a spell for their side)
             .AddAbility(Spells.PeriodicSpellGenerator.NetThrower, "NetThrower")
             .AddAbility(Spells.PeriodicSpellGenerator.Mason, "Mason")

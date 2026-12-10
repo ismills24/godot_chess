@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using RogueChess.Engine.Content;
+using RogueChess.Engine.Content.Abilities;
 using RogueChess.Engine.Core;
 using RogueChess.Engine.Rules;
 using Xunit;
@@ -14,9 +15,22 @@ public class ForgeContractTests
 {
     private static BattleState Battle(RunState state) => state.Encounters.Single().Data.As<BattleState>("battle");
     private static RunCommand Command(string type) => RunCommand.Create(type, new { }, "forge");
+    private static GameState Board(RunState state)
+    {
+        var catalog = ContentLibrary.CreateCatalog();
+        var encounter = state.Encounters.Single();
+        BattleHandler.CreateBoardEffects(catalog, RunJson.Decode<BattleParameters>(encounter.Definition.Parameters));
+        return GameState.Restore(Battle(state).Position, catalog);
+    }
+    private static int Fires(RunState state)
+    {
+        var board = Board(state);
+        return Enumerable.Range(0, board.Area).Count(sq => board.TileAt(sq).Def.Id == "fire");
+    }
+
     private static RunCommand LegalMove(RunState state)
     {
-        var board = GameState.Restore(Battle(state).Position, ContentLibrary.CreateCatalog());
+        var board = Board(state);
         var moves = new List<Move>();
         MoveGenerator.GenerateLegal(board, moves);
         var move = moves[0];
@@ -41,12 +55,27 @@ public class ForgeContractTests
     {
         var definition = Forge();
         var parameters = RunJson.Decode<BattleParameters>(definition.Encounters.Single().Parameters);
-        Assert.Null(parameters.BoardEffects);
+        Assert.Single(parameters.BoardEffects!);
         Assert.Equal(0, parameters.Ai.TimeBudgetMs);
-        Assert.Null(parameters.Enemy.StartingAbilities);
+        Assert.Equal(new[] { "armored" }, parameters.Enemy.StartingAbilities);
+        int firesSeen = 0;
         EncounterContractHarness.Verify(seed, definition, new[]
         {
-            new Step(RunCommand.Create("world.move", new WorldMove(1, 1))),
+            new Step(RunCommand.Create("world.move", new WorldMove(1, 1)), Verify: state =>
+            {
+                // The smith's army: king, rook, four pawns, two of them armored with one point each.
+                var board = Board(state);
+                var black = Enumerable.Range(0, board.Area).Select(sq => board.PieceAt(sq)).OfType<Piece>()
+                    .Where(p => p.Side == Side.Black).ToList();
+                Assert.Equal(6, black.Count);
+                Assert.Equal(4, black.Count(p => p.Def.Id == "pawn"));
+                Assert.Equal(1, black.Count(p => p.Def.Id == "rook"));
+                Assert.Equal(1, black.Count(p => p.Def.IsRoyal));
+                var armored = black.Where(p => p.HasAbility(ArmoredAbility.Instance)).ToList();
+                Assert.Equal(2, armored.Count);
+                Assert.All(armored, p => Assert.Equal("pawn", p.Def.Id));
+                Assert.All(armored, p => Assert.Equal(1, p.GetAbility(ArmoredAbility.Instance)!.Var(ArmoredAbility.PointsVar)));
+            }),
             new Step(Command("battle.undo"), Accepted: false),
             new Step(RunCommand.Create("battle.move", new BattleMove(-1, -1), "forge"), Accepted: false),
             new Step(LegalMove, Verify: state =>
@@ -59,8 +88,9 @@ public class ForgeContractTests
                 Assert.Empty(Battle(state).Position.History);
                 Assert.Equal(1, state.UndosUsed);
             }),
-            new Step(LegalMove),
-            new Step(LegalMove),
+            new Step(LegalMove, Verify: state => firesSeen = Math.Max(firesSeen, Fires(state))),
+            new Step(LegalMove, Verify: state => firesSeen = Math.Max(firesSeen, Fires(state))),
+            new Step(LegalMove, Verify: state => firesSeen = Math.Max(firesSeen, Fires(state))),
             new Step(Command("battle.resign"), Verify: state =>
             {
                 Assert.Equal("enemy", state.Encounters.Single().Outcome);
@@ -68,5 +98,6 @@ public class ForgeContractTests
             }),
             new Step(Command("battle.undo"), Accepted: false),
         });
+        Assert.True(firesSeen > 0, "the forge's sparks never set a square on fire");
     }
 }

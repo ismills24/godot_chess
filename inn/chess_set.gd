@@ -12,6 +12,8 @@ extends "res://common/scene_kit.gd"
 ## and `square_index_at` reads a square off a point on the board.
 ## Beer: `spill_beer` throws beer onto squares and leaves a puddle on each, `dry_beer` dries them
 ## off again (common/beer_spill.gd). Slippery squares passed to `show_tiles` are shown this way.
+## Fire: `ignite_fire` lights squares with sparks (from a hammer blow, say), `douse_fire` lets them
+## die down to a scorch (common/forge_sparks.gd). Fire squares passed to `show_tiles` are shown so.
 
 ## The width of a square on an 8x8 board; the longer side of any board spans 8 of these.
 const SQUARE := 0.055
@@ -32,6 +34,9 @@ const PIECE_HEIGHTS := [0.8, 1.0, 1.05, 0.85, 1.2, 1.35]
 const BEER_SPILL := preload("res://common/beer_spill.gd")
 ## The tile shown as a beer puddle instead of a tint and a name.
 const BEER_TILE := "slippery"
+const FORGE_SPARKS := preload("res://common/forge_sparks.gd")
+## The tile shown as a burning bed of embers instead of a tint and a name.
+const FIRE_TILE := "fire"
 
 ## The pieces' finish (wood_hd_piece.gd's `style`: wood, grain, plastic, cel, marble, metal,
 ## porcelain). Set before building.
@@ -64,6 +69,8 @@ var _marks: Node3D
 var _tiles: Node3D
 ## Beer puddles on the board (common/beer_spill.gd), made by build.
 var _beer: Node3D
+## Fires on the board (common/forge_sparks.gd), made by build.
+var _fire: Node3D
 ## Whether show_tiles has run since the board was built: the first call puts any Slippery
 ## squares' puddles straight down, later ones spill the new ones in.
 var _tiles_shown := false
@@ -88,12 +95,13 @@ func resize(new_files: int, new_ranks: int) -> void:
 	for mesh in _board_meshes:
 		mesh.queue_free()
 	_board_meshes.clear()
-	for node in [_marks, _tiles, _beer]:
+	for node in [_marks, _tiles, _beer, _fire]:
 		if node:
 			node.queue_free()
 	_marks = null
 	_tiles = null
 	_beer = null
+	_fire = null
 	_tiles_shown = false
 	_live.clear()
 	_taken = [0, 0]
@@ -121,6 +129,11 @@ func build(placement := START, captured := "") -> void:
 	# Under the pieces' contact shadows (about 0.0005 up) and the move marks.
 	_beer.lift = 0.0003
 	add_child(_beer)
+	_fire = FORGE_SPARKS.new()
+	_fire.name = "Fire"
+	_fire.square_size = square
+	_fire.lift = 0.0003
+	add_child(_fire)
 	var rows := placement.split("/") if placement != "" else PackedStringArray()
 	for row in rows.size():
 		var rank := ranks - 1 - row
@@ -180,14 +193,22 @@ func show_pieces(pieces: Array, animate := true) -> void:
 		var holder: Node3D = _live.get(id)
 		# A Bouncer is the fat build of its piece.
 		var fat := _has_badge(entry, "bouncer")
-		if holder and (holder.get_meta("symbol") != symbol or holder.get_meta("fat", false) != fat):
-			# Promoted (or gained or lost Bouncer): the old shape goes, the new one stands where it ends up.
+		# An Armored piece is the same build forged in metal.
+		var armored := _has_badge(entry, "armored")
+		var changed: bool = holder and (holder.get_meta("symbol") != symbol
+				or holder.get_meta("fat", false) != fat or holder.get_meta("armored", false) != armored)
+		if changed:
+			# Promoted (or gained or lost Bouncer or armour): the old shape goes, the new one stands
+			# where it ends up.
 			var from := holder.position
+			var broke: bool = holder.get_meta("armored", false) and not armored
 			holder.queue_free()
-			holder = _piece(self, from, symbol, fat)
+			holder = _piece(self, from, symbol, fat, armored)
 			_live[id] = holder
+			if broke and animate:
+				_armour_breaks(holder, symbol != symbol.to_upper())
 		if not holder:
-			holder = _piece(self, to, symbol, fat)
+			holder = _piece(self, to, symbol, fat, armored)
 			_live[id] = holder
 		holder.set_meta("square", int(entry["square"]))
 		_set_badges(holder, entry.get("badges", []))
@@ -216,15 +237,21 @@ func piece_at(square_index: int) -> Node3D:
 ## tile's id). Each gets a tint over the square with its name written on it, except Slippery
 ## squares (id "slippery"), which get a beer puddle instead: squares that turned slippery since
 ## the last call get beer spilled on them, and puddles whose square isn't slippery any more dry off.
+## Fire squares (id "fire") likewise burn as embers and small flames: new ones catch from a shower
+## of sparks, and ones that went out die down to a scorch that fades (common/forge_sparks.gd).
 func show_tiles(tiles: Array) -> void:
 	if not _tiles:
 		return
 	for child in _tiles.get_children():
 		child.queue_free()
 	var beer := {}
+	var fire := {}
 	for entry: Dictionary in tiles:
 		if entry.get("id", "") == BEER_TILE:
 			beer[int(entry["square"])] = square_point(entry["square"])
+			continue
+		if entry.get("id", "") == FIRE_TILE:
+			fire[int(entry["square"])] = square_point(entry["square"])
 			continue
 		var at := square_point(entry["square"])
 		var color: Color = entry.get("color", Color.ORCHID)
@@ -241,6 +268,7 @@ func show_tiles(tiles: Array) -> void:
 		label.position = at + Vector3(0, 0.002, square * 0.3)
 		_tiles.add_child(label)
 	_beer.sync(beer, _tiles_shown)
+	_fire.sync(fire, _tiles_shown)
 	_tiles_shown = true
 
 
@@ -269,6 +297,33 @@ func beer_squares() -> Array:
 ## The beer node itself (common/beer_spill.gd), for its `settled` and `dried` signals.
 func beer() -> Node3D:
 	return _beer
+
+
+## Lights fires on `squares` (game indices), a beat apart, each burning until douse_fire. With
+## `source` (a world-space point, e.g. where the smith's hammer struck) the sparks arc out of it
+## and burst from it; otherwise they shower down. With `animate` false the fires are just there.
+func ignite_fire(squares: Array, animate := true, source: Variant = null) -> void:
+	var points := {}
+	for index: int in squares:
+		points[index] = square_point(index)
+	_fire.ignite_all(points, animate, _fire.to_local(source) if source is Vector3 else null)
+
+
+## Lets the fires on `squares` (game indices) die down to a scorch that fades; at once unless
+## `animate`.
+func douse_fire(squares: Array, animate := true) -> void:
+	for index: int in squares:
+		_fire.douse(index, animate)
+
+
+## The squares with a fire burning on them.
+func fire_squares() -> Array:
+	return _fire.fire_keys() if _fire else []
+
+
+## The fire node itself (common/forge_sparks.gd), for its `lit` and `out` signals and `burst`.
+func fire() -> Node3D:
+	return _fire
 
 
 ## Lights the board: `chosen` the picked-up piece's square, `reach` where it can go (those
@@ -440,12 +495,13 @@ static func _see_through(material: StandardMaterial3D, alpha: float) -> Standard
 ## One piece standing at `at` (the board surface under its foot), built under its own node
 ## (returned) so it can be moved. The pieces are the high-resolution maple and walnut
 ## set (assets/pieces/wood_hd), scaled from its 1.45-unit squares to this board's; `fat` is
-## its fat build (a Bouncer's).
-func _piece(parent: Node3D, at: Vector3, symbol: String, fat := false) -> Node3D:
+## its fat build (a Bouncer's); `armored` forges it in steel (light) or blackened iron (dark).
+func _piece(parent: Node3D, at: Vector3, symbol: String, fat := false, armored := false) -> Node3D:
 	var holder := Node3D.new()
 	holder.position = at
 	holder.set_meta("symbol", symbol)
 	holder.set_meta("fat", fat)
+	holder.set_meta("armored", armored)
 	parent.add_child(holder)
 	var light := symbol == symbol.to_upper()
 	# Anything that isn't one of the six standard pieces stands as a pawn.
@@ -455,8 +511,45 @@ func _piece(parent: Node3D, at: Vector3, symbol: String, fat := false) -> Node3D
 	model.set("dark_wood", not light)
 	model.set("style", piece_style)
 	model.set("fat", fat)
+	model.set("armored", armored)
 	model.scale = Vector3.ONE * (square / WOOD_SQUARE)
 	# The wood knight faces +X; turn it to look across the board at the other side.
 	model.rotation.y = deg_to_rad((90.0 if kind == 1 else 0.0) + (0.0 if light else 180.0))
 	holder.add_child(model)
 	return holder
+
+
+## The armour on `holder` (just rebuilt bare) breaks: the piece jolts and a few plates of its
+## metal fly off and drop. The plates reuse the pieces' own armour material, so this adds no
+## shader, and free themselves when done.
+func _armour_breaks(holder: Node3D, dark: bool) -> void:
+	var jolt := create_tween()
+	holder.scale = Vector3(1.18, 0.82, 1.18)
+	jolt.tween_property(holder, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	var plate_material: Material = WOOD_PIECE._material(4 if dark else 3, false, "wood")
+	var plate := BoxMesh.new()
+	plate.size = Vector3(0.22, 0.05, 0.16) * square
+	var count := 6
+	for i in count:
+		var shard := MeshInstance3D.new()
+		shard.mesh = plate
+		shard.material_override = plate_material
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var angle := TAU * (i + randf() * 0.5) / count
+		var out := Vector3(cos(angle), 0.0, sin(angle))
+		var start := holder.position + Vector3(0, square * (0.25 + 0.4 * randf()), 0) + out * square * 0.15
+		shard.position = start
+		shard.rotation = Vector3(randf(), randf(), randf()) * TAU
+		add_child(shard)
+		var land := holder.position + out * square * (0.45 + 0.25 * randf()) + Vector3(0, 0.002, 0)
+		var peak := square * (0.35 + 0.25 * randf())
+		var spin := Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2)) * TAU
+		var turn0 := shard.rotation
+		var fly := create_tween()
+		fly.tween_method(func(t: float) -> void:
+			shard.position = start.lerp(land, t) + Vector3(0, peak * 4.0 * t * (1.0 - t), 0)
+			shard.rotation = turn0 + spin * t,
+			0.0, 1.0, 0.45)
+		fly.tween_interval(0.35)
+		fly.tween_property(shard, "scale", Vector3.ZERO, 0.25)
+		fly.tween_callback(shard.queue_free)

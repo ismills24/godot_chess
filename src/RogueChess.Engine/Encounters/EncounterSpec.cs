@@ -59,6 +59,13 @@ public sealed record ArmySpec
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? RandomStartingAbilityCarrier { get; init; }
+
+    /// <summary>
+    /// The starting ability's own variables on every piece that gets it, e.g. [2] for Armored with 2 points. Null =
+    /// the ability's defaults. Left out of JSON when null, so older run states keep their hashes.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? StartingAbilityVars { get; init; }
 }
 
 /// <summary>One battle: board size, enemy army budget and which AI plays it.</summary>

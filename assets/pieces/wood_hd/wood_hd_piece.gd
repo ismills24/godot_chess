@@ -25,6 +25,9 @@ const STYLES := "res://assets/pieces/wood_hd/styles/"
 ## The fat build (a Bouncer's): a pot belly with fat rolls and a double chin, and a puffed-out
 ## head (meshes/<kind>_body_fat and _head_fat).
 @export var fat := false
+## Armored: the same carving forged in metal (wood_hd.gdshader's finish 3, bright steel, for the
+## light side and 4, blackened iron, for the dark side), whatever the style.
+@export var armored := false
 ## Visual layers for the piece's meshes; set_render_layers() changes them later.
 @export_flags_3d_render var render_layers := 1
 
@@ -49,6 +52,8 @@ var _height := 1.5
 
 
 func finish_index() -> int:
+	if armored:
+		return 4 if dark_wood else 3
 	if FINISHES.has(finish):
 		return FINISHES[finish]
 	return 1 if dark_wood else 0
@@ -178,7 +183,7 @@ func _module(parent: Node3D, mesh_name: String, felt: bool) -> void:
 	var node := MeshInstance3D.new()
 	node.name = mesh_name.get_slice("_", 1).capitalize()
 	node.mesh = load(MESHES + mesh_name + ".res")
-	node.material_override = _material(finish_index(), felt, style)
+	node.material_override = _material(finish_index(), felt, "wood" if armored else style)
 	node.layers = render_layers
 	parent.add_child(node)
 

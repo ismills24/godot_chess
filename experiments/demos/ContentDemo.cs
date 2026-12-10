@@ -349,12 +349,34 @@ public partial class ContentDemo : Node3D
         foreach (var p in _state.PiecesOnBoard())
         {
             if (!_pieces.TryGetValue(p.Id, out var node)) continue;
+            bool armored = p.Abilities.Any(a => a.Def.Id == PieceVisualResolver.ArmoredId);
+            if (node.GetMeta("armored", false).AsBool() != armored) node = Rearm(p, node, armored);
             SetStatus(node, "Ice", p.Abilities.Any(a => a.Def.Id == "frozen"), MakeIce);
             SetStatus(node, "Trap", p.Abilities.Any(a => a.Def.Id == "trapped"), MakeCage);
             SetStatus(node, "Fire", p.Abilities.Any(a => a.Def.Id == "on-fire"), MakeFlames);
             var disease = p.Abilities.Select(a => a.Def).OfType<DiseaseAbility>().FirstOrDefault();
             SetStatus(node, "Sick", disease != null, () => MakeSickCloud(DiseaseColor(disease)));
         }
+    }
+
+    private static readonly Color Steel = new(0.8f, 0.85f, 0.95f);
+
+    /// <summary>An Armored piece is its usual model forged in metal; when the armour breaks it jolts back to its
+    /// normal finish with a steel-grey ring.</summary>
+    private Node3D Rearm(Piece piece, Node3D old, bool armored)
+    {
+        var fresh = PieceVisualAssembler.Assemble(new PieceVisualResolver().Resolve(piece));
+        fresh.Position = old.Position;
+        AddChild(fresh);
+        _pieces[piece.Id] = fresh;
+        old.QueueFree();
+        if (!armored)
+        {
+            Ring(fresh.Position, Steel, 0.6f);
+            fresh.Scale = new Vector3(1.2f, 0.8f, 1.2f);
+            CreateTween().TweenProperty(fresh, "scale", Vector3.One, 0.4).SetTrans(Tween.TransitionType.Elastic).SetEase(Tween.EaseType.Out);
+        }
+        return fresh;
     }
 
     private void SetStatus(Node3D node, string name, bool on, Func<Node3D> make)

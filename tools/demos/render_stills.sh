@@ -56,6 +56,10 @@ done
 run --script res://assets/pieces/wood_hd/preview_wood_hd.gd -- "$(win "$demos/assets/pieces-hd-vs-splat.png")"
 # The fat build every Bouncer wears.
 run --script res://assets/pieces/wood_hd/preview_fat.gd -- "$(win "$demos/assets/pieces-bouncer-fat.png")"
+# The Armored look: the same pawn forged in steel (light) and blackened iron (dark), beside the normal ones,
+# and on the board in the forge, whose enemy has two Armored pawns.
+run --script res://tools/demos/capture_scene.gd -- res://experiments/armor/ArmoredPawnPreview.tscn "$(win "$demos/assets/armored-pawn.png")" 30
+run --script res://experiments/board/capture_play.gd -- res://experiments/forge/Forge.tscn "$(win "$demos/other/armored-pawn-board.png")"
 
 for scene in experiments/wood_set/WoodSetPreview experiments/wood_set/WoodBoardPreview experiments/shop/ShopPreview; do
   name=$(basename "$scene" | sed -E 's/Preview$//; s/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z')

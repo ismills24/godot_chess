@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using Godot;
 using RogueChess.Engine.Content.Abilities;
@@ -19,8 +20,9 @@ public sealed record PieceVisualRecipe
     public float YawDegrees { get; init; }
 }
 
-/// <summary>A resolved piece's look; <paramref name="Fat"/> is the fat build a Bouncer wears.</summary>
-public sealed record ResolvedPieceVisual(PieceVisualRecipe? Recipe, bool Dark, string Symbol, bool Fat = false);
+/// <summary>A resolved piece's look; <paramref name="Fat"/> is the fat build a Bouncer wears,
+/// <paramref name="Armored"/> the metal finish an Armored piece wears until its armour breaks.</summary>
+public sealed record ResolvedPieceVisual(PieceVisualRecipe? Recipe, bool Dark, string Symbol, bool Fat = false, bool Armored = false);
 
 public sealed class PieceVisualResolver
 {
@@ -42,5 +44,9 @@ public sealed class PieceVisualResolver
 
     public ResolvedPieceVisual Resolve(Piece piece) => new(
         _recipes.GetValueOrDefault(piece.Def.Id), piece.Side == Side.Black,
-        char.ToUpperInvariant(piece.Def.Symbol).ToString(), piece.HasAbility(BouncerAbility.Instance));
+        char.ToUpperInvariant(piece.Def.Symbol).ToString(), piece.HasAbility(BouncerAbility.Instance),
+        piece.Abilities.Any(a => a.Def.Id == ArmoredId));
+
+    /// <summary>The Armored ability's id; matched by id so the look needs nothing else from it.</summary>
+    public const string ArmoredId = "armored";
 }

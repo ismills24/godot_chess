@@ -8,6 +8,11 @@ extends "res://common/encounter.gd"
 ## reduce_props.py) standing where references/forge_composition.png painted them: each is placed
 ## on the view ray through its spot on the plate, so from the seat it lines up with the painting.
 ## Inspection rotates the board, never the camera, so the alignment holds.
+##
+## The smith keeps a bar of iron hot on the anvil's horn, his hammer resting on it. When the forge's
+## sparks set squares on fire (the `forge-sparks` board effect lays Fire tiles), he brings the
+## hammer down on it and the sparks arc off the blow onto those squares, which catch
+## (common/forge_sparks.gd via the chess set). Play carries on meanwhile.
 
 ## The opening: you on your stool, your eye this far above and in front of the board's centre,
 ## looking across the anvil at the smith with the painted courtyard behind him. The plate and the
@@ -77,6 +82,15 @@ const FOOTPRINTS := {"anvil": Vector2(0.75, 0.75), "stool": Vector2(0.95, 0.95)}
 ## The hearth's fire, in the painting, and how far out its light hangs.
 const FIRE_UV := Vector2(0.50, 0.66)
 const FIRE_DEPTH := 6.8
+## The hot iron on the horn: how far out past the board's left edge it lies, and its size.
+const WORK_PAST_BOARD := 0.075
+const WORK_SIZE := Vector3(0.1, 0.014, 0.014)
+## And how far toward the smith along the horn, so it's in his hammer's reach.
+const WORK_TOWARD_SMITH := 0.03
+const FIRE_TILE := "fire"
+## The work's tint at rest, and as it flares under a blow.
+const WORK_COOL := Color(1, 1, 1)
+const WORK_FLARE := Color(1.6, 1.5, 1.3)
 
 const Blacksmith := preload("res://experiments/forge/blacksmith.gd")
 const PAINTED_FLOOR := preload("res://experiments/forge/painted_floor.gdshader")
@@ -91,6 +105,13 @@ var _plate_material: ShaderMaterial
 var _elapsed := 0.0
 var _fire: OmniLight3D
 var _noise := FastNoiseLite.new()
+## The bar of hot iron he hammers, and where its top is (world space): where the sparks fly from.
+var _work: MeshInstance3D
+var _work_material: StandardMaterial3D
+var _work_point := Vector3.ZERO
+## Fire squares the game has laid that wait for his hammer blow before they're shown.
+var _pending_fire: Array = []
+var _striking := false
 
 
 func _build_encounter() -> void:
@@ -124,6 +145,7 @@ func _build_encounter() -> void:
 		if not arms.any(func(shoulder: Node3D) -> bool: return shoulder.is_ancestor_of(mesh)):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_build_floor()
+	_build_work()
 	_fire = $Stage/World/HearthFire
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise.frequency = 1.0
@@ -227,6 +249,7 @@ func _fit_anvil() -> void:
 	his.position = Vector3(0, ground, -(block.scale.z * 0.5 + half_stool + SMITH_STOOL_GAP))
 	if _smith:
 		_smith.position = Vector3(his.position.x, SMITH_SEAT_Y - SMITH_SEAT_HEIGHT, his.position.z)
+	_place_work(anvil)
 
 
 ## The anvil's scale for a view of `aspect` (width over height): ANVIL_SCREEN_SHARE of its width.
@@ -337,6 +360,159 @@ func _process(delta: float) -> void:
 
 func _thinking_text() -> String:
 	return "The smith considers the board..."
+
+
+## A bar of iron glowing hot from the hearth, lying on the anvil's horn: the smith's work.
+func _build_work() -> void:
+	# Unshaded, see-through and textured, like the props' contact shadows and the fires
+	# (common/forge_sparks.gd): the same generated shader, so no new one. Hottest in the middle.
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color("7a1c06"))
+	gradient.set_color(1, Color("7a1c06"))
+	gradient.add_point(0.5, Color("ffb040"))
+	gradient.add_point(0.3, Color("ff5a14"))
+	gradient.add_point(0.7, Color("ff5a14"))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	# Along the bar: the cylinder's V runs its length.
+	texture.fill_to = Vector2(0, 1)
+	texture.width = 4
+	texture.height = 32
+	_work_material = StandardMaterial3D.new()
+	_work_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_work_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_work_material.disable_fog = true
+	_work_material.albedo_texture = texture
+	_work_material.albedo_color = WORK_COOL
+	# A round bar lying along the horn.
+	var bar := CylinderMesh.new()
+	bar.top_radius = WORK_SIZE.y * 0.5
+	bar.bottom_radius = WORK_SIZE.y * 0.5
+	bar.height = WORK_SIZE.x
+	bar.radial_segments = 10
+	bar.rings = 1
+	_work = MeshInstance3D.new()
+	_work.name = "Work"
+	_work.mesh = bar
+	_work.material_override = _work_material
+	_work.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_work.rotation.z = PI * 0.5
+	$Stage/World.add_child(_work)
+
+
+## Lays the work on top of the horn, just past the board's left edge, and rests his hammer on it.
+## The horn's height there is read off the anvil's mesh, so it follows _fit_anvil's sizing.
+func _place_work(anvil: Node3D) -> void:
+	if not _work:
+		return
+	var half_board := ChessSet.FOOTPRINT * 0.5 + 0.025
+	var spot := Vector2(-half_board - WORK_PAST_BOARD, -WORK_TOWARD_SMITH)
+	var top := -INF
+	for mesh: MeshInstance3D in anvil.find_children("*", "MeshInstance3D"):
+		var to_world := mesh.global_transform
+		for corner in mesh.mesh.get_faces():
+			var at := to_world * corner
+			if absf(at.x - spot.x) < 0.03 and absf(at.z - spot.y) < 0.05:
+				top = maxf(top, at.y)
+	if top == -INF:
+		top = -0.03
+	_work.position = Vector3(spot.x, top + WORK_SIZE.y * 0.5, spot.y)
+	_work_point = _work.position + Vector3(0, WORK_SIZE.y * 0.5, 0)
+	if _smith:
+		_smith.set_work(_work_point)
+
+
+## Fire squares wait for the smith's hammer: new ones are held back while he strikes, then lit by
+## the sparks off the blow. Ones that went (burnt out, or taken back by an undo) die down at once.
+func _show_tiles() -> void:
+	var tiles: Array = _match.Tiles()
+	if _playing:
+		var shown: Array = _board.fire_squares()
+		for entry: Dictionary in tiles:
+			var square := int(entry["square"])
+			if entry.get("id", "") == FIRE_TILE and square not in shown and square not in _pending_fire:
+				_pending_fire.append(square)
+		if not _pending_fire.is_empty() and not _striking:
+			_strike_sparks()
+	_board.show_tiles(tiles.filter(func(entry: Dictionary) -> bool:
+		return not (entry.get("id", "") == FIRE_TILE and int(entry["square"]) in _pending_fire)))
+
+
+## He brings his hammer down on the hot iron and the sparks off the blow arc onto the squares in
+## `_pending_fire`, which catch where they land. Play isn't held up: he strikes with his other
+## hand, and the game's turn carries on.
+func _strike_sparks() -> void:
+	_striking = true
+	while not _pending_fire.is_empty():
+		_smith.strike()
+		await _smith.struck
+		if not is_inside_tree():
+			return
+		# Only what's still on fire (an undo may have taken some back).
+		var live: Array = _match.Tiles().filter(func(entry: Dictionary) -> bool:
+			return entry.get("id", "") == FIRE_TILE).map(func(entry: Dictionary) -> int: return int(entry["square"]))
+		var squares := _pending_fire.filter(func(square: int) -> bool: return square in live)
+		_pending_fire.clear()
+		_sparks_onto(squares)
+		_show_tiles()
+		await _smith.strike_done
+		if not is_inside_tree():
+			return
+	_striking = false
+
+
+## The sparks off a blow, arcing from the work onto `squares` (game indices), which catch.
+func _sparks_onto(squares: Array) -> void:
+	_flash_work()
+	_board.ignite_fire(squares, true, _work_point)
+
+
+## The iron flares white-hot under the blow, and cools back.
+func _flash_work() -> void:
+	var tween := create_tween()
+	tween.tween_property(_work_material, "albedo_color", WORK_FLARE, 0.04)
+	tween.tween_property(_work_material, "albedo_color", WORK_COOL, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## The shared warm-up, then the fire's own draws behind the same cover: a burning square (embers,
+## glow, flames), a spray of sparks off the work and the board's marks, from the play shot. Its
+## flames and sparks are MultiMesh instances, a variant the scene draws nowhere else, so the first
+## blow would otherwise stall a frame to compile them.
+func _warm_up() -> void:
+	_build_cover()
+	_inspect.prepare_warmup()
+	await ShaderWarmup.warm(_stage, func(done: float) -> void: _cover_bar.value = done * 0.9)
+	if not is_inside_tree():
+		return
+	var shot := _camera.transform
+	_camera.transform = _play_shot()
+	var fire: Node3D = _board.fire()
+	var squares: int = _match.Width * _match.Height
+	_board.mark(0, [1, 2], [2], [3, 4], 5 % squares)
+	# Key -1: no square of the game's, so a real fire is never touched.
+	fire.ignite(-1, _board.square_point(squares / 2), 0.0, false)
+	fire.burst(fire.to_local(_work_point))
+	for frame in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree():
+		return
+	fire.douse(-1, false)
+	fire.stop_sparks()
+	_board.mark(-1, [], [], [])
+	_camera.transform = shot
+	_inspect.reset()
+	_cover_bar.value = 1.0
+	_cover.queue_free()
+
+
+func _board_ready() -> void:
+	_board.fire().reduced_motion = _reduced_motion
+
+
+func _scene_allows_inspect() -> bool:
+	# The sparks fly from the anvil onto the board: hold the board still while they're in the air.
+	return not _striking
 
 
 func _before_move(from: int, _to: int, by_enemy: bool) -> void:

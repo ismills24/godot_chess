@@ -7,7 +7,15 @@ extends "res://common/scene_kit.gd"
 ## Every joint's boxes are merged into one mesh per material (docs/PERFORMANCE.md, section 5).
 ## Motion, as the guard's: he studies the board, breathing; look_at_target() turns his head to
 ## something (you); nod() greets you; settle() puts his eyes back on the board; reach(point)
-## stretches his right hand out to a point on the board and back. Now and then he strokes his beard.
+## stretches his hand out to a point on the board and back. Now and then he strokes his beard.
+## His other hand holds a hammer: with set_work(point) its head rests on his work there, and
+## strike() raises it and brings it down on the work (struck fires at the blow, strike_done once
+## the hammer is back at rest).
+
+## The hammer has come down on the work: the sparks fly now.
+signal struck
+## The hammer is back at rest after a strike.
+signal strike_done
 
 ## How long reach() takes to get its hand to the piece.
 const REACH_SECONDS := 0.32
@@ -15,6 +23,15 @@ const REST_ARM := Vector2(-0.6, -1.0)
 ## Shoulder to elbow, and elbow to fingertips, for the reach.
 const UPPER_ARM := 0.26
 const FOREARM := 0.35
+## The hammer: elbow to wrist, and wrist to the middle of the hammer's head along its handle.
+const ELBOW_TO_WRIST := 0.21
+const HAMMER_LENGTH := 0.46
+## The arm that holds the hammer (index into _shoulders: 1, his right, toward the anvil's horn).
+const HAMMER_ARM := 1
+## How long strike() takes to raise the hammer, to bring it down, and to settle back.
+const RAISE_SECONDS := 0.3
+const BLOW_SECONDS := 0.08
+const SETTLE_SECONDS := 0.4
 
 var _shirt := _paint(Color("5e4129"), 0.97)
 var _shirt_roll := _paint(Color("6c4c30"), 0.97)
@@ -30,6 +47,8 @@ var _boots := _paint(Color("221a14"), 0.7)
 var _sweat := _paint(Color("4f3622"), 0.97)
 var _oil := _paint(Color("1c1916"), 0.35)
 var _scorch := _paint(Color("0f0b09"), 1.0)
+var _handle := _paint(Color("5a3d24"), 0.8)
+var _iron := _paint(Color("2e2b29"), 0.45, 0.7)
 
 var _phase := 2.3
 var _hips: Node3D
@@ -45,6 +64,11 @@ var _look_target: Node3D
 var _nod := 0.0
 var _reach := 0.0
 var _reach_point := Vector3.ZERO
+## Where the hammer's head rests (world space), and how far it is raised off it (0 resting, 1 high).
+var _work := Vector3.ZERO
+var _has_work := false
+var _raise := 0.0
+var _striking := false
 ## Boxes waiting to be merged: joint -> material -> [Transform3D].
 var _parts := {}
 
@@ -196,6 +220,11 @@ func _build_arms() -> void:
 		_part(wrist, _skin, Vector3(0, -0.05, 0), Vector3(0.1, 0.1, 0.048))
 		_part(wrist, _skin, Vector3(0, -0.12, -0.012), Vector3(0.095, 0.05, 0.038))
 		_part(wrist, _skin, Vector3(-side * 0.058, -0.055, -0.012), Vector3(0.03, 0.06, 0.034))
+		if side == -1:
+			# The hammer in his fist: its handle runs on from the forearm, its head across the end.
+			_part(wrist, _handle, Vector3(0, -0.02 - HAMMER_LENGTH * 0.5, 0), Vector3(0.02, HAMMER_LENGTH - 0.02, 0.022))
+			_part(wrist, _iron, Vector3(0, -HAMMER_LENGTH, -0.008), Vector3(0.036, 0.036, 0.085))
+			_part(wrist, _iron, Vector3(0, -HAMMER_LENGTH, -0.052), Vector3(0.042, 0.042, 0.01))
 		_shoulders.append(shoulder)
 		_elbows.append(elbow)
 		_wrists.append(wrist)
@@ -234,6 +263,55 @@ func reach(point: Vector3) -> void:
 	tween.tween_property(self, "_reach", 0.0, 0.5)
 
 
+## Rests the hammer's head on his work at `point` (world space).
+func set_work(point: Vector3) -> void:
+	_work = point
+	_has_work = true
+
+
+## Raises the hammer and brings it down on the work: `struck` at the blow, `strike_done` once
+## it's back at rest. A strike already under way carries on (and still signals).
+func strike() -> void:
+	if _striking:
+		return
+	_striking = true
+	var tween := create_tween()
+	tween.tween_property(self, "_raise", 1.0, RAISE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "_raise", 0.0, BLOW_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(func() -> void: struck.emit())
+	# The hammer bounces off the iron and settles.
+	tween.tween_property(self, "_raise", 0.12, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "_raise", 0.0, SETTLE_SECONDS - 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void:
+		_striking = false
+		strike_done.emit())
+
+
+## Points arm `side` so the end of a forearm `forearm` long lands on `point` (world space),
+## blended `weight` from its resting pose: a two-bone reach, the elbow bent so the end comes down
+## onto the point, elbow up; out of arm's length the arm points at it, straight.
+func _aim_arm(side: int, point: Vector3, weight: float, forearm: float) -> void:
+	var shoulder := _shoulders[side]
+	var rest := Quaternion(Basis.from_euler(Vector3(REST_ARM.x, 0, (0.14 if side == 0 else -0.14))))
+	var toward: Vector3 = (shoulder.get_parent() as Node3D).global_basis.inverse() * (point - shoulder.global_position)
+	var span := clampf(toward.length(), absf(UPPER_ARM - forearm) + 0.02, UPPER_ARM + forearm - 0.001)
+	var bend := PI - acos(clampf((UPPER_ARM * UPPER_ARM + forearm * forearm - span * span) / (2.0 * UPPER_ARM * forearm), -1.0, 1.0))
+	var raise := acos(clampf((UPPER_ARM * UPPER_ARM + span * span - forearm * forearm) / (2.0 * UPPER_ARM * span), -1.0, 1.0))
+	var arm_aim := Quaternion(Vector3.DOWN, toward.normalized()) * Quaternion(Vector3.UP, PI) * Quaternion(Vector3.RIGHT, raise)
+	shoulder.quaternion = rest.slerp(arm_aim, weight)
+	_elbows[side].rotation.x = lerpf(REST_ARM.y, -bend, weight)
+	_wrists[side].rotation.x = 0.0
+
+
+## Where the hammer's head is aimed: on the work, or raised up off it toward him.
+func _hammer_point() -> Vector3:
+	var back := global_position - _work
+	back.y = 0.0
+	back = back.normalized() if back.length() > 0.001 else Vector3.BACK
+	var high := _work + Vector3(0, 0.22, 0) + back * 0.08
+	return _work.lerp(high, _raise) + Vector3(0, 0.02, 0)
+
+
 func _animate() -> void:
 	super()
 	if not _torso:
@@ -242,7 +320,7 @@ func _animate() -> void:
 	# Slow, heavy breathing.
 	_torso.scale = Vector3(1.0 + 0.014 * sin(t * 1.2), 1.0, 1.0 + 0.018 * sin(t * 1.2))
 	# He leans in hard to reach across the anvil: his arms are short for it.
-	_torso.rotation.x = _torso_pitch + 0.03 * sin(t * 0.35) + 0.4 * _reach - 0.1 * _look
+	_torso.rotation.x = _torso_pitch + 0.03 * sin(t * 0.35) + 0.4 * _reach - 0.1 * _look - 0.08 * _raise
 	_torso.rotation.z = 0.02 * sin(t * 0.3)
 	var study := Vector2(0.16 * sin(t * 0.33) + 0.07 * sin(t * 0.87), _study_pitch + 0.05 * sin(t * 0.55))
 	var looking := study
@@ -256,20 +334,14 @@ func _animate() -> void:
 		var shoulder := _shoulders[side]
 		var rest := Quaternion(Basis.from_euler(Vector3(REST_ARM.x, 0, (0.14 if side == 0 else -0.14))))
 		if side == 0 and _reach > 0.0:
-			# Two-bone reach: the elbow bends so the hand lands on the piece, elbow up and the hand
-			# coming down onto it; out of arm's length the arm points at it, straight.
-			var toward: Vector3 = (shoulder.get_parent() as Node3D).global_basis.inverse() * (_reach_point - shoulder.global_position)
-			var span := clampf(toward.length(), absf(UPPER_ARM - FOREARM) + 0.02, UPPER_ARM + FOREARM - 0.001)
-			var bend := PI - acos(clampf((UPPER_ARM * UPPER_ARM + FOREARM * FOREARM - span * span) / (2.0 * UPPER_ARM * FOREARM), -1.0, 1.0))
-			var raise := acos(clampf((UPPER_ARM * UPPER_ARM + span * span - FOREARM * FOREARM) / (2.0 * UPPER_ARM * span), -1.0, 1.0))
-			var arm_aim := Quaternion(Vector3.DOWN, toward.normalized()) * Quaternion(Vector3.UP, PI) * Quaternion(Vector3.RIGHT, raise)
-			shoulder.quaternion = rest.slerp(arm_aim, _reach)
-			_elbows[side].rotation.x = lerpf(REST_ARM.y, -bend, _reach)
-			_wrists[side].rotation.x = 0.0
+			_aim_arm(side, _reach_point, _reach, FOREARM)
+		elif side == HAMMER_ARM and _has_work:
+			# The hammer's head on the work, or raised for a blow.
+			_aim_arm(side, _hammer_point(), 1.0, ELBOW_TO_WRIST + HAMMER_LENGTH)
 		else:
-			# Now and then his left hand comes up to stroke his beard.
+			# Now and then his free hand comes up to stroke his beard.
 			var stroke := 0.0
-			if side == 1:
+			if side == (1 - HAMMER_ARM if _has_work else 1):
 				var into := fposmod(t + _phase * 2.0, 10.0)
 				stroke = (sin(into / 2.8 * PI) if into < 2.8 else 0.0) * (1.0 - _look)
 			shoulder.quaternion = rest.slerp(Quaternion(Basis.from_euler(Vector3(-0.7, 0.4, -0.1))), stroke)

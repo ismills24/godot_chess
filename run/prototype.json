@@ -121,7 +121,19 @@
       "parameters": {
         "width": 6, "height": 6,
         "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
-        "enemy": { "pieceValue": 9, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"] },
+        "enemy": {
+          "pieceValue": 9, "minimumPawns": 4, "pieces": ["pawn", "rook"], "requiredPieces": ["rook"],
+          "startingAbilities": ["armored"], "startingAbilityPieces": ["pawn"], "startingAbilityCount": 2,
+          "randomStartingAbilityCarrier": true, "startingAbilityVars": [1]
+        },
+        "boardEffects": [
+          {
+            "id": "forge-sparks", "name": "Forge sparks",
+            "description": "The smith works at his hearth: sparks set 2 random empty squares on fire every 4 turns.",
+            "condition": { "type": "TurnInterval", "params": { "interval": 4, "startTurn": 2 } },
+            "effect": { "type": "RandomTiles", "params": { "count": 2, "tile": "fire", "cause": "forge-sparks" } }
+          }
+        ],
         "ai": {
           "id": "forge-smith", "name": "The smith",
           "maxDepth": 2, "nodeBudget": 40000, "timeBudgetMs": 0,

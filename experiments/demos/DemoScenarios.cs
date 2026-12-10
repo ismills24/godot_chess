@@ -69,6 +69,15 @@ public static class DemoScenarios
             "5k/6/6/2pb2/6/1N3K w - - 0 1", Grant(("b1", BouncerAbility.Instance)),
             new DemoStep[] { new("b1c3", "Up two, then right: the pawn is knocked right into the bishop. Both die.", 1.4), new("f6e6") }),
 
+        new("armored", "abilities", "Armored", "Each armor point cancels one death, a capture or anything else. At 0 the armor breaks.",
+            "5k/6/p5/6/6/R4K w - - 0 1", Grant(("a4", ArmoredAbility.Instance)),
+            new DemoStep[]
+            {
+                new("a1a4", "The rook takes the armored pawn... the armor holds. The rook is thrown back.", 1.4),
+                new("f6e6"),
+                new("a1a4", "The armor broke on that hit: this time the pawn falls.", 1.2),
+            }),
+
         new("phantom", "abilities", "Phantom", "Its sliding moves pass straight through friendly pieces.",
             "5k/n5/6/6/P5/R4K w - - 0 1", Grant(("a1", PhantomAbility.Instance)),
             new DemoStep[] { new("show:a1", "Its own pawn doesn't block it..."), new("a1a5", "...so the rook slides through and takes the knight.") }),
