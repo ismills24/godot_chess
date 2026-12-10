@@ -17,6 +17,7 @@ mapfile -t pairs < <(grep -oE 'new\("[a-z0-9-]+", "[a-z-]+",' experiments/demos/
 pairs+=("tidal-wave board-effects res://experiments/tidal_wave/TidalWaveDemo.tscn")
 pairs+=("reinforcements board-effects res://experiments/reinforcements/ReinforcementsDemo.tscn")
 pairs+=("forge-sparks board-effects res://experiments/forge/ForgeSparksDemo.tscn")
+pairs+=("armor-break abilities res://experiments/armor/ArmorBreakDemo.tscn")
 want=" $* "
 
 dotnet build GodotChess.csproj -nologo -v q

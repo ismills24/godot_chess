@@ -370,6 +370,8 @@ func _square_glow(index: int, material: Material, fill: float, lift: float) -> v
 ## piece's head so it's clear whose they are. Rebuilt only when they change.
 func _set_badges(holder: Node3D, badges: Array) -> void:
 	var codes: Array[String] = []
+	# Armored needs no tag: the piece itself is metal.
+	badges = badges.filter(func(badge: Dictionary) -> bool: return badge.get("id", "") != "armored")
 	for badge: Dictionary in badges:
 		codes.append(String(badge["code"]))
 	var key := ",".join(codes)
