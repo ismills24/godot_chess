@@ -1,6 +1,7 @@
 extends Node3D
-## Red-hot squares: how a Red hot tile (the forge's hammer target, `red-hot`) is shown. The square's
-## metal glows orange-red from its middle, pulsing like iron in the fire, a soft warm wash spills
+## Red-hot squares: how a Red hot tile (the forge's hammer target, `red-hot`) is shown. The whole
+## square glows like steel at forging heat, white-yellow in the middle fading to deep cherry red at
+## its edges, pulsing like iron in the fire, a soft warm wash spills
 ## onto the squares round it, and a few embers drift up off it. Like common/forge_sparks.gd it works
 ## at any board scale (`square_size`), squares are keyed by the game's square index and placed at a
 ## point in this node's parent space: the centre of the square on the playing surface.
@@ -248,7 +249,7 @@ func _make_shared() -> void:
 		hot.fill(Color(1.0, 0.62, 0.2))
 		_ember_material = _effect_material(ImageTexture.create_from_image(hot))
 	_plate_mesh = PlaneMesh.new()
-	_plate_mesh.size = Vector2(square_size, square_size) * 0.97
+	_plate_mesh.size = Vector2(square_size, square_size) * 0.99
 	_wash_mesh = PlaneMesh.new()
 	_wash_mesh.size = Vector2(square_size, square_size) * 2.8
 	var bead := SphereMesh.new()
@@ -272,41 +273,47 @@ func _make_shared() -> void:
 	add_child(_embers)
 
 
-## Iron at red heat across a square, 96 px: orange, mottled with redder scale like hot metal,
-## yellow-white in the middle and in a bright band round its edge (the edge is what shows round a
-## piece standing on it), with a hard-ish rounded edge so it reads as the square itself glowing.
+## A square of steel at forging heat, 128 px, glowing edge to edge: a radial gradient from
+## white-yellow welding heat in the middle, through yellow and orange, to red and deep cherry red at
+## the edges and darkest in the corners. Faintly mottled with scale so it reads as metal, and opaque
+## right out to a thin soft border, so the whole square glows, not a ring round it.
 static func _make_plate() -> ImageTexture:
-	var size := 96
+	var size := 128
 	var mottle := FastNoiseLite.new()
 	mottle.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	mottle.frequency = 0.09
+	mottle.frequency = 0.07
 	mottle.seed = 23
 	var scale_noise := FastNoiseLite.new()
 	scale_noise.noise_type = FastNoiseLite.TYPE_CELLULAR
 	scale_noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
-	scale_noise.frequency = 0.07
+	scale_noise.frequency = 0.05
 	scale_noise.seed = 5
+	# The heat ramp, from the edge (0) to the core (1).
+	var stops: Array[float] = [0.0, 0.2, 0.42, 0.62, 0.8, 1.0]
+	var ramp: Array[Color] = [Color(0.32, 0.02, 0.02), Color(0.6, 0.04, 0.02), Color(0.92, 0.2, 0.04),
+		Color(1.0, 0.52, 0.1), Color(1.0, 0.82, 0.32), Color(1.0, 0.98, 0.82)]
 	var image := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
-	var cherry := Color(0.55, 0.05, 0.02)
-	var red := Color(0.95, 0.18, 0.04)
-	var orange := Color(1.0, 0.5, 0.1)
-	var yellow := Color(1.0, 0.88, 0.55)
 	for y in size:
 		for x in size:
 			var p := (Vector2(x, y) + Vector2(0.5, 0.5)) / size * 2.0 - Vector2.ONE
-			# A rounded square: the glow fills the square, its corners softened.
-			var r := pow(pow(absf(p.x), 6.0) + pow(absf(p.y), 6.0), 1.0 / 6.0)
+			# Half square, half round: 1 at the middle of each edge, past 1 into the corners.
+			var square_r := maxf(absf(p.x), absf(p.y))
+			var r := 0.5 * square_r + 0.5 * p.length()
 			var n := mottle.get_noise_2d(x, y)
+			# Hot out to where a piece's foot ends (about 0.6), then down quickly to the edge.
+			var heat := clampf(1.0 - pow(minf(r, 1.0), 2.3) + n * 0.06, 0.0, 1.0)
+			var color := ramp[0]
+			for i in range(1, stops.size()):
+				if heat <= stops[i]:
+					color = ramp[i - 1].lerp(ramp[i], (heat - stops[i - 1]) / (stops[i] - stops[i - 1]))
+					break
+				color = ramp[i]
+			# A little darker scale where the cells meet, fading out towards the white core.
 			var seam := clampf(scale_noise.get_noise_2d(x, y) * 2.0 + 0.6, 0.0, 1.0)
-			var rim := clampf(1.0 - absf(r - 0.86) / 0.1, 0.0, 1.0)
-			var heat := clampf(0.5 + 0.4 * (1.0 - r) + 0.5 * rim + n * 0.25, 0.0, 1.0)
-			var color := cherry.lerp(red, clampf(heat * 2.5, 0.0, 1.0))
-			color = color.lerp(orange, clampf(heat * 2.2 - 0.9, 0.0, 1.0))
-			color = color.lerp(yellow, clampf(heat * 2.6 - 1.75, 0.0, 1.0))
-			# Darker scale where the cells meet, less where it's hottest.
-			color = color.darkened((1.0 - seam) * 0.3 * (1.0 - heat * 0.7))
-			var edge := clampf((1.0 - r) / 0.08, 0.0, 1.0)
-			image.set_pixel(x, y, Color(color, edge * lerpf(0.78, 1.0, heat)))
+			color = color.darkened((1.0 - seam) * 0.22 * (1.0 - heat))
+			# Opaque right out to the square's edge, softened over the last pixel or two.
+			var edge := clampf((1.0 - square_r) / 0.025, 0.0, 1.0)
+			image.set_pixel(x, y, Color(color, edge))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
 
