@@ -1,8 +1,10 @@
 extends RefCounted
 ## Geometry in local units: +Y up, knight faces +X, common 0.132-radius dowel.
 const KINDS = ["pawn", "rook", "knight", "bishop", "queen", "king"]
-const SEATS = {"pawn": 0.91, "rook": 1.02, "knight": 0.48, "bishop": 1.16, "queen": 1.34, "king": 1.48}
-const RADII = {"pawn": 0.43, "rook": 0.48, "knight": 0.49, "bishop": 0.49, "queen": 0.52, "king": 0.55}
+# "unknown" (fog of war's hidden enemy, a piece under a draped sheet) isn't in KINDS: only the
+# HD set bakes it (bake_wood_hd.gd), as one turned mesh from shroud_rings and shroud_fold here.
+const SEATS = {"pawn": 0.91, "rook": 1.02, "knight": 0.48, "bishop": 1.16, "queen": 1.34, "king": 1.48, "unknown": 0.95}
+const RADII = {"pawn": 0.43, "rook": 0.48, "knight": 0.49, "bishop": 0.49, "queen": 0.52, "king": 0.55, "unknown": 0.46}
 # One broad cut-out silhouette. The throat's negative space suggests a horse;
 # no separate eyes, teeth or mane grooves. A single swept ear and an arched crest
 # give the profile its gesture; the muzzle tapers in width (see head_distance).
@@ -83,6 +85,54 @@ static func head_distance(p: Vector3, kind: String) -> float:
     d = minf(d, cylinder(p - Vector3(0, 0.08, 0), 0.185, 0.08))
     # Common hollow entry for the dowel, continuing into each head's interior.
     return maxf(d, -cylinder(p - Vector3(0, 0.03, 0), 0.14, 0.29))
+
+## The shroud's folds: how many, how far they've twisted by the top of the body, and how deep
+## they are there (the hood carries them on).
+const SHROUD_FOLDS := 7
+const SHROUD_TWIST := 1.3
+const SHROUD_TOP_FOLD := 0.036
+
+## How far a fold of the shroud draws the cloth in at `angle` round the axis: 1 down a
+## crease, 0 on the broad rounded ridges between. `count` folds, uneven in width (`phase`
+## may vary with height to twist them as they hang).
+static func shroud_fold(angle: float, count: int, phase: float) -> float:
+    var s := absf(sin(0.5 * count * angle + phase + 0.55 * sin(2.0 * angle + 1.0)))
+    return 1.0 - pow(s, 0.6)
+
+## How far the shroud's folds draw the cloth in at `y` up the hood (above the seat): full
+## where it leaves the body, smoothing out over the crown.
+static func shroud_hood_fold(y: float) -> float:
+    return SHROUD_TOP_FOLD * (1.0 - smoothstep(0.05, 0.58, y))
+
+## The whole shroud as rings from the hem up to the crown, in the piece's space: [radius, height,
+## how far a crease draws it in, how much the hem rises and dips with the folds, fold twist].
+## The sheet hangs in a bell from a hem pooled on the plinth to the seat, where the hood's
+## edge stands a little proud of it like a second layer of cloth; the hood carries on without a
+## neck (nothing a turned piece has) and rounds over in a soft dome. Seven uneven folds run its
+## whole height, deepest at the hem and twisting as they fall, smoothing out over the crown.
+static func shroud_rings() -> Array:
+    const TOP = 0.3
+    var r: float = RADII["unknown"]
+    var seat: float = SEATS["unknown"]
+    var bottom := 0.118
+    var rings := [[r * 0.84, 0.112, 0.0, 0.0, 0.0], [r * 1.02, 0.1, r * 1.02 * 0.12, 1.0, 0.0],
+        [r * 1.03, bottom, r * 1.03 * 0.14, 1.0, 0.0]]
+    var steps := 20
+    for i in range(1, steps + 1):
+        var t := pow(float(i) / steps, 1.4)
+        var radius := TOP + (r * 1.03 - TOP) * pow(1.0 - t, 2.4)
+        var depth := lerpf(SHROUD_TOP_FOLD / TOP, 0.14, pow(1.0 - t, 1.3))
+        rings.append([radius, lerpf(bottom, seat - 0.004, t), radius * depth,
+            1.0 - smoothstep(0.0, 0.2, t), t * SHROUD_TWIST])
+    var hood: Array = [Vector2(0.322, 0.006), Vector2(0.327, 0.03), Vector2(0.318, 0.08), Vector2(0.302, 0.16)]
+    var dome := 14
+    for i in range(1, dome + 1):
+        var angle := PI * 0.5 * i / dome
+        hood.append(Vector2(0.302 * pow(cos(angle), 1.15) if i < dome else 0.0, 0.16 + 0.54 * sin(angle)))
+    for point: Vector2 in hood:
+        rings.append([point.x, seat + point.y, shroud_hood_fold(point.y) * smoothstep(0.0, 0.08, point.x),
+            0.0, SHROUD_TWIST + point.y * 1.57])
+    return rings
 
 static func head_normal(p: Vector3, kind: String) -> Vector3:
     const E = 0.001

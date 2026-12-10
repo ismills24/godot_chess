@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://experiments/forge/Forge.tscn" id="1"]
+
+[node name="FogOfWar" instance=ExtResource("1")]
+preview_kind = "forge"
+preview_config = "res://experiments/fog_of_war/fog_preview.json"
+encounter_title = "FOG OF WAR"
+skip_intro = true

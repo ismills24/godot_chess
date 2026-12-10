@@ -22,7 +22,8 @@ public static class BoardEffectJson
         .AddBoardEffect("TidalWave", Create)
         .AddBoardEffect("Reinforcements", entry => Create(entry, catalog))
         .AddBoardEffect("RandomTiles", entry => Create(entry, catalog))
-        .AddBoardEffect("ForgeHammer", Create);
+        .AddBoardEffect("ForgeHammer", Create)
+        .AddBoardEffect("FogOfWar", Create);
 
     public static (GlobalDef Def, int[] Vars) Create(JsonElement entry) => Create(entry, null);
 
@@ -83,6 +84,10 @@ public static class BoardEffectJson
                 return ParseRandomTiles(p, catalog ?? throw new FormatException("RandomTiles needs a catalog"));
             case "ForgeHammer":
                 return ParseForgeHammer(p);
+            case "FogOfWar":
+                int radius = Int(p, "visionRadius", 1);
+                if (radius < 0) throw new FormatException("FogOfWar needs a visionRadius of at least 0");
+                return new FogOfWarEffect(radius);
             case var other:
                 throw new FormatException($"unknown board effect '{other}'");
         }

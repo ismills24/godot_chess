@@ -68,6 +68,12 @@
         "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
         "enemy": { "pieceValue": 8, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"],
                    "startingAbilities": ["infected"], "randomStartingAbilityCarrier": true },
+        "boardEffects": [
+          { "id": "fog-of-war", "name": "Fog of war",
+            "description": "The sewer is dark: you see only the squares next to your pieces. Enemies beyond are unknown pieces, marked if they carry a power.",
+            "condition": { "type": "GameStart" },
+            "effect": { "type": "FogOfWar", "params": { "visionRadius": 1 } } }
+        ],
         "ai": {
           "id": "bartender", "name": "Bartender",
           "maxDepth": 2, "nodeBudget": 60000, "timeBudgetMs": 0,

@@ -3,14 +3,19 @@ extends Node3D
 ## (assets/pieces/wood) as smooth baked meshes instead of splats. Same local space:
 ## origin at the centre of the foot, +Y up, the knight facing +X. Set the exports before
 ## adding the node to the tree. Rebake the meshes with bake_wood_hd.gd.
+## "unknown" is fog of war's hidden enemy: some piece under a draped sheet, a shape none of the
+## six share (no neck, no collar), between a pawn and a bishop in height (1.65 units), baked as
+## one light mesh (no separate head: set_head_lift moves nothing). It has no
+## fat or armored build (both are ignored); `empowered` marks one that has a power.
 
+## The kinds a piece can borrow a base, body or head from ("unknown" is whole: it lends none).
 const KINDS = ["pawn", "rook", "knight", "bishop", "queen", "king"]
-const SEATS = {"pawn": 0.91, "rook": 1.02, "knight": 0.48, "bishop": 1.16, "queen": 1.34, "king": 1.48}
+const SEATS = {"pawn": 0.91, "rook": 1.02, "knight": 0.48, "bishop": 1.16, "queen": 1.34, "king": 1.48, "unknown": 0.95}
 const FINISHES = {"maple": 0, "walnut": 1, "gilt": 2}
 const MESHES := "res://assets/pieces/wood_hd/meshes/"
 const STYLES := "res://assets/pieces/wood_hd/styles/"
 
-@export_enum("pawn", "rook", "knight", "bishop", "queen", "king") var piece_kind := "pawn"
+@export_enum("pawn", "rook", "knight", "bishop", "queen", "king", "unknown") var piece_kind := "pawn"
 @export var dark_wood := false
 ## "auto" follows dark_wood (walnut or maple); "gilt" is gold leaf over the same carving.
 @export_enum("auto", "maple", "walnut", "gilt") var finish := "auto"
@@ -28,6 +33,11 @@ const STYLES := "res://assets/pieces/wood_hd/styles/"
 ## Armored: the same carving forged in metal (wood_hd.gdshader's finish 3, bright steel, for the
 ## light side and 4, blackened iron, for the dark side), whatever the style.
 @export var armored := false
+## An unknown piece that has a power (any ability): a glowing rune circlet round its hood and a
+## ring of light on the ground round its foot, baked into its mesh (meshes/unknown_empowered.res)
+## and lit by its own material (power_mark.gdshaderinc), so it adds no node, material, shader or
+## light. The same mark for every power. Only the unknown kind shows it.
+@export var empowered := false
 ## Visual layers for the piece's meshes; set_render_layers() changes them later.
 @export_flags_3d_render var render_layers := 1
 
@@ -52,7 +62,7 @@ var _height := 1.5
 
 
 func finish_index() -> int:
-	if armored:
+	if _forged():
 		return 4 if dark_wood else 3
 	if FINISHES.has(finish):
 		return FINISHES[finish]
@@ -60,6 +70,9 @@ func finish_index() -> int:
 
 
 func _ready() -> void:
+	if piece_kind == "unknown":
+		_ready_unknown()
+		return
 	var body_type: String = body_kind if body_kind in KINDS else piece_kind
 	var head_type: String = head_kind if head_kind in KINDS else piece_kind
 	var base_type: String = base_kind if base_kind in KINDS else piece_kind
@@ -75,6 +88,29 @@ func _ready() -> void:
 	_foot = (load(MESHES + base_type + "_base.res") as Mesh).get_aabb().size.x * 0.5
 	_height = seat_height + (load(MESHES + head_type + "_head" + build + ".res") as Mesh).get_aabb().end.y
 	_make_shadow()
+
+
+## The unknown piece is one mesh (plinth, sheet and hood: meshes/unknown.res, or
+## unknown_empowered.res with the mark merged in) with one material, so it costs a single
+## draw; its `head` is an empty node at the seat, so set_head_lift moves nothing. It has no fat
+## build, and no armour.
+func _ready_unknown() -> void:
+	seat_height = SEATS["unknown"]
+	_module(self, "unknown_empowered" if empowered else "unknown", true)
+	head = Node3D.new()
+	head.name = "Head"
+	head.position.y = seat_height
+	add_child(head)
+	# The plain mesh's bounds: the empowered one's ground ring isn't the foot.
+	var aabb := (load(MESHES + "unknown.res") as Mesh).get_aabb()
+	_foot = aabb.size.x * 0.5
+	_height = aabb.end.y
+	_make_shadow()
+
+
+## Armour forges the carving in metal, but never the unknown piece: it would tell.
+func _forged() -> bool:
+	return armored and piece_kind != "unknown"
 
 
 ## The piece's shadow on whatever it stands on (contact_shadow.gdshader), cast away from the
@@ -181,9 +217,9 @@ func set_render_layers(layers: int) -> void:
 
 func _module(parent: Node3D, mesh_name: String, felt: bool) -> void:
 	var node := MeshInstance3D.new()
-	node.name = mesh_name.get_slice("_", 1).capitalize()
+	node.name = "Unknown" if mesh_name.begins_with("unknown") else mesh_name.get_slice("_", 1).capitalize()
 	node.mesh = load(MESHES + mesh_name + ".res")
-	node.material_override = _material(finish_index(), felt, "wood" if armored else style)
+	node.material_override = _material(finish_index(), felt, "wood" if _forged() else style)
 	node.layers = render_layers
 	parent.add_child(node)
 

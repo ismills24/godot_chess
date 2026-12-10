@@ -42,6 +42,11 @@ const FIRE_TILE := "fire"
 const RED_HOT_SQUARE := preload("res://common/red_hot_square.gd")
 ## The tile shown as glowing red-hot metal instead of a tint and a name.
 const RED_HOT_TILE := "red-hot"
+## Fog of war: the squares the player can't see are shaded dark (common/vision_fog.gd).
+const VISION_FOG := preload("res://common/vision_fog.gd")
+## A piece the fog hides comes as symbol "?" (InnMatch.Pieces): an unknown piece, `powered` if it
+## has any ability.
+const UNKNOWN := "?"
 
 ## The pieces' finish (wood_hd_piece.gd's `style`: wood, grain, plastic, cel, marble, metal,
 ## porcelain). Set before building.
@@ -78,6 +83,14 @@ var _beer: Node3D
 var _fire: Node3D
 ## Red-hot squares (common/red_hot_square.gd), made by build.
 var _hot: Node3D
+var _fog: Node3D
+## Whether show_vision ran since the board was built: the first shade is there at once, not faded in.
+var _vision_shown := false
+## The playing surface's material (fog of war draws through it).
+var _surface_material: ShaderMaterial
+## Gives a taken piece's real symbol from its id ("" if unknown), so a piece the fog hid shows what
+## it was as it leaves the board. Set by the encounter (InnMatch.TakenSymbol).
+var reveal_taken := Callable()
 ## Whether show_tiles has run since the board was built: the first call puts any Slippery
 ## squares' puddles straight down, later ones spill the new ones in.
 var _tiles_shown := false
@@ -102,7 +115,7 @@ func resize(new_files: int, new_ranks: int) -> void:
 	for mesh in _board_meshes:
 		mesh.queue_free()
 	_board_meshes.clear()
-	for node in [_marks, _tiles, _beer, _fire, _hot]:
+	for node in [_marks, _tiles, _beer, _fire, _hot, _fog]:
 		if node:
 			node.queue_free()
 	_marks = null
@@ -110,6 +123,8 @@ func resize(new_files: int, new_ranks: int) -> void:
 	_beer = null
 	_fire = null
 	_hot = null
+	_fog = null
+	_vision_shown = false
 	_tiles_shown = false
 	_live.clear()
 	_taken = [0, 0]
@@ -121,6 +136,9 @@ func build(placement := START, captured := "") -> void:
 	_make_materials()
 	var style := board_finish if board_finish != "" else board_style if board_style != "" else piece_style
 	var board: Array = _board_materials(style, files, ranks, square)
+	# Fog of war draws through the surface's material, which boards of this size share: start clear.
+	_surface_material = board[0]
+	_surface_material.set_shader_parameter("vision_on", false)
 	var field := Vector2(square * files, square * ranks)
 	_board_meshes.append(_box_mesh(self, board[1], Vector3(0, 0.012, 0),
 		Vector3(field.x + 0.05, 0.024, field.y + 0.05)))
@@ -208,20 +226,22 @@ func show_pieces(pieces: Array, animate := true) -> void:
 		var fat := _has_badge(entry, "bouncer")
 		# An Armored piece is the same build forged in metal.
 		var armored := _has_badge(entry, "armored")
+		var powered: bool = entry.get("powered", false)
 		var changed: bool = holder and (holder.get_meta("symbol") != symbol
-				or holder.get_meta("fat", false) != fat or holder.get_meta("armored", false) != armored)
+				or holder.get_meta("fat", false) != fat or holder.get_meta("armored", false) != armored
+				or holder.get_meta("powered", false) != powered)
 		if changed:
-			# Promoted (or gained or lost Bouncer or armour): the old shape goes, the new one stands
-			# where it ends up.
+			# Promoted (or gained or lost Bouncer or armour, or came into or out of sight): the old
+			# shape goes, the new one stands where it ends up.
 			var from := holder.position
-			var broke: bool = holder.get_meta("armored", false) and not armored
+			var broke: bool = holder.get_meta("armored", false) and not armored and symbol != UNKNOWN
 			holder.queue_free()
-			holder = _piece(self, from, symbol, fat, armored)
+			holder = _piece(self, from, symbol, fat, armored, powered)
 			_live[id] = holder
 			if broke and animate:
 				_armour_breaks(holder, symbol != symbol.to_upper())
 		if not holder:
-			holder = _piece(self, to, symbol, fat, armored)
+			holder = _piece(self, to, symbol, fat, armored, powered)
 			_live[id] = holder
 		holder.set_meta("square", int(entry["square"]))
 		holder.set_meta("entry", entry)
@@ -236,6 +256,13 @@ func show_pieces(pieces: Array, animate := true) -> void:
 			var holder: Node3D = _live[id]
 			_live.erase(id)
 			_set_badges(holder, [])
+			# A piece the fog hid shows what it was as it's taken off.
+			if holder.get_meta("symbol") == UNKNOWN and reveal_taken.is_valid():
+				var real: String = reveal_taken.call(id)
+				if real != "":
+					var from := holder.position
+					holder.queue_free()
+					holder = _piece(self, from, real)
 			_slide(holder, _taken_spot(holder.get_meta("symbol")), true, animate)
 
 
@@ -252,6 +279,27 @@ func piece_at(square_index: int) -> Node3D:
 		if holder.get_meta("square", -1) == square_index:
 			return holder
 	return null
+
+
+## Fog of war: shades the squares in `dark` (game square indices, InnMatch.DarkSquares) and lifts
+## the shade off the rest. Empty: no fog.
+func show_vision(dark: Array, animate := true) -> void:
+	if not _fog:
+		# Made the first time there's fog, so boards without it carry nothing extra.
+		if dark.is_empty() or not _surface_material:
+			return
+		var field := Vector2(square * files, square * ranks)
+		_fog = VISION_FOG.new()
+		_fog.name = "VisionFog"
+		_fog.square_size = square
+		_fog.board_rect = Rect2(-field * 0.5, field)
+		_fog.board_material = _surface_material
+		add_child(_fog)
+	var points := {}
+	for index in dark:
+		points[int(index)] = square_point(int(index))
+	_fog.sync(points, animate and _vision_shown)
+	_vision_shown = true
 
 
 ## Marks the special squares: `tiles` holds {square, name, color} and optionally `id` (the
@@ -448,7 +496,7 @@ func _tag(text: String, color: Color, height: float) -> Label3D:
 ## Where the next taken piece of `symbol`'s colour stands, off the board's right-hand edge on
 ## the side of the player who took it: light pieces by dark's home rank, dark ones by light's.
 func _taken_spot(symbol: String) -> Vector3:
-	var light := symbol == symbol.to_upper()
+	var light := symbol != UNKNOWN and symbol == symbol.to_upper()
 	var side := 0 if light else 1
 	var n: int = _taken[side]
 	_taken[side] += 1
@@ -535,13 +583,25 @@ static func _see_through(material: StandardMaterial3D, alpha: float) -> Standard
 ## (returned) so it can be moved. The pieces are the high-resolution maple and walnut
 ## set (assets/pieces/wood_hd), scaled from its 1.45-unit squares to this board's; `fat` is
 ## its fat build (a Bouncer's); `armored` forges it in steel (light) or blackened iron (dark).
-func _piece(parent: Node3D, at: Vector3, symbol: String, fat := false, armored := false) -> Node3D:
+func _piece(parent: Node3D, at: Vector3, symbol: String, fat := false, armored := false, powered := false) -> Node3D:
 	var holder := Node3D.new()
 	holder.position = at
 	holder.set_meta("symbol", symbol)
 	holder.set_meta("fat", fat)
 	holder.set_meta("armored", armored)
+	holder.set_meta("powered", powered)
 	parent.add_child(holder)
+	if symbol == UNKNOWN:
+		# Fog of war: an enemy out of sight, whatever it is (wood_hd_piece.gd's unknown kind).
+		var unknown := WOOD_PIECE.new() as Node3D
+		unknown.set("piece_kind", "unknown")
+		unknown.set("dark_wood", true)
+		unknown.set("style", piece_style)
+		unknown.set("empowered", powered)
+		unknown.scale = Vector3.ONE * (square / WOOD_SQUARE)
+		unknown.rotation.y = PI
+		holder.add_child(unknown)
+		return holder
 	var light := symbol == symbol.to_upper()
 	# Anything that isn't one of the six standard pieces stands as a pawn.
 	var kind := maxi(KINDS.find(symbol.to_lower()), 0)

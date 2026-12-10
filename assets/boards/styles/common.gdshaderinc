@@ -9,6 +9,12 @@ uniform bool frame = false;
 uniform float square_size = 0.055;
 // The board's size in squares (files, ranks); chess_set.gd sets it for boards other than 8x8.
 uniform vec2 board_size = vec2(8.0, 8.0);
+// Fog of war (common/vision_fog.gd, board mode): a small texture over the playing field holding
+// the murk's colour and, in alpha, how strongly it covers each point; vision_uv maps the field's
+// 0..1 onto its inner pixels (scale xy, offset zw). Off: no fog, nothing changes.
+uniform bool vision_on = false;
+uniform sampler2D vision_mask : source_color, filter_linear, repeat_disable;
+uniform vec4 vision_uv = vec4(1.0, 1.0, 0.0, 0.0);
 varying vec3 local_position;
 varying vec3 local_normal;
 
@@ -65,4 +71,14 @@ float frame_line(float inset, float width) {
 // 1 on the frame's sides, 0 on its top.
 float frame_side() {
     return 1.0 - step(0.5, local_normal.y);
+}
+
+// The fog of war's murk on this point of the playing field: colour, and in alpha how much of it
+// covers the board here (0: in sight, or no fog). Never on the frame.
+vec4 board_vision() {
+    if (!vision_on || frame) {
+        return vec4(0.0);
+    }
+    vec2 uv = board_point() / board_size * vision_uv.xy + vision_uv.zw;
+    return texture(vision_mask, uv);
 }

@@ -55,8 +55,8 @@
   },
   "res://sewer/Sewer.tscn": {
     "distinct_shaders": 8,
-    "draw_calls": 209,
-    "geometry_instances": 122,
+    "draw_calls": 187,
+    "geometry_instances": 111,
     "lights": 3,
     "materials": 53,
     "primitives": 171190,

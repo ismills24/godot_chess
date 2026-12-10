@@ -18,4 +18,9 @@ void fragment() {
     ALBEDO = albedo * (0.97 + pebble * 0.05);
     ROUGHNESS = 0.5 + pebble * 0.1;
     SPECULAR = 0.4;
+    // Fog of war (common.gdshaderinc board_vision): the murk over squares out of sight.
+    vec4 vision = board_vision();
+    ALBEDO = mix(ALBEDO, vision.rgb, vision.a);
+    EMISSION *= 1.0 - vision.a;
+    SPECULAR *= 1.0 - vision.a;
 }

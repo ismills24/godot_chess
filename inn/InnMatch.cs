@@ -9,6 +9,7 @@ using GodotChess.Run;
 using GodotChess.Sandbox;
 using RogueChess.Engine.AI;
 using RogueChess.Engine.Content;
+using RogueChess.Engine.Content.BoardEffects;
 using RogueChess.Engine.Core;
 using RogueChess.Engine.Notation;
 using RogueChess.Engine.Rules;
@@ -211,8 +212,16 @@ public partial class InnMatch : Node
     public Godot.Collections.Array<Godot.Collections.Dictionary> Pieces()
     {
         var list = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        var visible = Visibility.VisibleSquares(_state, Side.White);
         foreach (var p in _state.PiecesOnBoard())
         {
+            // Fog of war: an enemy out of sight is an unknown piece, marked only by whether it has a power.
+            if (FogView.IsHidden(_state, visible, p.Square))
+            {
+                list.Add(new Godot.Collections.Dictionary { ["id"] = p.Id, ["square"] = p.Square, ["symbol"] = "?",
+                    ["unknown"] = true, ["powered"] = FogView.IsPowered(p), ["badges"] = new Godot.Collections.Array<Godot.Collections.Dictionary>() });
+                continue;
+            }
             var badges = new Godot.Collections.Array<Godot.Collections.Dictionary>();
             foreach (var ability in p.Abilities)
                 badges.Add(new Godot.Collections.Dictionary { ["code"] = BoardView.BadgeCode(ability.Def.Id, ability.Def.Name),
@@ -227,13 +236,24 @@ public partial class InnMatch : Node
     public Godot.Collections.Array<Godot.Collections.Dictionary> Tiles()
     {
         var list = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        var visible = Visibility.VisibleSquares(_state, Side.White);
         for (int sq = 0; sq < _state.Area; sq++)
         {
             var tile = _state.TileAt(sq);
-            if (tile.Def.IsDefault) continue;
+            if (tile.Def.IsDefault || FogView.IsHidden(_state, visible, sq)) continue;
             list.Add(new Godot.Collections.Dictionary { ["square"] = sq, ["id"] = tile.Def.Id, ["name"] = tile.Def.Name, ["color"] = TileColor(tile.Def.Id) });
         }
         return list;
+    }
+    /// <summary>A taken piece's symbol ("q", "N"), so a piece the fog hid can show what it was as it leaves the
+    /// board; "" for a piece still on the board (that would give it away) or one that doesn't exist.</summary>
+    public string TakenSymbol(int id) => _state.GetPiece(id) is { IsOnBoard: false } p
+        ? (p.Side == Side.White ? char.ToUpperInvariant(p.Def.Symbol) : char.ToLowerInvariant(p.Def.Symbol)).ToString() : "";
+    /// <summary>Fog of war: the squares the player can't see (empty without fog), for chess_set.gd's show_vision.</summary>
+    public int[] DarkSquares()
+    {
+        var visible = Visibility.VisibleSquares(_state, Side.White);
+        return visible == null ? Array.Empty<int>() : Enumerable.Range(0, _state.Area).Where(sq => !visible[sq]).ToArray();
     }
     private static Color TileColor(string id) => id switch
     {
@@ -245,6 +265,9 @@ public partial class InnMatch : Node
     public string Describe(int square)
     {
         if (square < 0 || square >= _state.Area) return "";
+        if (FogView.IsHidden(_state, Visibility.VisibleSquares(_state, Side.White), square))
+            return _state.PieceAt(square) is { } unseen
+                ? FogView.IsPowered(unseen) ? "Unknown piece (empowered)" : "Unknown piece" : "";
         var parts = new List<string>();
         if (_state.PieceAt(square) is { } piece)
         {

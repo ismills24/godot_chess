@@ -67,4 +67,9 @@ void fragment() {
     // The satin varnish is gone where the wood is bare; stains and damp keep a little sheen.
     ROUGHNESS = clamp(mix(rough, 0.85, bare) + 0.15 * wear - damp * 0.15, 0.0, 1.0);
     SPECULAR = 0.45 - 0.2 * bare;
+    // Fog of war (common.gdshaderinc board_vision): the murk over squares out of sight.
+    vec4 vision = board_vision();
+    ALBEDO = mix(ALBEDO, vision.rgb, vision.a);
+    EMISSION *= 1.0 - vision.a;
+    SPECULAR *= 1.0 - vision.a;
 }

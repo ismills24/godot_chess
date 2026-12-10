@@ -78,6 +78,7 @@ func _ready() -> void:
 	add_child(_match)
 	_match.Begin(false)
 	_board.resize(_match.Width, _match.Height)
+	_board.reveal_taken = Callable(_match, "TakenSymbol")
 	_board.show_pieces(_match.Pieces(), false)
 	_show_tiles()
 	_board_ready()
@@ -252,6 +253,7 @@ func _say_turn() -> void:
 
 func _show_tiles() -> void:
 	_board.show_tiles(_match.Tiles())
+	_board.show_vision(_match.DarkSquares())
 
 
 func _unhandled_input(event: InputEvent) -> void:

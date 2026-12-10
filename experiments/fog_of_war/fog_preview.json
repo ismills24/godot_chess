@@ -1,0 +1,31 @@
+{
+  "id": "fog-of-war-preview",
+  "width": 3, "height": 3, "startX": 0, "startY": 0,
+  "timerMs": 300000,
+  "inventory": { "kind": "inventory", "version": 1, "data": {} },
+  "encounters": [
+    {
+      "id": "fog-of-war", "name": "Fog of war", "kind": "forge", "x": 1, "y": 1,
+      "parameters": {
+        "width": 6, "height": 6,
+        "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
+        "enemy": {
+          "pieceValue": 10, "minimumPawns": 4, "pieces": ["pawn", "knight", "bishop", "rook"],
+          "startingAbilities": ["armored"], "startingAbilityPieces": ["pawn", "knight", "bishop"], "startingAbilityCount": 2,
+          "randomStartingAbilityCarrier": true, "startingAbilityVars": [1]
+        },
+        "boardEffects": [
+          { "id": "fog-of-war", "name": "Fog of war",
+            "description": "You see only the squares within 1 of your pieces.",
+            "condition": { "type": "GameStart" },
+            "effect": { "type": "FogOfWar", "params": { "visionRadius": 1 } } }
+        ],
+        "ai": {
+          "id": "fog", "name": "Shadow",
+          "maxDepth": 2, "nodeBudget": 40000, "timeBudgetMs": 0,
+          "quiescenceDepth": 3, "choiceMargin": 60, "rootNoise": 20, "blunderChance": 0.05
+        }
+      }
+    }
+  ]
+}

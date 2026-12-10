@@ -17,6 +17,7 @@ mapfile -t pairs < <(grep -oE 'new\("[a-z0-9-]+", "[a-z-]+",' experiments/demos/
 pairs+=("tidal-wave board-effects res://experiments/tidal_wave/TidalWaveDemo.tscn")
 pairs+=("reinforcements board-effects res://experiments/reinforcements/ReinforcementsDemo.tscn")
 pairs+=("forge-hammer-smith board-effects res://experiments/forge/ForgeHammerDemo.tscn")
+pairs+=("fog-of-war board-effects res://experiments/fog_of_war/FogOfWarDemo.tscn")
 pairs+=("armor-break abilities res://experiments/armor/ArmorBreakDemo.tscn")
 pairs+=("armor-break-knight abilities res://experiments/armor/ArmorBreakDemo.tscn")
 pairs+=("armor-break-bishop abilities res://experiments/armor/ArmorBreakDemo.tscn")

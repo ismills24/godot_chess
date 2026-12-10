@@ -67,6 +67,13 @@ void fragment() {
     ROUGHNESS = rough;
     METALLIC = 0.45;
     SPECULAR = 0.6;
+    // Fog of war (common.gdshaderinc board_vision): the murk over squares out of sight.
+    vec4 vision = board_vision();
+    ALBEDO = mix(ALBEDO, vision.rgb, vision.a);
+    EMISSION *= 1.0 - vision.a;
+    SPECULAR *= 1.0 - vision.a;
+    // The brushed sheen is drawn in light(): dim it with the rest.
+    sheen *= 1.0 - vision.a;
 }
 
 void light() {

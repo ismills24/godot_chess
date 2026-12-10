@@ -5,6 +5,7 @@ shader_type spatial;
 // hammered steel for the light side, blackened iron for the dark side. They live here rather
 // than in a style shader so armour adds no shader to a scene.
 #include "res://assets/pieces/wood/wood_lighting.gdshaderinc"
+#include "res://assets/pieces/wood_hd/power_mark.gdshaderinc"
 uniform int finish = 0;
 uniform bool felt_pad = false;
 uniform float selection_amount : hint_range(0.0, 1.0) = 0.0;
@@ -13,6 +14,7 @@ varying vec2 wear;
 void vertex() {
     local_position = VERTEX;
     wear = COLOR.rg;
+    power_mark = 1.0 - COLOR.a;
 }
 
 // Forged steel (light) or blackened iron (dark): hammer facets, soot in the recesses, edges
@@ -51,6 +53,7 @@ void fragment() {
     } else {
         piece_finish(local_position, finish, wear.x, wear.y, felt, albedo, roughness, metallic, specular);
     }
+    power_mark_fragment(local_position, wear.x, albedo, emission, roughness);
     ALBEDO = mix(albedo, vec3(0.4, 0.85, 1.0), selection_amount);
     EMISSION = emission + vec3(0.25, 0.6, 0.8) * selection_amount * 0.6 + piece_fill(ALBEDO);
     ALBEDO *= piece_fill_keep();
