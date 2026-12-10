@@ -8,9 +8,9 @@ extends "res://common/scene_kit.gd"
 ## Motion, as the guard's: he studies the board, breathing; look_at_target() turns his head to
 ## something (you); nod() greets you; settle() puts his eyes back on the board; reach(point)
 ## stretches his hand out to a point on the board and back. Now and then he strokes his beard.
-## His other hand holds a hammer: with set_work(point) its head rests on his work there, and
-## smash(point) lifts it off the work, raises it high over a point on the board, leaning in over the
-## anvil, and brings it down there (struck fires at the blow, strike_done once the hammer is back
+## His other hand holds a hammer: with set_work(point) its face rests flat on his work there (head
+## upright, handle level), and smash(point) lifts it off the work, cocks it back high over a point on
+## the board, leaning in over the anvil, and brings it down there in an arc, face first (struck fires at the blow, strike_done once the hammer is back
 ## at rest on the work).
 
 ## The hammer has come down: the sparks fly now.
@@ -27,6 +27,9 @@ const FOREARM := 0.35
 ## The hammer: elbow to wrist, and wrist to the middle of the hammer's head along its handle.
 const ELBOW_TO_WRIST := 0.21
 const HAMMER_LENGTH := 0.46
+## The hammer's head lies across the end of the handle along the wrist's Z axis: its striking face is
+## its -Z end, this far from the handle (the peen end is shorter, toward +Z).
+const HAMMER_FACE := 0.057
 ## The arm that holds the hammer (index into _shoulders: 1, his right, toward the anvil's horn).
 const HAMMER_ARM := 1
 ## How long smash() takes to swing the hammer up over its target, to hold it there, to bring it
@@ -36,11 +39,14 @@ const HOLD_SECONDS := 0.18
 const BLOW_SECONDS := 0.09
 const REST_SECONDS := 0.3
 const RETURN_SECONDS := 0.6
-## How high over its target the hammer's head is raised, and how far back toward him.
-const RAISE_HEIGHT := 0.3
-const RAISE_BACK := 0.1
+## How high his fist is raised over where it holds the hammer for the blow, and how far back
+## toward him; and how far the hammer is cocked back (radians: its handle swings from level, face
+## down, up past upright, face forward), so the blow brings the head down in an arc, face first.
+const RAISE_HEIGHT := 0.2
+const RAISE_BACK := 0.15
+const RAISE_SWING := 2.3
 ## How far he leans in over the anvil to bring the hammer down on the far side of the board.
-const SMASH_LEAN := 0.7
+const SMASH_LEAN := 0.76
 
 var _shirt := _paint(Color("5e4129"), 0.97)
 var _shirt_roll := _paint(Color("6c4c30"), 0.97)
@@ -236,8 +242,9 @@ func _build_arms() -> void:
 		if side == -1:
 			# The hammer in his fist: its handle runs on from the forearm, its head across the end.
 			_part(wrist, _handle, Vector3(0, -0.02 - HAMMER_LENGTH * 0.5, 0), Vector3(0.02, HAMMER_LENGTH - 0.02, 0.022))
+			# Its striking face is the -Z end of the head (HAMMER_FACE).
 			_part(wrist, _iron, Vector3(0, -HAMMER_LENGTH, -0.008), Vector3(0.036, 0.036, 0.085))
-			_part(wrist, _iron, Vector3(0, -HAMMER_LENGTH, -0.052), Vector3(0.042, 0.042, 0.01))
+			_part(wrist, _iron, Vector3(0, -HAMMER_LENGTH, 0.005 - HAMMER_FACE), Vector3(0.042, 0.042, 0.01))
 		_shoulders.append(shoulder)
 		_elbows.append(elbow)
 		_wrists.append(wrist)
@@ -325,15 +332,33 @@ func _aim_arm(side: int, point: Vector3, weight: float, forearm: float) -> void:
 	_wrists[side].rotation.x = 0.0
 
 
-## Where the hammer's head is aimed: on the work or on a smash's target (or on the way between),
-## raised up off it toward him by _raise.
+## Where the hammer's face comes down: on the work or on a smash's target (or on the way between).
 func _hammer_point() -> Vector3:
-	var base := _work.lerp(_target, _toward)
-	var back := global_position - base
-	back.y = 0.0
-	back = back.normalized() if back.length() > 0.001 else Vector3.BACK
-	var high := base + Vector3(0, RAISE_HEIGHT, 0) + back * RAISE_BACK
-	return base.lerp(high, _raise) + Vector3(0, 0.02, 0)
+	return _work.lerp(_target, _toward)
+
+
+## Holds the hammer for a blow on `point` (world space), raised off it by _raise: at 0 its face is
+## flat on the point, the head upright and the handle level, running back from it to his fist; raised,
+## his fist comes up and back and the hammer is cocked back over it, so the head swings down in an
+## arc face first. The arm reaches the fist there (two bones), and the wrist turns the hammer.
+func _hold_hammer(point: Vector3) -> void:
+	# Level, from his shoulder out toward the point: the fist comes as close to him as it can.
+	var away := point - _shoulders[HAMMER_ARM].global_position
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.001 else Vector3.BACK
+	var swing := RAISE_SWING * _raise
+	# The handle, from his fist to the head, and the face's outward normal.
+	var handle := away * cos(swing) + Vector3.UP * sin(swing)
+	var face := Vector3.DOWN * cos(swing) + away * sin(swing)
+	var fist := point + Vector3(0, HAMMER_FACE + 0.002, 0) - away * HAMMER_LENGTH
+	fist += (Vector3.UP * RAISE_HEIGHT - away * RAISE_BACK) * _raise
+	_aim_arm(HAMMER_ARM, fist, 1.0, ELBOW_TO_WRIST)
+	# The wrist's -Y runs down the handle, its -Z out of the face.
+	var y := -handle
+	var z := -face
+	var want := Basis(y.cross(z), y, z)
+	var elbow := _elbows[HAMMER_ARM]
+	_wrists[HAMMER_ARM].quaternion = (elbow.global_basis.orthonormalized().inverse() * want).get_rotation_quaternion()
 
 
 func _animate() -> void:
@@ -360,8 +385,8 @@ func _animate() -> void:
 		if side == 0 and _reach > 0.0:
 			_aim_arm(side, _reach_point, _reach, FOREARM)
 		elif side == HAMMER_ARM and _has_work:
-			# The hammer's head on the work, or raised for a blow.
-			_aim_arm(side, _hammer_point(), 1.0, ELBOW_TO_WRIST + HAMMER_LENGTH)
+			# The hammer's face on the work, or raised for a blow.
+			_hold_hammer(_hammer_point())
 		else:
 			# Now and then his free hand comes up to stroke his beard.
 			var stroke := 0.0
@@ -370,4 +395,4 @@ func _animate() -> void:
 				stroke = (sin(into / 2.8 * PI) if into < 2.8 else 0.0) * (1.0 - _look)
 			shoulder.quaternion = rest.slerp(Quaternion(Basis.from_euler(Vector3(-0.7, 0.4, -0.1))), stroke)
 			_elbows[side].rotation.x = lerpf(REST_ARM.y, -2.1 + 0.15 * sin(t * 3.0) * stroke, stroke)
-			_wrists[side].rotation.x = 0.0
+			_wrists[side].quaternion = Quaternion.IDENTITY
