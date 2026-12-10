@@ -18,6 +18,8 @@ pairs+=("tidal-wave board-effects res://experiments/tidal_wave/TidalWaveDemo.tsc
 pairs+=("reinforcements board-effects res://experiments/reinforcements/ReinforcementsDemo.tscn")
 pairs+=("forge-sparks board-effects res://experiments/forge/ForgeSparksDemo.tscn")
 pairs+=("armor-break abilities res://experiments/armor/ArmorBreakDemo.tscn")
+pairs+=("armor-break-knight abilities res://experiments/armor/ArmorBreakDemo.tscn")
+pairs+=("armor-break-bishop abilities res://experiments/armor/ArmorBreakDemo.tscn")
 want=" $* "
 
 dotnet build GodotChess.csproj -nologo -v q
