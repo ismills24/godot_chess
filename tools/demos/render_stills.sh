@@ -53,6 +53,10 @@ fi
 for style in wood porcelain marble metal plastic grain cel; do
   run --script res://experiments/board/preview_board.gd -- "$(win "$demos/assets/pieces-$style")" "$style"
 done
+# The forge's steel board under the wood pieces.
+run --script res://experiments/board/preview_board.gd -- "$(win "$demos/assets/steel-board")" wood steel
+mv -f "$demos/assets/steel-board_seat.png" "$demos/assets/steel-board.png"
+rm -f "$demos/assets/steel-board_low.png"
 run --script res://assets/pieces/wood_hd/preview_wood_hd.gd -- "$(win "$demos/assets/pieces-hd-vs-splat.png")"
 # The fat build every Bouncer wears.
 run --script res://assets/pieces/wood_hd/preview_fat.gd -- "$(win "$demos/assets/pieces-bouncer-fat.png")"

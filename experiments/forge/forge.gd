@@ -88,6 +88,8 @@ const WORK_SIZE := Vector3(0.1, 0.014, 0.014)
 ## And how far toward the smith along the horn, so it's in his hammer's reach.
 const WORK_TOWARD_SMITH := 0.03
 const FIRE_TILE := "fire"
+## The board's finish: brushed light steel and blackened steel squares in a forged frame.
+const BOARD_FINISH := "steel"
 ## The work's tint at rest, and as it flares under a blow.
 const WORK_COOL := Color(1, 1, 1)
 const WORK_FLARE := Color(1.6, 1.5, 1.3)
@@ -116,6 +118,8 @@ var _striking := false
 
 func _build_encounter() -> void:
 	super._build_encounter()
+	# A board of worked steel (assets/boards/styles/steel.gdshader) to match the anvil.
+	_board.board_finish = BOARD_FINISH
 	_seat = _shot(SEATED_EYE, SEATED_LOOK)
 	_camera.transform = _play_shot()
 	_zoom = PLAY_ZOOM
