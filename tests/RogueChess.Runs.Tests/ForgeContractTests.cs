@@ -22,18 +22,17 @@ public class ForgeContractTests
         BattleHandler.CreateBoardEffects(catalog, RunJson.Decode<BattleParameters>(encounter.Definition.Parameters));
         return GameState.Restore(Battle(state).Position, catalog);
     }
-    private static int Fires(RunState state)
-    {
-        var board = Board(state);
-        return Enumerable.Range(0, board.Area).Count(sq => board.TileAt(sq).Def.Id == "fire");
-    }
+    private static List<int> Hot(GameState board)
+        => Enumerable.Range(0, board.Area).Where(sq => board.TileAt(sq).Def.Id == "red-hot").ToList();
 
     private static RunCommand LegalMove(RunState state)
     {
         var board = Board(state);
         var moves = new List<Move>();
         MoveGenerator.GenerateLegal(board, moves);
-        var move = moves[0];
+        // Never the piece on the red-hot square, nor onto it: the piece there is left to the hammer.
+        var hot = Hot(board);
+        var move = moves.First(m => !hot.Contains(m.From) && !hot.Contains(m.To));
         return RunCommand.Create("battle.move", new BattleMove(move.From, move.To, move.Promotion), "forge");
     }
 
@@ -55,10 +54,23 @@ public class ForgeContractTests
     {
         var definition = Forge();
         var parameters = RunJson.Decode<BattleParameters>(definition.Encounters.Single().Parameters);
-        Assert.Single(parameters.BoardEffects!);
+        var effect = Assert.Single(parameters.BoardEffects!);
+        Assert.Equal("ForgeHammer", effect.GetProperty("effect").GetProperty("type").GetString());
         Assert.Equal(0, parameters.Ai.TimeBudgetMs);
         Assert.Equal(new[] { "armored" }, parameters.Enemy.StartingAbilities);
-        int firesSeen = 0;
+        // The piece the smith heated before your 2nd turn, which the moves below leave where it stands.
+        int markedId = -1;
+        void Marked(RunState state)
+        {
+            // Your 2nd turn starts with one red-hot square, under one of your pieces, never the king.
+            var board = Board(state);
+            Assert.Equal(Side.White, board.SideToMove);
+            int hot = Assert.Single(Hot(board));
+            var piece = board.PieceAt(hot)!;
+            Assert.Equal(Side.White, piece.Side);
+            Assert.False(piece.Def.IsRoyal);
+            markedId = piece.Id;
+        }
         EncounterContractHarness.Verify(seed, definition, new[]
         {
             new Step(RunCommand.Create("world.move", new WorldMove(1, 1)), Verify: state =>
@@ -82,15 +94,24 @@ public class ForgeContractTests
             {
                 Assert.Equal(Side.White, Battle(state).Position.SideToMove);
                 Assert.Equal(2, Battle(state).Position.History.Length);
+                Marked(state);
             }),
             new Step(Command("battle.undo"), Verify: state =>
             {
                 Assert.Empty(Battle(state).Position.History);
                 Assert.Equal(1, state.UndosUsed);
+                // The undo takes the mark back with the turn.
+                Assert.Empty(Hot(Board(state)));
             }),
-            new Step(LegalMove, Verify: state => firesSeen = Math.Max(firesSeen, Fires(state))),
-            new Step(LegalMove, Verify: state => firesSeen = Math.Max(firesSeen, Fires(state))),
-            new Step(LegalMove, Verify: state => firesSeen = Math.Max(firesSeen, Fires(state))),
+            new Step(LegalMove, Verify: Marked),
+            new Step(LegalMove, Verify: state =>
+            {
+                // Your turn ended with the piece still on the square: the hammer took it, and the square cooled.
+                var board = Board(state);
+                Assert.Empty(Hot(board));
+                Assert.False(board.GetPiece(markedId)?.IsOnBoard ?? false, "the hammer missed the piece left on the red-hot square");
+            }),
+            new Step(LegalMove, Verify: state => Assert.Empty(Hot(Board(state)))),
             new Step(Command("battle.resign"), Verify: state =>
             {
                 Assert.Equal("enemy", state.Encounters.Single().Outcome);
@@ -98,6 +119,5 @@ public class ForgeContractTests
             }),
             new Step(Command("battle.undo"), Accepted: false),
         });
-        Assert.True(firesSeen > 0, "the forge's sparks never set a square on fire");
     }
 }

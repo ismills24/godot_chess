@@ -14,6 +14,8 @@ extends "res://common/scene_kit.gd"
 ## off again (common/beer_spill.gd). Slippery squares passed to `show_tiles` are shown this way.
 ## Fire: `ignite_fire` lights squares with sparks (from a hammer blow, say), `douse_fire` lets them
 ## die down to a scorch (common/forge_sparks.gd). Fire squares passed to `show_tiles` are shown so.
+## Red hot: Red hot squares passed to `show_tiles` (the forge hammer's target) glow like iron in the
+## fire (common/red_hot_square.gd); `hot()` gives the node, to quench one as the hammer lands.
 
 ## The width of a square on an 8x8 board; the longer side of any board spans 8 of these.
 const SQUARE := 0.055
@@ -37,6 +39,9 @@ const BEER_TILE := "slippery"
 const FORGE_SPARKS := preload("res://common/forge_sparks.gd")
 ## The tile shown as a burning bed of embers instead of a tint and a name.
 const FIRE_TILE := "fire"
+const RED_HOT_SQUARE := preload("res://common/red_hot_square.gd")
+## The tile shown as glowing red-hot metal instead of a tint and a name.
+const RED_HOT_TILE := "red-hot"
 
 ## The pieces' finish (wood_hd_piece.gd's `style`: wood, grain, plastic, cel, marble, metal,
 ## porcelain). Set before building.
@@ -71,6 +76,8 @@ var _tiles: Node3D
 var _beer: Node3D
 ## Fires on the board (common/forge_sparks.gd), made by build.
 var _fire: Node3D
+## Red-hot squares (common/red_hot_square.gd), made by build.
+var _hot: Node3D
 ## Whether show_tiles has run since the board was built: the first call puts any Slippery
 ## squares' puddles straight down, later ones spill the new ones in.
 var _tiles_shown := false
@@ -95,13 +102,14 @@ func resize(new_files: int, new_ranks: int) -> void:
 	for mesh in _board_meshes:
 		mesh.queue_free()
 	_board_meshes.clear()
-	for node in [_marks, _tiles, _beer, _fire]:
+	for node in [_marks, _tiles, _beer, _fire, _hot]:
 		if node:
 			node.queue_free()
 	_marks = null
 	_tiles = null
 	_beer = null
 	_fire = null
+	_hot = null
 	_tiles_shown = false
 	_live.clear()
 	_taken = [0, 0]
@@ -134,6 +142,11 @@ func build(placement := START, captured := "") -> void:
 	_fire.square_size = square
 	_fire.lift = 0.0003
 	add_child(_fire)
+	_hot = RED_HOT_SQUARE.new()
+	_hot.name = "RedHot"
+	_hot.square_size = square
+	_hot.lift = 0.0003
+	add_child(_hot)
 	var rows := placement.split("/") if placement != "" else PackedStringArray()
 	for row in rows.size():
 		var rank := ranks - 1 - row
@@ -211,6 +224,7 @@ func show_pieces(pieces: Array, animate := true) -> void:
 			holder = _piece(self, to, symbol, fat, armored)
 			_live[id] = holder
 		holder.set_meta("square", int(entry["square"]))
+		holder.set_meta("entry", entry)
 		_set_badges(holder, entry.get("badges", []))
 		if holder.position.distance_to(to) > 0.001:
 			if symbol.to_lower() == "n" and _has_badge(entry, "bouncer"):
@@ -225,6 +239,13 @@ func show_pieces(pieces: Array, animate := true) -> void:
 			_slide(holder, _taken_spot(holder.get_meta("symbol")), true, animate)
 
 
+## The entry show_pieces last gave the live piece on a logical square ({id, square, symbol,
+## badges}), or an empty dictionary.
+func piece_entry_at(square_index: int) -> Dictionary:
+	var holder := piece_at(square_index)
+	return holder.get_meta("entry", {}) if holder else {}
+
+
 ## The live piece on a logical square; presentation hints must never include captured pieces.
 func piece_at(square_index: int) -> Node3D:
 	for holder: Node3D in _live.values():
@@ -237,6 +258,7 @@ func piece_at(square_index: int) -> Node3D:
 ## tile's id). Each gets a tint over the square with its name written on it, except Slippery
 ## squares (id "slippery"), which get a beer puddle instead: squares that turned slippery since
 ## the last call get beer spilled on them, and puddles whose square isn't slippery any more dry off.
+## Red hot squares (id "red-hot") glow like hot iron (common/red_hot_square.gd).
 ## Fire squares (id "fire") likewise burn as embers and small flames: new ones catch from a shower
 ## of sparks, and ones that went out die down to a scorch that fades (common/forge_sparks.gd).
 func show_tiles(tiles: Array) -> void:
@@ -246,12 +268,16 @@ func show_tiles(tiles: Array) -> void:
 		child.queue_free()
 	var beer := {}
 	var fire := {}
+	var hot := {}
 	for entry: Dictionary in tiles:
 		if entry.get("id", "") == BEER_TILE:
 			beer[int(entry["square"])] = square_point(entry["square"])
 			continue
 		if entry.get("id", "") == FIRE_TILE:
 			fire[int(entry["square"])] = square_point(entry["square"])
+			continue
+		if entry.get("id", "") == RED_HOT_TILE:
+			hot[int(entry["square"])] = square_point(entry["square"])
 			continue
 		var at := square_point(entry["square"])
 		var color: Color = entry.get("color", Color.ORCHID)
@@ -269,6 +295,7 @@ func show_tiles(tiles: Array) -> void:
 		_tiles.add_child(label)
 	_beer.sync(beer, _tiles_shown)
 	_fire.sync(fire, _tiles_shown)
+	_hot.sync(hot, _tiles_shown)
 	_tiles_shown = true
 
 
@@ -324,6 +351,16 @@ func fire_squares() -> Array:
 ## The fire node itself (common/forge_sparks.gd), for its `lit` and `out` signals and `burst`.
 func fire() -> Node3D:
 	return _fire
+
+
+## The red-hot squares node (common/red_hot_square.gd), to quench a square as the hammer lands.
+func hot() -> Node3D:
+	return _hot
+
+
+## The squares glowing red hot.
+func hot_squares() -> Array:
+	return _hot.hot_keys() if _hot else []
 
 
 ## Lights the board: `chosen` the picked-up piece's square, `reach` where it can go (those

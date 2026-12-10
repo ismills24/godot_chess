@@ -7,6 +7,7 @@ using GodotChess.Sandbox;
 using GodotChess.Sandbox.Visuals;
 using RogueChess.Engine.Content;
 using RogueChess.Engine.Content.Abilities;
+using RogueChess.Engine.Content.BoardEffects;
 using RogueChess.Engine.Content.Spells;
 using RogueChess.Engine.Core;
 using RogueChess.Engine.Notation;
@@ -156,6 +157,9 @@ public partial class ContentDemo : Node3D
         var clouds = new HashSet<int>();
         // A Bouncer knight walking its L lands first; everything else this wave (the knock, the hit) waits for it.
         double lead = wave.Facts.Any(f => f.Kind == FactKinds.Moved && IsBouncerL(f)) ? 0.55 : 0;
+        // The forge's hammer comes down on its red-hot squares first; what it crushes dies as it lands.
+        var struck = ForgeHammerEffect.Struck(wave.Facts);
+        if (struck.Count > 0) await Hammer(struck);
         foreach (var f in wave.Facts)
         {
             switch (f.Kind)
@@ -594,6 +598,66 @@ public partial class ContentDemo : Node3D
             }
     }
 
+    /// <summary>
+    /// The forge's hammer: a smith's hammer swings up over each struck square, hangs, and slams down; sparks and a hot ring
+    /// burst off the blow. Returns at the moment of impact, so whatever it crushed dies then; the hammer lifts away after.
+    /// </summary>
+    private async Task Hammer(IReadOnlyList<int> squares)
+    {
+        var iron = new StandardMaterial3D { AlbedoColor = new Color("2e2b29"), Metallic = 0.7f, Roughness = 0.45f };
+        var wood = new StandardMaterial3D { AlbedoColor = new Color("6a4628"), Roughness = 0.8f };
+        var hammers = new List<Node3D>();
+        foreach (int sq in squares)
+        {
+            // Head across the square, handle running back toward the far (smith's) side; pivoting at the handle's end.
+            var pivot = new Node3D { Position = Center(sq) + new Vector3(0, 0.55f, -2.6f) };
+            var arm = new Node3D();
+            pivot.AddChild(arm);
+            arm.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.16f, 0.16f, 2.5f) }, Position = new Vector3(0, 0, 1.25f), MaterialOverride = wood });
+            arm.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.95f, 0.55f, 0.55f) }, Position = new Vector3(0, 0, 2.6f), MaterialOverride = iron });
+            arm.RotationDegrees = new Vector3(-75, 0, 0);
+            AddChild(pivot);
+            hammers.Add(pivot);
+            var t = CreateTween();
+            t.TweenProperty(arm, "rotation_degrees:x", -95f, 0.45).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+            t.TweenInterval(0.15);
+            t.TweenProperty(arm, "rotation_degrees:x", 8f, 0.1).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        }
+        await Wait(0.7);
+        foreach (int sq in squares)
+        {
+            Ring(Center(sq), Flame, 0.5f);
+            Ring(Center(sq), new Color(1f, 0.85f, 0.5f), 0.3f);
+            for (int i = 0; i < 14; i++)
+            {
+                float a = i * Mathf.Tau / 14 + (float)GD.RandRange(-0.2, 0.2);
+                var spark = new MeshInstance3D
+                {
+                    Mesh = new SphereMesh { Radius = 0.06f, Height = 0.12f, RadialSegments = 6, Rings = 3 },
+                    Position = Center(sq) + Vector3.Up * 0.2f,
+                    MaterialOverride = Translucent(new Color(1f, 0.6f, 0.15f, 1f), 3f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                };
+                AddChild(spark);
+                var to = Center(sq) + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (float)GD.RandRange(0.7, 1.5) + Vector3.Up * 0.05f;
+                var peak = Vector3.Up * (float)GD.RandRange(0.4, 0.9);
+                var from = spark.Position;
+                var t = CreateTween();
+                t.TweenMethod(Callable.From<float>(k => spark.Position = from.Lerp(to, k) + peak * 4 * k * (1 - k)), 0f, 1f, GD.RandRange(0.3, 0.5));
+                t.TweenCallback(Callable.From(spark.QueueFree));
+            }
+        }
+        foreach (var pivot in hammers)
+        {
+            var arm = pivot.GetChild<Node3D>(0);
+            var t = CreateTween();
+            t.TweenInterval(0.45);
+            t.TweenProperty(arm, "rotation_degrees:x", -70f, 0.35).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut);
+            t.Parallel().TweenProperty(pivot, "scale", Vector3.One * 0.01f, 0.35).SetDelay(0.15);
+            t.TweenCallback(Callable.From(pivot.QueueFree));
+        }
+    }
+
     private void Blast(Vector3 at)
     {
         var ball = new MeshInstance3D
@@ -692,6 +756,7 @@ public partial class ContentDemo : Node3D
         "guardian" => Plate(new Color(1f, 0.82f, 0.25f, 0.5f), 0.9f, new Color(1f, 0.82f, 0.25f, 0.9f)),
         "fog" => MakeFog(),
         "fire" => Plate(new Color(1f, 0.35f, 0.05f, 0.62f), 1.6f, Flame),
+        "red-hot" => MakeRedHot(),
         "freeze" => Plate(new Color(0.55f, 0.85f, 1f, 0.6f), 0.7f, new Color(0.85f, 0.97f, 1f, 0.9f)),
         "tomb" => MakeTomb(),
         "coin" => MakeCoin(),
@@ -716,6 +781,36 @@ public partial class ContentDemo : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
         return plate;
+    }
+
+    /// <summary>A square of metal at red heat: an orange-red glowing slab with a yellow-hot core, throbbing.</summary>
+    private Node3D MakeRedHot()
+    {
+        var hot = new Node3D();
+        var slab = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(Cell * 0.96f, 0.04f, Cell * 0.96f) },
+            Position = new Vector3(0, 0.025f, 0),
+            MaterialOverride = Translucent(new Color(0.9f, 0.14f, 0.03f, 0.9f), 1.1f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        hot.AddChild(slab);
+        var core = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(Cell * 0.55f, 0.045f, Cell * 0.55f) },
+            Position = new Vector3(0, 0.03f, 0),
+            MaterialOverride = Translucent(new Color(1f, 0.42f, 0.08f, 0.85f), 1.3f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        hot.AddChild(core);
+        var light = new OmniLight3D { LightColor = new Color(1f, 0.3f, 0.08f), LightEnergy = 1.0f, OmniRange = Cell * 1.6f, Position = new Vector3(0, 0.6f, 0) };
+        hot.AddChild(light);
+        var t = hot.CreateTween().SetLoops();
+        t.TweenProperty(light, "light_energy", 1.5f, 0.5).SetTrans(Tween.TransitionType.Sine);
+        t.Parallel().TweenProperty(core, "scale", new Vector3(1.25f, 1, 1.25f), 0.5).SetTrans(Tween.TransitionType.Sine);
+        t.TweenProperty(light, "light_energy", 0.8f, 0.5).SetTrans(Tween.TransitionType.Sine);
+        t.Parallel().TweenProperty(core, "scale", Vector3.One, 0.5).SetTrans(Tween.TransitionType.Sine);
+        return hot;
     }
 
     private Node3D MakeWall()

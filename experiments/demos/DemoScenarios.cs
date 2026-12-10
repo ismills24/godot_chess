@@ -259,6 +259,21 @@ public static class DemoScenarios
             "5k/6/6/6/6/R4K w - - 0 1",
             s => s.AddGlobal(new BoardEffectDef(new TurnIntervalCondition(1), new WallsPlacementEffect(3))),
             new DemoStep[] { new("a1b1", "Three walls rise."), new("f6e6", "Three more.", 1.2) }),
+
+        // The forge's red-hot anvil, before every turn of White's here (every 3rd turn in the forge).
+        new("forge-hammer", "board-effects", "Red-Hot Anvil (forge hammer)",
+            "Before your turn the square under one of your pieces (never the king) glows red hot. When your turn ends, the smith's hammer smashes whatever stands on it.",
+            "5k/6/6/6/2R3/K5 w - - 0 1",
+            s => s.AddGlobal(new BoardEffectDef(new TurnIntervalCondition(1), new ForgeHammerEffect(interval: 1))),
+            new DemoStep[]
+            {
+                new("a1b1"),
+                new("f6e6", "The smith heats the square under your rook red hot.", 1.4),
+                new("c2c5", "Move off it: the hammer smashes an empty square.", 1.2),
+                new("e6f6", "Again: the rook's new square glows.", 1.4),
+                new("b1a1", "Leave it there, and the hammer crushes the rook.", 1.4),
+                new("f6e6", "Only the king is left, and the king is never marked.", 1.4),
+            }),
     };
 
     public static DemoScenario? Find(string id) => All.FirstOrDefault(d => d.Id == id);

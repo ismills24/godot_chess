@@ -60,6 +60,8 @@ run --script res://assets/pieces/wood_hd/preview_fat.gd -- "$(win "$demos/assets
 # and on the board in the forge, whose enemy has two Armored pawns.
 run --script res://tools/demos/capture_scene.gd -- res://experiments/armor/ArmoredPawnPreview.tscn "$(win "$demos/assets/armored-pawn.png")" 30
 run --script res://experiments/board/capture_play.gd -- res://experiments/forge/Forge.tscn "$(win "$demos/other/armored-pawn-board.png")"
+# The forge's red-hot anvil: your 2nd turn starts with the square under one of your pieces glowing.
+run res://experiments/forge/ForgeHammerDemo.tscn -- --still="$(win "$demos/other/forge-red-hot.png")"
 
 for scene in experiments/wood_set/WoodSetPreview experiments/wood_set/WoodBoardPreview experiments/shop/ShopPreview; do
   name=$(basename "$scene" | sed -E 's/Preview$//; s/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z')
