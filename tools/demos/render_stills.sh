@@ -62,8 +62,8 @@ for scene in experiments/wood_set/WoodSetPreview experiments/wood_set/WoodBoardP
   run --script res://tools/demos/capture_scene.gd -- "res://$scene.tscn" "$(win "$demos/assets/$name.png")"
 done
 
-# The places' play views (seated at the board, no intro): the inn, the gutter, the sewer, the town gate and the rooftop.
-for scene in inn/Inn gutter/Gutter sewer/Sewer town_gate/TownGate experiments/chimney_corner/ChimneyCorner; do
+# The places' play views (seated at the board, no intro): the inn, the gutter, the sewer, the town gate, the rooftop and the forge.
+for scene in inn/Inn gutter/Gutter sewer/Sewer town_gate/TownGate experiments/chimney_corner/ChimneyCorner experiments/forge/Forge; do
   name=$(basename "$scene" | sed -E 's/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z')
   run --script res://experiments/board/capture_play.gd -- "res://$scene.tscn" "$(win "$demos/scenes/$name.png")"
 done

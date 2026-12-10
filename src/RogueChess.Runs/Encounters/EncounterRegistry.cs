@@ -30,7 +30,7 @@ public sealed class EncounterRegistry
     public SortedDictionary<string, string> Manifest(RunDefinition definition) => new(
         definition.Encounters.Select(e => e.Kind).Distinct().ToDictionary(k => k, k => Get(k).Version), StringComparer.Ordinal);
     /// <summary>Walk-in place scenes that play on the inn's 8x8 wooden set, like the bartender.</summary>
-    public static readonly string[] PlaceKinds = { "apothecary", "beach", "mountain", "rooftop", "sewer", "town_gate" };
+    public static readonly string[] PlaceKinds = { "apothecary", "beach", "forge", "mountain", "rooftop", "sewer", "town_gate" };
     public static EncounterRegistry CreateDefault()
     {
         var registry = new EncounterRegistry()

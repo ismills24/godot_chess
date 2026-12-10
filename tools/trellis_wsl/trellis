@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# TRELLIS.2 image-to-3D: ComfyUI on ROCm inside WSL (Ubuntu-24.04).
+#   trellis          start the server (UI + API at http://localhost:8189); Ctrl+C stops it
+#   trellis stop     stop a server started elsewhere
+# Inputs:  \wsl$\Ubuntu-24.04\home\natha\ComfyUI\input\
+# Outputs: \wsl$\Ubuntu-24.04\home\natha\ComfyUI\output\3D\
+DISTRO=Ubuntu-24.04
+if [ "$1" = "stop" ]; then
+  MSYS_NO_PATHCONV=1 wsl.exe -d $DISTRO -- pkill -f "main.py --listen 0.0.0.0 --port 8189"; exit 0
+fi
+ENV='export PATH=$HOME/.local/bin:$PATH GPU_ARCHS=gfx1100 PYTORCH_ROCM_ARCH=gfx1100 LD_LIBRARY_PATH=/usr/lib/wsl/lib GALLIUM_DRIVER=d3d12 EGL_PLATFORM=surfaceless TORCH_BLAS_PREFER_HIPBLASLT=0'
+MSYS_NO_PATHCONV=1 exec wsl.exe -d $DISTRO -- bash -lc "$ENV; cd ~/ComfyUI && exec python3 main.py --listen 0.0.0.0 --port 8189 --use-pytorch-cross-attention $*"

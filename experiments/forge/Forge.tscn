@@ -1,0 +1,109 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://common/Encounter.tscn" id="1"]
+[ext_resource type="Script" path="res://experiments/forge/forge.gd" id="2"]
+[ext_resource type="Texture2D" path="res://experiments/forge/references/forge_backdrop_plate.png" id="3"]
+[ext_resource type="PackedScene" path="res://experiments/forge/props/anvil.glb" id="5"]
+[ext_resource type="PackedScene" path="res://experiments/forge/props/stool.glb" id="8"]
+[ext_resource type="Texture2D" path="res://menu/props/cobbles.jpg" id="9"]
+[ext_resource type="Texture2D" path="res://menu/props/cobbles_normal.jpg" id="10"]
+[ext_resource type="Texture2D" path="res://assets/surfaces/dressed_stone/albedo.jpg" id="11"]
+[ext_resource type="Texture2D" path="res://assets/surfaces/dressed_stone/normal.jpg" id="12"]
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 1
+background_color = Color(0.16, 0.13, 0.19, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.50, 0.48, 0.66, 1)
+ambient_light_energy = 0.45
+
+[sub_resource type="StandardMaterial3D" id="PlateMaterial"]
+shading_mode = 0
+albedo_texture = ExtResource("3")
+disable_fog = true
+cull_mode = 2
+
+[sub_resource type="QuadMesh" id="PlateMesh"]
+size = Vector2(1, 1)
+
+[sub_resource type="StandardMaterial3D" id="Cobbles"]
+albedo_color = Color(0.80, 0.60, 0.48, 1)
+albedo_texture = ExtResource("9")
+roughness = 0.92
+normal_enabled = true
+normal_texture = ExtResource("10")
+uv1_scale = Vector3(14, 14, 14)
+
+[sub_resource type="PlaneMesh" id="FloorMesh"]
+size = Vector2(14, 14)
+material = SubResource("Cobbles")
+
+[sub_resource type="StandardMaterial3D" id="Stone"]
+albedo_color = Color(0.70, 0.62, 0.58, 1)
+albedo_texture = ExtResource("11")
+roughness = 0.9
+normal_enabled = true
+normal_texture = ExtResource("12")
+uv1_triplanar = true
+uv1_scale = Vector3(1.6, 1.6, 1.6)
+
+[sub_resource type="BoxMesh" id="BlockMesh"]
+material = SubResource("Stone")
+
+[node name="Forge" instance=ExtResource("1")]
+script = ExtResource("2")
+preview_kind = "forge"
+encounter_title = "THE FORGE"
+skip_intro = false
+
+[node name="WorldEnvironment" parent="Stage"]
+environment = SubResource("Environment")
+
+[node name="Camera" parent="Stage"]
+fov = 50.0
+far = 60.0
+
+[node name="Backdrop" type="MeshInstance3D" parent="Stage/World"]
+mesh = SubResource("PlateMesh")
+material_override = SubResource("PlateMaterial")
+cast_shadow = 0
+
+[node name="Floor" type="MeshInstance3D" parent="Stage/World"]
+position = Vector3(0, -0.48, -4)
+mesh = SubResource("FloorMesh")
+cast_shadow = 0
+
+[node name="Block" type="MeshInstance3D" parent="Stage/World"]
+mesh = SubResource("BlockMesh")
+
+[node name="SeatPlayer" parent="Stage/World" instance=ExtResource("8")]
+
+[node name="SeatOpponent" parent="Stage/World" instance=ExtResource("8")]
+
+[node name="Anvil" parent="Stage/World" instance=ExtResource("5")]
+
+[node name="HearthAnvil" parent="Stage/World" instance=ExtResource("5")]
+
+[node name="StoolA" parent="Stage/World" instance=ExtResource("8")]
+
+[node name="StoolB" parent="Stage/World" instance=ExtResource("8")]
+
+[node name="Dusk" type="DirectionalLight3D" parent="Stage/World"]
+rotation_degrees = Vector3(-40, 60, 0)
+light_color = Color(0.72, 0.66, 0.90, 1)
+light_energy = 0.35
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 8.0
+
+[node name="HearthFire" type="OmniLight3D" parent="Stage/World"]
+light_color = Color(1, 0.55, 0.24, 1)
+light_energy = 3.4
+omni_range = 11.0
+omni_attenuation = 0.9
+
+[node name="BoardFill" type="OmniLight3D" parent="Stage/World"]
+position = Vector3(0.35, 0.7, 0.45)
+light_color = Color(0.86, 0.84, 0.86, 1)
+light_energy = 0.22
+omni_range = 2.0

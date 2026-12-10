@@ -111,6 +111,23 @@
           "quiescenceDepth": 3, "choiceMargin": 60, "rootNoise": 20, "blunderChance": 0.05
         }
       }
+    },
+    {
+      "id": "forge",
+      "name": "The Forge",
+      "kind": "forge",
+      "x": 1,
+      "y": 3,
+      "parameters": {
+        "width": 6, "height": 6,
+        "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
+        "enemy": { "pieceValue": 9, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"] },
+        "ai": {
+          "id": "forge-smith", "name": "The smith",
+          "maxDepth": 2, "nodeBudget": 40000, "timeBudgetMs": 0,
+          "quiescenceDepth": 3, "choiceMargin": 60, "rootNoise": 20, "blunderChance": 0.05
+        }
+      }
     }
   ]
 }
