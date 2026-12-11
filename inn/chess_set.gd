@@ -16,6 +16,8 @@ extends "res://common/scene_kit.gd"
 ## die down to a scorch (common/forge_sparks.gd). Fire squares passed to `show_tiles` are shown so.
 ## Red hot: Red hot squares passed to `show_tiles` (the forge hammer's target) glow like iron in the
 ## fire (common/red_hot_square.gd); `hot()` gives the node, to quench one as the hammer lands.
+## Gas: `gas_burst` lets an Infected piece's cloud out over the squares round where it was taken
+## (common/gas_cloud.gd). Sick pieces (entries with `sick`, InnMatch.Pieces) are blotched with rot.
 
 ## The width of a square on an 8x8 board; the longer side of any board spans 8 of these.
 const SQUARE := 0.055
@@ -44,6 +46,9 @@ const RED_HOT_SQUARE := preload("res://common/red_hot_square.gd")
 const RED_HOT_TILE := "red-hot"
 ## Fog of war: the squares the player can't see are shaded dark (common/vision_fog.gd).
 const VISION_FOG := preload("res://common/vision_fog.gd")
+const GAS_CLOUD := preload("res://common/gas_cloud.gd")
+## Seconds from a gas burst until the pieces it infects look sick (the cloud has reached them).
+const GAS_REACH := 0.45
 ## A piece the fog hides comes as symbol "?" (InnMatch.Pieces): an unknown piece, `powered` if it
 ## has any ability.
 const UNKNOWN := "?"
@@ -94,6 +99,8 @@ var reveal_taken := Callable()
 ## Whether show_tiles has run since the board was built: the first call puts any Slippery
 ## squares' puddles straight down, later ones spill the new ones in.
 var _tiles_shown := false
+## Ids of pieces whose sickness waits for a gas cloud to reach them (gas_burst).
+var _sick_hold := {}
 ## The board's own meshes: the playing surface and the frame.
 var _board_meshes: Array[MeshInstance3D] = []
 
@@ -126,6 +133,7 @@ func resize(new_files: int, new_ranks: int) -> void:
 	_fog = null
 	_vision_shown = false
 	_tiles_shown = false
+	_sick_hold.clear()
 	_live.clear()
 	_taken = [0, 0]
 	configure(new_files, new_ranks)
@@ -227,21 +235,23 @@ func show_pieces(pieces: Array, animate := true) -> void:
 		# An Armored piece is the same build forged in metal.
 		var armored := _has_badge(entry, "armored")
 		var powered: bool = entry.get("powered", false)
+		# Sick (carrying a disease): blotched with rot, once any gas bringing it has reached it.
+		var sick: bool = entry.get("sick", false) and not _sick_hold.has(id)
 		var changed: bool = holder and (holder.get_meta("symbol") != symbol
 				or holder.get_meta("fat", false) != fat or holder.get_meta("armored", false) != armored
-				or holder.get_meta("powered", false) != powered)
+				or holder.get_meta("powered", false) != powered or holder.get_meta("sick", false) != sick)
 		if changed:
 			# Promoted (or gained or lost Bouncer or armour, or came into or out of sight): the old
 			# shape goes, the new one stands where it ends up.
 			var from := holder.position
 			var broke: bool = holder.get_meta("armored", false) and not armored and symbol != UNKNOWN
 			holder.queue_free()
-			holder = _piece(self, from, symbol, fat, armored, powered)
+			holder = _piece(self, from, symbol, fat, armored, powered, sick)
 			_live[id] = holder
 			if broke and animate:
 				_armour_breaks(holder, symbol != symbol.to_upper())
 		if not holder:
-			holder = _piece(self, to, symbol, fat, armored, powered)
+			holder = _piece(self, to, symbol, fat, armored, powered, sick)
 			_live[id] = holder
 		holder.set_meta("square", int(entry["square"]))
 		holder.set_meta("entry", entry)
@@ -264,6 +274,47 @@ func show_pieces(pieces: Array, animate := true) -> void:
 					holder.queue_free()
 					holder = _piece(self, from, real)
 			_slide(holder, _taken_spot(holder.get_meta("symbol")), true, animate)
+
+
+## An Infected piece's gas (InnMatch.GasBursts): a cloud bursts out of `center` (the square it was
+## taken on) and rolls over `squares` (game indices), hangs a moment and thins away
+## (common/gas_cloud.gd). The pieces in `infected` (ids) only turn sick as it reaches them, so call
+## this before show_pieces. Nothing stays behind but the sick pieces. With `reduced_motion` the
+## cloud fades in and out over the squares without rolling out.
+func gas_burst(center: int, squares: Array, infected: Array = [], reduced_motion := false) -> void:
+	var points := []
+	for index in squares:
+		points.append(square_point(int(index)))
+	var cloud := GAS_CLOUD.new()
+	cloud.name = "Gas"
+	cloud.square_size = square
+	add_child(cloud)
+	cloud.burst(square_point(center) + Vector3(0, 0.002, 0), points, reduced_motion)
+	if infected.is_empty():
+		return
+	for id in infected:
+		_sick_hold[int(id)] = true
+	get_tree().create_timer(GAS_REACH).timeout.connect(func() -> void:
+		for id in infected:
+			_sick_hold.erase(int(id))
+			_show_sick(int(id)))
+
+
+## Rebuilds live piece `id` where it stands if its last entry's sickness isn't showing yet.
+func _show_sick(id: int) -> void:
+	var holder: Node3D = _live.get(id)
+	if not holder:
+		return
+	var entry: Dictionary = holder.get_meta("entry", {})
+	if not entry.get("sick", false) or holder.get_meta("sick", false):
+		return
+	var fresh := _piece(self, holder.position, String(holder.get_meta("symbol")), holder.get_meta("fat", false),
+		holder.get_meta("armored", false), holder.get_meta("powered", false), true)
+	fresh.set_meta("square", holder.get_meta("square", -1))
+	fresh.set_meta("entry", entry)
+	_set_badges(fresh, entry.get("badges", []))
+	holder.queue_free()
+	_live[id] = fresh
 
 
 ## The entry show_pieces last gave the live piece on a logical square ({id, square, symbol,
@@ -583,13 +634,15 @@ static func _see_through(material: StandardMaterial3D, alpha: float) -> Standard
 ## (returned) so it can be moved. The pieces are the high-resolution maple and walnut
 ## set (assets/pieces/wood_hd), scaled from its 1.45-unit squares to this board's; `fat` is
 ## its fat build (a Bouncer's); `armored` forges it in steel (light) or blackened iron (dark).
-func _piece(parent: Node3D, at: Vector3, symbol: String, fat := false, armored := false, powered := false) -> Node3D:
+func _piece(parent: Node3D, at: Vector3, symbol: String, fat := false, armored := false, powered := false,
+		sick := false) -> Node3D:
 	var holder := Node3D.new()
 	holder.position = at
 	holder.set_meta("symbol", symbol)
 	holder.set_meta("fat", fat)
 	holder.set_meta("armored", armored)
 	holder.set_meta("powered", powered)
+	holder.set_meta("sick", sick and symbol != UNKNOWN)
 	parent.add_child(holder)
 	if symbol == UNKNOWN:
 		# Fog of war: an enemy out of sight, whatever it is (wood_hd_piece.gd's unknown kind).
@@ -611,6 +664,7 @@ func _piece(parent: Node3D, at: Vector3, symbol: String, fat := false, armored :
 	model.set("style", piece_style)
 	model.set("fat", fat)
 	model.set("armored", armored)
+	model.set("sick", sick)
 	model.scale = Vector3.ONE * (square / WOOD_SQUARE)
 	# The wood knight faces +X; turn it to look across the board at the other side.
 	model.rotation.y = deg_to_rad((90.0 if kind == 1 else 0.0) + (0.0 if light else 180.0))

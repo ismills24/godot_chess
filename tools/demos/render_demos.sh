@@ -21,6 +21,7 @@ pairs+=("fog-of-war board-effects res://experiments/fog_of_war/FogOfWarDemo.tscn
 pairs+=("armor-break abilities res://experiments/armor/ArmorBreakDemo.tscn")
 pairs+=("armor-break-knight abilities res://experiments/armor/ArmorBreakDemo.tscn")
 pairs+=("armor-break-bishop abilities res://experiments/armor/ArmorBreakDemo.tscn")
+pairs+=("infected abilities res://experiments/infected_gas/InfectedGasDemo.tscn")
 want=" $* "
 
 dotnet build GodotChess.csproj -nologo -v q
