@@ -73,9 +73,16 @@ public sealed class RuleSet
             if (p.Side == Side.White) whiteRoyals++;
             else blackRoyals++;
         }
-        if (whiteRoyals == 0 && blackRoyals == 0) return GameOutcome.Draw;
-        if (whiteRoyals == 0) return GameOutcome.BlackWins;
-        if (blackRoyals == 0) return GameOutcome.WhiteWins;
+        // A side with no royal has lost, unless content lets it play without a king (the town gate's guards).
+        bool whiteOut = whiteRoyals == 0 && !SparesRoyalLoss(state, Side.White);
+        bool blackOut = blackRoyals == 0 && !SparesRoyalLoss(state, Side.Black);
+        if (whiteOut && blackOut) return GameOutcome.Draw;
+        if (whiteOut) return GameOutcome.BlackWins;
+        if (blackOut) return GameOutcome.WhiteWins;
+        // A side playing without a king that has lost every piece is beaten too (the gate's guards all taken).
+        bool whiteGone = whiteRoyals == 0 && !state.PiecesOnBoard(Side.White).GetEnumerator().MoveNext();
+        bool blackGone = blackRoyals == 0 && !state.PiecesOnBoard(Side.Black).GetEnumerator().MoveNext();
+        if (whiteGone != blackGone) return whiteGone ? GameOutcome.BlackWins : GameOutcome.WhiteWins;
 
         var moves = new List<Move>();
         MoveGenerator.GenerateLegal(state, moves);
@@ -84,6 +91,13 @@ public sealed class RuleSet
         if (WinCondition == WinCondition.Checkmate && MoveGenerator.IsInCheck(state, state.SideToMove))
             return state.SideToMove == Side.White ? GameOutcome.BlackWins : GameOutcome.WhiteWins;
         return GameOutcome.Draw;
+    }
+
+    private static bool SparesRoyalLoss(GameState state, Side side)
+    {
+        foreach (var global in state.Globals)
+            if (global.Def.SparesRoyalLoss(side)) return true;
+        return false;
     }
 
     public override string ToString() => Name;

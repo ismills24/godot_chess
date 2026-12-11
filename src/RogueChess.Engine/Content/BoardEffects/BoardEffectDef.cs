@@ -41,6 +41,9 @@ public abstract class BoardEffect
 
     /// <param name="timesFired">How many times this board effect has fired before (0 the first time); every step of one firing sees the same value.</param>
     public abstract void Apply(TriggerContext ctx, int timesFired);
+
+    /// <summary>See <see cref="GlobalDef.SparesRoyalLoss"/>: the side plays without a king while the effect is on the board.</summary>
+    public virtual bool SparesRoyalLoss(Side side) => false;
 }
 
 /// <summary>
@@ -73,6 +76,8 @@ public sealed class BoardEffectDef : GlobalDef
 
     public BoardCondition Condition { get; }
     public BoardEffect Effect { get; }
+
+    public override bool SparesRoyalLoss(Side side) => Effect.SparesRoyalLoss(side);
     public string Description { get; }
 
     public override FactKinds Triggers

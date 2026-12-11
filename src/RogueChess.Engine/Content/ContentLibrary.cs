@@ -52,6 +52,7 @@ public static class ContentLibrary
             .AddTile(SlipperyTile.Instance, "SlipperyTile")
             .AddTile(TombTile.Instance, "TombTile")
             .AddTile(CoinTile.Instance, "CoinTile")
+            .AddTile(GoalTile.Instance, "GoalTile")
             .AddTile(RedHotTile.Instance, "RedHotTile")
             // relics (built per owner) and consumables, under the prototype's ids
             .AddRelic("time-bank", TimeBankRelic.For, "TimeBankRelic")

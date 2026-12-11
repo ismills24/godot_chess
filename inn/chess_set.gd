@@ -47,6 +47,8 @@ const VISION_FOG := preload("res://common/vision_fog.gd")
 ## A piece the fog hides comes as symbol "?" (InnMatch.Pieces): an unknown piece, `powered` if it
 ## has any ability.
 const UNKNOWN := "?"
+## Goal squares (the town gate's, id "gate") are washed gold by the board shader.
+const GOAL_TILE := "gate"
 
 ## The pieces' finish (wood_hd_piece.gd's `style`: wood, grain, plastic, cel, marble, metal,
 ## porcelain). Set before building.
@@ -139,6 +141,7 @@ func build(placement := START, captured := "") -> void:
 	# Fog of war draws through the surface's material, which boards of this size share: start clear.
 	_surface_material = board[0]
 	_surface_material.set_shader_parameter("vision_on", false)
+	_surface_material.set_shader_parameter("goal_count", 0)
 	var field := Vector2(square * files, square * ranks)
 	_board_meshes.append(_box_mesh(self, board[1], Vector3(0, 0.012, 0),
 		Vector3(field.x + 0.05, 0.024, field.y + 0.05)))
@@ -317,6 +320,7 @@ func show_tiles(tiles: Array) -> void:
 	var beer := {}
 	var fire := {}
 	var hot := {}
+	var goals := PackedVector2Array()
 	for entry: Dictionary in tiles:
 		if entry.get("id", "") == BEER_TILE:
 			beer[int(entry["square"])] = square_point(entry["square"])
@@ -328,6 +332,16 @@ func show_tiles(tiles: Array) -> void:
 			hot[int(entry["square"])] = square_point(entry["square"])
 			continue
 		var at := square_point(entry["square"])
+		if entry.get("id", "") == GOAL_TILE and goals.size() < 4:
+			# Washed gold by the board's own shader (no extra mesh or material), with its name on it.
+			var index := int(entry["square"])
+			goals.append(Vector2(index % files, ranks - 1 - index / files))
+			var gate_label := _tag(String(entry.get("name", "")), Color(1.0, 0.92, 0.7), square * 0.2)
+			gate_label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			gate_label.rotation.x = -PI * 0.5
+			gate_label.position = at + Vector3(0, 0.002, square * 0.3)
+			_tiles.add_child(gate_label)
+			continue
 		var color: Color = entry.get("color", Color.ORCHID)
 		var tint := StandardMaterial3D.new()
 		tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -341,6 +355,10 @@ func show_tiles(tiles: Array) -> void:
 		label.rotation.x = -PI * 0.5
 		label.position = at + Vector3(0, 0.002, square * 0.3)
 		_tiles.add_child(label)
+	if _surface_material:
+		_surface_material.set_shader_parameter("goal_count", goals.size())
+		if goals.size() > 0:
+			_surface_material.set_shader_parameter("goal_cells", goals)
 	_beer.sync(beer, _tiles_shown)
 	_fire.sync(fire, _tiles_shown)
 	_hot.sync(hot, _tiles_shown)

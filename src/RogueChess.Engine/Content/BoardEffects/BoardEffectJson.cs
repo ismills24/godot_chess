@@ -23,7 +23,8 @@ public static class BoardEffectJson
         .AddBoardEffect("Reinforcements", entry => Create(entry, catalog))
         .AddBoardEffect("RandomTiles", entry => Create(entry, catalog))
         .AddBoardEffect("ForgeHammer", Create)
-        .AddBoardEffect("FogOfWar", Create);
+        .AddBoardEffect("FogOfWar", Create)
+        .AddBoardEffect("RoyalGoal", Create);
 
     public static (GlobalDef Def, int[] Vars) Create(JsonElement entry) => Create(entry, null);
 
@@ -84,6 +85,8 @@ public static class BoardEffectJson
                 return ParseRandomTiles(p, catalog ?? throw new FormatException("RandomTiles needs a catalog"));
             case "ForgeHammer":
                 return ParseForgeHammer(p);
+            case "RoyalGoal":
+                return new RoyalGoalEffect(ParseSquares(p, "RoyalGoal"), p is { } g && g.TryGetProperty("side", out _) ? SideParam(p, "side") : Side.White);
             case "FogOfWar":
                 int radius = Int(p, "visionRadius", 1);
                 if (radius < 0) throw new FormatException("FogOfWar needs a visionRadius of at least 0");

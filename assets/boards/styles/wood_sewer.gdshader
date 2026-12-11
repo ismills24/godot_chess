@@ -68,6 +68,10 @@ void fragment() {
     ROUGHNESS = clamp(mix(rough, 0.85, bare) + 0.15 * wear - damp * 0.15, 0.0, 1.0);
     SPECULAR = 0.45 - 0.2 * bare;
     // Fog of war (common.gdshaderinc board_vision): the murk over squares out of sight.
+    // Goal squares (the town gate's): a warm gold wash, under the fog.
+    float goal = board_goal();
+    ALBEDO = mix(ALBEDO, goal_color.rgb, goal * goal_color.a);
+    EMISSION += goal_color.rgb * goal * 0.12;
     vec4 vision = board_vision();
     ALBEDO = mix(ALBEDO, vision.rgb, vision.a);
     EMISSION *= 1.0 - vision.a;

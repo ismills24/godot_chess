@@ -415,7 +415,7 @@ public partial class RunHost : Control
             if (encounter?.Data.Kind == "battle")
             {
                 var catalog = ContentLibrary.CreateCatalog();
-                BattleHandler.CreateBoardEffects(catalog, RunJson.Decode<BattleParameters>(encounter.Definition.Parameters));
+                BattleHandler.RegisterBoardEffects(catalog, RunJson.Decode<BattleParameters>(encounter.Definition.Parameters));
                 var board = new BoardView3D { State = GameState.Restore(encounter.Data.As<BattleState>("battle").Position, catalog),
                     SizeFlagsHorizontal = SizeFlags.ExpandFill };
                 data.AddChild(board);

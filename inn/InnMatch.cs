@@ -25,6 +25,8 @@ public partial class InnMatch : Node
     [Signal] public delegate void ThinkingEventHandler();
     [Signal] public delegate void FinishedEventHandler(string winner);
     [Signal] public delegate void RefreshedEventHandler();
+    /// <summary>The next game of a multi-game battle (the town gate's second) has begun on a fresh board.</summary>
+    [Signal] public delegate void GameStartedEventHandler(int stage);
     [Signal] public delegate void FailedEventHandler(string reason);
     /// <summary>Something (an ability, relic, item...) gave or took run-clock time: <paramref name="deltaMs"/>.</summary>
     [Signal] public delegate void TimerChangedEventHandler(long deltaMs, string cause);
@@ -147,7 +149,7 @@ public partial class InnMatch : Node
             _session.Execute(RunCommand.Create("world.move", new WorldMove(1, 1)));
         }
         // Saved positions name the encounter's board effects (e.g. the beer spill); register them before restoring.
-        BattleHandler.CreateBoardEffects(_catalog, RunJson.Decode<BattleParameters>(Encounter().Definition.Parameters));
+        BattleHandler.RegisterBoardEffects(_catalog, RunJson.Decode<BattleParameters>(Encounter().Definition.Parameters));
         _autoplay = autoplay;
         _finished = false;
         _returnAfter = false;
@@ -206,6 +208,8 @@ public partial class InnMatch : Node
         _hintTask = null;
         _hintCancel = null;
     }
+    /// <summary>Which game of a multi-game battle is on (0 = the first).</summary>
+    public int Stage() => Encounter().Data.As<BattleState>("battle").Stage;
     public bool CanUndo() => _readyForInput && !_finished && Encounter().Data.As<BattleState>("battle").UndoPositions.Count > 0;
     public bool IsMine(int square) => square >= 0 && square < _state.Area && IsPlayerTurn()
         && _state.PieceAt(square) is { Side: Side.White };
@@ -257,7 +261,7 @@ public partial class InnMatch : Node
     }
     private static Color TileColor(string id) => id switch
     {
-        "wall" => Colors.Silver, "guardian" => Colors.Gold, "fog" => Colors.LightSteelBlue,
+        "wall" => Colors.Silver, "guardian" => Colors.Gold, "gate" => new Color(1f, 0.85f, 0.35f), "fog" => Colors.LightSteelBlue,
         "fire" => new Color(1f, 0.45f, 0.1f), "slippery" => new Color(1f, 0.72f, 0.25f), "freeze" => new Color(0.55f, 0.85f, 1f), "tomb" => new Color(0.6f, 0.55f, 0.5f),
         _ => Colors.Orchid,
     };
@@ -402,11 +406,13 @@ public partial class InnMatch : Node
         if (_frames.Count > 0)
         {
             var next = _frames.Peek();
-            if (_sinceFrame < 0.65 || (next.ByEnemy && Busy)) return;
+            // A new game waits a little longer, so the move that won the last one can be seen.
+            if (_sinceFrame < (next.NewGame ? 1.6 : 0.65) || (next.ByEnemy && Busy)) return;
             _frames.Dequeue();
             _state = GameState.Restore(next.State, _catalog);
             _sinceFrame = 0;
-            EmitSignal(SignalName.Moved, next.From, next.To, next.ByEnemy);
+            if (next.NewGame) EmitSignal(SignalName.GameStarted, Stage());
+            else EmitSignal(SignalName.Moved, next.From, next.To, next.ByEnemy);
             return;
         }
         if (!_readyForInput && !_finished && _sinceFrame >= 0.45) FinishPlayback();

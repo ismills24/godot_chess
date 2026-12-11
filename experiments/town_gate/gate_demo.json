@@ -1,0 +1,135 @@
+{
+  "id": "town-gate-demo",
+  "width": 3,
+  "height": 3,
+  "startX": 0,
+  "startY": 0,
+  "timerMs": 300000,
+  "inventory": {
+    "kind": "inventory",
+    "version": 1,
+    "data": {}
+  },
+  "encounters": [
+    {
+      "id": "town-gate",
+      "name": "The Town Gate",
+      "kind": "town_gate",
+      "x": 4,
+      "y": 1,
+      "parameters": {
+        "width": 6,
+        "height": 6,
+        "player": {
+          "pieceValue": 10,
+          "minimumPawns": 4,
+          "requiredPieces": [
+            "knight",
+            "bishop"
+          ]
+        },
+        "enemy": {
+          "pieceValue": 9,
+          "minimumPawns": 3,
+          "hasKing": false,
+          "pieces": [
+            "pawn",
+            "knight"
+          ],
+          "requiredPieces": [
+            "knight",
+            "knight"
+          ]
+        },
+        "boardEffects": [
+          {
+            "id": "gate-run",
+            "name": "Through the gate",
+            "description": "The guards have no king. Get your king to the gate: either middle square of their back rank.",
+            "condition": {
+              "type": "GameStart"
+            },
+            "effect": {
+              "type": "RoyalGoal",
+              "params": {
+                "squares": [
+                  "c6",
+                  "d6"
+                ],
+                "side": "white"
+              }
+            }
+          }
+        ],
+        "ai": {
+          "id": "gate-guard",
+          "name": "Gate guard",
+          "maxDepth": 2,
+          "nodeBudget": 60000,
+          "timeBudgetMs": 0,
+          "quiescenceDepth": 4,
+          "choiceMargin": 60,
+          "rootNoise": 30,
+          "blunderChance": 0.05
+        },
+        "next": {
+          "width": 6,
+          "height": 6,
+          "enemy": {
+            "pieceValue": 12,
+            "minimumPawns": 4,
+            "pieces": [
+              "pawn",
+              "knight",
+              "rook"
+            ],
+            "requiredPieces": [
+              "rook",
+              "knight"
+            ]
+          },
+          "boardEffects": [
+            {
+              "id": "gate-reinforcements",
+              "name": "Reinforcements",
+              "description": "Every 5 turns from the 4th, more soldiers come out of the gatehouse onto their back rank.",
+              "condition": {
+                "type": "TurnInterval",
+                "params": {
+                  "interval": 10,
+                  "startTurn": 8
+                }
+              },
+              "effect": {
+                "type": "Reinforcements",
+                "params": {
+                  "side": "black",
+                  "roster": "soldier",
+                  "pieceValue": 3,
+                  "squares": [
+                    "a6",
+                    "b6",
+                    "e6",
+                    "f6"
+                  ]
+                }
+              }
+            }
+          ],
+          "ai": {
+            "id": "gate-captain",
+            "name": "Gate captain",
+            "maxDepth": 2,
+            "nodeBudget": 60000,
+            "timeBudgetMs": 0,
+            "quiescenceDepth": 4,
+            "choiceMargin": 60,
+            "rootNoise": 30,
+            "blunderChance": 0.05
+          }
+        },
+        "fen": "n4n/1p1K2/6/2B3/PP4/1N4 w - - 0 1"
+      }
+    }
+  ]
+}

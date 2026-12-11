@@ -91,13 +91,38 @@
         "width": 6, "height": 6,
         "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
         "enemy": {
-          "pieceValue": 8, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"],
-          "startingAbilities": ["bouncer"], "startingAbilityPieces": ["knight", "bishop"]
+          "pieceValue": 9, "minimumPawns": 3, "hasKing": false,
+          "pieces": ["pawn", "knight"], "requiredPieces": ["knight", "knight"]
         },
+        "boardEffects": [
+          { "id": "gate-run", "name": "Through the gate",
+            "description": "The guards have no king. Get your king to the gate: either middle square of their back rank.",
+            "condition": { "type": "GameStart" },
+            "effect": { "type": "RoyalGoal", "params": { "squares": ["c6", "d6"], "side": "white" } } }
+        ],
         "ai": {
-          "id": "bartender", "name": "Bartender",
+          "id": "gate-guard", "name": "Gate guard",
           "maxDepth": 2, "nodeBudget": 60000, "timeBudgetMs": 0,
           "quiescenceDepth": 4, "choiceMargin": 60, "rootNoise": 30, "blunderChance": 0.05
+        },
+        "next": {
+          "width": 6, "height": 6,
+          "enemy": {
+            "pieceValue": 12, "minimumPawns": 4,
+            "pieces": ["pawn", "knight", "rook"], "requiredPieces": ["rook", "knight"]
+          },
+          "boardEffects": [
+            { "id": "gate-reinforcements", "name": "Reinforcements",
+              "description": "Every 5 turns from the 4th, more soldiers come out of the gatehouse onto their back rank.",
+              "condition": { "type": "TurnInterval", "params": { "interval": 10, "startTurn": 8 } },
+              "effect": { "type": "Reinforcements", "params": { "side": "black", "roster": "soldier", "pieceValue": 3,
+                "squares": ["a6", "b6", "e6", "f6"] } } }
+          ],
+          "ai": {
+            "id": "gate-captain", "name": "Gate captain",
+            "maxDepth": 2, "nodeBudget": 60000, "timeBudgetMs": 0,
+            "quiescenceDepth": 4, "choiceMargin": 60, "rootNoise": 30, "blunderChance": 0.05
+          }
         }
       }
     },

@@ -15,6 +15,11 @@ uniform vec2 board_size = vec2(8.0, 8.0);
 uniform bool vision_on = false;
 uniform sampler2D vision_mask : source_color, filter_linear, repeat_disable;
 uniform vec4 vision_uv = vec4(1.0, 1.0, 0.0, 0.0);
+// Goal squares (GoalTile, the town gate's archway: chess_set.gd show_tiles), as board cells (file,
+// and row counted from the dark side's edge as board_point() does), washed in goal_color.
+uniform int goal_count = 0;
+uniform vec2 goal_cells[4];
+uniform vec4 goal_color : source_color = vec4(1.0, 0.78, 0.32, 0.55);
 varying vec3 local_position;
 varying vec3 local_normal;
 
@@ -81,4 +86,18 @@ vec4 board_vision() {
     }
     vec2 uv = board_point() / board_size * vision_uv.xy + vision_uv.zw;
     return texture(vision_mask, uv);
+}
+
+// 1 on a goal square of the playing field, 0 elsewhere (and on the frame).
+float board_goal() {
+    if (goal_count <= 0 || frame) {
+        return 0.0;
+    }
+    vec2 cell = floor(board_point());
+    for (int i = 0; i < 4; i++) {
+        if (i < goal_count && all(equal(cell, goal_cells[i]))) {
+            return 1.0;
+        }
+    }
+    return 0.0;
 }

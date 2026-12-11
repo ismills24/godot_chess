@@ -18,6 +18,7 @@ pairs+=("tidal-wave board-effects res://experiments/tidal_wave/TidalWaveDemo.tsc
 pairs+=("reinforcements board-effects res://experiments/reinforcements/ReinforcementsDemo.tscn")
 pairs+=("forge-hammer-smith board-effects res://experiments/forge/ForgeHammerDemo.tscn")
 pairs+=("fog-of-war board-effects res://experiments/fog_of_war/FogOfWarDemo.tscn")
+pairs+=("town-gate other res://experiments/town_gate/TownGateDemo.tscn")
 pairs+=("armor-break abilities res://experiments/armor/ArmorBreakDemo.tscn")
 pairs+=("armor-break-knight abilities res://experiments/armor/ArmorBreakDemo.tscn")
 pairs+=("armor-break-bishop abilities res://experiments/armor/ArmorBreakDemo.tscn")

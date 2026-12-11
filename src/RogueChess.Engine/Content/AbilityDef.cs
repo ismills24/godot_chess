@@ -80,5 +80,11 @@ public abstract class GlobalDef : Behavior
 
     internal ulong HashId { get; }
 
+    /// <summary>
+    /// Whether, while this global is on the board, <paramref name="side"/> having no royal piece doesn't lose it the
+    /// game (it plays without a king, as the town gate's guards do: <see cref="BoardEffects.RoyalGoalEffect"/>).
+    /// </summary>
+    public virtual bool SparesRoyalLoss(Side side) => false;
+
     public override string ToString() => Id;
 }

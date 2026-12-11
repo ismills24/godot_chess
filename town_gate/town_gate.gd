@@ -112,8 +112,25 @@ func _before_move(from: int, _to: int, by_enemy: bool) -> void:
 		await get_tree().create_timer(GateGuard.REACH_SECONDS).timeout
 
 
+## The first game is a race: the guards have no king, yours has to reach the gate.
+func _say_turn() -> void:
+	if _playing and not _finished and _match.IsPlayerTurn() and _match.Stage() == 0 and _match.CheckedKing() < 0:
+		_say("Your move. Get your king to the gate (the gold squares).")
+	else:
+		super()
+
+
+func _before_game(_stage: int) -> void:
+	_say("Your king is through the gate! The guards fall back...")
+	await get_tree().create_timer(1.2).timeout
+
+
+func _game_started(_stage: int) -> void:
+	_say("The captain of the gate steps out with his men. Take his king. Your move.")
+
+
 func _finish_encounter(winner: String) -> void:
-	_say({"player": "You take the guard's king. He stands aside and waves you through the gate.",
+	_say({"player": "You take the captain's king. The guards stand aside and wave you into town.",
 		"enemy": "The guard takes your king. The gate stays shut to you.",
 		"timeout": "Your time is up. The night is over."}.get(winner, "A draw. The guard shrugs."))
 

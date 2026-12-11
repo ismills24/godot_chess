@@ -155,6 +155,15 @@ func _after_refresh() -> void:
 	pass
 
 
+## Presentation hooks for a battle's next game: before the board is rebuilt (may await) and after.
+func _before_game(_stage: int) -> void:
+	pass
+
+
+func _game_started(_stage: int) -> void:
+	pass
+
+
 func _scene_allows_input() -> bool:
 	return true
 
@@ -185,6 +194,7 @@ func _begin_play() -> void:
 		_leave_button.disabled = true)
 	_match.connect("Finished", _on_finished)
 	_match.connect("Refreshed", _on_refreshed)
+	_match.connect("GameStarted", _on_game_started)
 	_match.connect("Failed", func(message: String) -> void:
 		_on_refreshed()
 		_say(message))
@@ -223,6 +233,25 @@ func _on_moved(from: int, to: int, by_enemy: bool) -> void:
 	_refresh_spell()
 	_after_move()
 	_say_turn()
+
+
+## The battle's next game (the town gate's second) has begun: a fresh board with the pieces you
+## kept. The board is rebuilt without animation, then the scene's _game_started hook runs.
+func _on_game_started(stage: int) -> void:
+	await _before_game(stage)
+	if not is_inside_tree():
+		return
+	_board.resize(_match.Width, _match.Height)
+	_board.show_pieces(_match.Pieces(), false)
+	_show_tiles()
+	_last = []
+	_chosen = -1
+	_casting = false
+	_refresh_marks()
+	_refresh_spell()
+	_undo_button.disabled = _finished or not _match.CanUndo()
+	_say_turn()
+	_game_started(stage)
 
 
 func _on_finished(winner: String) -> void:

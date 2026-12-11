@@ -99,7 +99,9 @@ public abstract record RunEffect;
 public sealed record TimerChanged(long DeltaMs, string Cause) : RunEffect;
 /// <summary>One played action, for presentation. A spell names its target as both <paramref name="From"/> and
 /// <paramref name="To"/> (nothing moved; a hand reaching for "from" reaches for the target).</summary>
-public sealed record BattleStep(RogueChess.Engine.Core.GameStateSnapshot State, int From, int To, bool ByEnemy) : RunEffect;
+/// <summary>One position of a battle to show. <paramref name="NewGame"/>: not a move but the next game of a
+/// multi-game battle (<see cref="BattleParameters.Next"/>) starting on a fresh board (From and To are -1).</summary>
+public sealed record BattleStep(RogueChess.Engine.Core.GameStateSnapshot State, int From, int To, bool ByEnemy, bool NewGame = false) : RunEffect;
 public sealed class CommandRejectedException : Exception
 {
     public CommandRejectedException(string message) : base(message) { }
