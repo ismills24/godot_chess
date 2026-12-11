@@ -136,4 +136,33 @@ public class TownGateContractTests
             }),
         });
     }
+
+    [Theory]
+    [InlineData(1UL)]
+    [InlineData(42UL)]
+    public void Taking_the_last_guard_also_starts_the_second_game(ulong seed)
+    {
+        const string id = "town-gate";
+        var gate = Map().Encounters.Single(e => e.Kind == "town_gate");
+        // One guard pawn left on c3; your king (d4) is nowhere near the gate, your knight (b1) can take it.
+        var parameters = RunJson.Decode<BattleParameters>(gate.Parameters) with { Fen = "6/6/3K2/2p3/PP4/1N4 w - - 0 1" };
+        var definition = new RunDefinition { Width = 3, Height = 3, StartX = 0,
+            Encounters = new() { gate with { X = 1, Y = 1, Parameters = RunJson.Data(parameters) } } };
+        const int b1 = 1, c3 = 14;
+        EncounterContractHarness.Verify(seed, definition, new[]
+        {
+            new Step(RunCommand.Create("world.move", new WorldMove(1, 1)), Verify: state => Assert.Equal(0, Battle(state).Stage)),
+            new Step(Move(id, b1, c3), Verify: state =>
+            {
+                Assert.NotEqual(EncounterStatus.Completed, state.Encounters.Single().Status);
+                Assert.Equal(1, Battle(state).Stage);
+                var board = Board(state);
+                Assert.Equal(new[] { "king", "knight", "pawn", "pawn" },
+                    board.PiecesOnBoard(Side.White).Select(p => p.Def.Id).OrderBy(x => x).ToArray());
+                Assert.Single(board.PiecesOnBoard(Side.Black), p => p.Def.IsRoyal);
+            }),
+            // Undo can't bring the guards back.
+            new Step(Command(id, "battle.undo"), Accepted: false),
+        });
+    }
 }
