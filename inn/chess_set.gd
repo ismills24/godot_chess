@@ -54,6 +54,10 @@ const GAS_REACH := 0.45
 const UNKNOWN := "?"
 ## Goal squares (the town gate's, id "gate") are washed gold by the board shader.
 const GOAL_TILE := "gate"
+## The little stone gate with closed iron doors that stands on the frame behind goal squares on
+## the board's edge (tools/asset_harness/export_gate_arch.py), modelled in squares, its opening
+## two squares wide. Loaded only by a board that has goal squares.
+const GATE_ARCH := "res://town_gate/props/gate_arch.glb"
 
 ## The pieces' finish (wood_hd_piece.gd's `style`: wood, grain, plastic, cel, marble, metal,
 ## porcelain). Set before building.
@@ -81,6 +85,10 @@ static var _check: StandardMaterial3D
 ## This board's own finish (assets/boards/styles), over board_style, e.g. the sewer's waterlogged
 ## wood_sewer. Set before building.
 var board_finish := ""
+## The gate arch's finish, [stone, iron], from the scene it stands in so it adds no material of its
+## own (the town gate's sandstone and iron); empty keeps the model's plain colours. Set before
+## show_tiles.
+var gate_finish: Array[Material] = []
 ## The board's size in squares, and the width of one square.
 var files := 8
 var ranks := 8
@@ -113,6 +121,8 @@ var _tiles_shown := false
 var _sick_hold := {}
 ## The board's own meshes: the playing surface and the frame.
 var _board_meshes: Array[MeshInstance3D] = []
+## The gate arch behind the goal squares (GATE_ARCH), made the first time there are any.
+var _gate: Node3D
 
 
 ## Sets the board's size before build (or use resize after it). Clamped to 2..10 a side.
@@ -132,9 +142,10 @@ func resize(new_files: int, new_ranks: int) -> void:
 	for mesh in _board_meshes:
 		mesh.queue_free()
 	_board_meshes.clear()
-	for node in [_marks, _tiles, _beer, _fire, _hot, _fog]:
+	for node in [_marks, _tiles, _beer, _fire, _hot, _fog, _gate]:
 		if node:
 			node.queue_free()
+	_gate = null
 	_marks = null
 	_tiles = null
 	_beer = null
@@ -343,6 +354,72 @@ func piece_at(square_index: int) -> Node3D:
 	return null
 
 
+## The squares of the goal tiles among `tiles` (show_tiles' entries), at most 4.
+func _goal_tiles(tiles: Array) -> Array[int]:
+	var found: Array[int] = []
+	for entry: Dictionary in tiles:
+		if entry.get("id", "") == GOAL_TILE and found.size() < 4:
+			found.append(int(entry["square"]))
+	return found
+
+
+## The edge of the board all of `goal_squares` lie on, as the way out in (file, rank) steps:
+## (0, 1) the dark side's back rank, (0, -1) the light side's, (-1, 0) and (1, 0) the outer files.
+## Zero if there are none, or they don't share an edge.
+func _goal_edge(goal_squares: Array[int]) -> Vector2i:
+	if goal_squares.is_empty():
+		return Vector2i.ZERO
+	var low := Vector2i(files, ranks)
+	var high := Vector2i(-1, -1)
+	for index in goal_squares:
+		var cell := Vector2i(index % files, index / files)
+		low = low.min(cell)
+		high = high.max(cell)
+	if low.y == ranks - 1:
+		return Vector2i(0, 1)
+	if high.y == 0:
+		return Vector2i(0, -1)
+	if high.x == 0:
+		return Vector2i(-1, 0)
+	if low.x == files - 1:
+		return Vector2i(1, 0)
+	return Vector2i.ZERO
+
+
+## Stands the gate arch on the frame behind goal squares that lie along one edge of the board,
+## spanning them and facing in, so it reads as the way out (the town gate's first game); hides it
+## when there are none (its second game) or they aren't on an edge.
+func _show_gate(goal_squares: Array[int]) -> void:
+	var out := _goal_edge(goal_squares)
+	if out == Vector2i.ZERO:
+		if _gate:
+			_gate.visible = false
+		return
+	if not _gate:
+		_gate = (load(GATE_ARCH) as PackedScene).instantiate()
+		_gate.name = "GateArch"
+		add_child(_gate)
+		if gate_finish.size() == 2:
+			for mesh: MeshInstance3D in _gate.find_children("*", "MeshInstance3D", true, false):
+				for surface in mesh.mesh.get_surface_count():
+					var iron := mesh.mesh.surface_get_material(surface).resource_name.to_lower().contains("iron")
+					mesh.set_surface_override_material(surface, gate_finish[1 if iron else 0])
+	_gate.visible = true
+	var low := Vector2i(files, ranks)
+	var high := Vector2i(-1, -1)
+	for index in goal_squares:
+		low = low.min(Vector2i(index % files, index / files))
+		high = high.max(Vector2i(index % files, index / files))
+	var turn: float = {Vector2i(0, 1): 0.0, Vector2i(0, -1): PI, Vector2i(-1, 0): PI * 0.5,
+		Vector2i(1, 0): -PI * 0.5}[out]
+	var span := (high.x - low.x + 1) if out.y != 0 else (high.y - low.y + 1)
+	var middle := (square_center(low.x, low.y) + square_center(high.x, high.y)) * 0.5
+	# On the frame's top, its front face along the playing field's edge.
+	var edge := middle + Vector3(out.x, 0, -out.y) * square * 0.5
+	edge.y = 0.024
+	_gate.transform = Transform3D(Basis(Vector3.UP, turn).scaled_local(Vector3(square * span * 0.5, square, square)), edge)
+
+
 ## Fog of war: shades the squares in `dark` (game square indices, InnMatch.DarkSquares) and lifts
 ## the shade off the rest. Empty: no fog.
 func show_vision(dark: Array, animate := true) -> void:
@@ -380,6 +457,8 @@ func show_tiles(tiles: Array) -> void:
 	var fire := {}
 	var hot := {}
 	var goals := PackedVector2Array()
+	var goal_squares: Array[int] = []
+	var gate_arch := _goal_edge(_goal_tiles(tiles)) != Vector2i.ZERO
 	for entry: Dictionary in tiles:
 		if entry.get("id", "") == BEER_TILE:
 			beer[int(entry["square"])] = square_point(entry["square"])
@@ -392,9 +471,13 @@ func show_tiles(tiles: Array) -> void:
 			continue
 		var at := square_point(entry["square"])
 		if entry.get("id", "") == GOAL_TILE and goals.size() < 4:
-			# Washed gold by the board's own shader (no extra mesh or material), with its name on it.
+			# Washed gold by the board's own shader (no extra mesh or material); named by the gate
+			# arch behind them if they're on an edge (_show_gate), else by a label on each.
 			var index := int(entry["square"])
 			goals.append(Vector2(index % files, ranks - 1 - index / files))
+			goal_squares.append(index)
+			if gate_arch:
+				continue
 			var gate_label := _tag(String(entry.get("name", "")), Color(1.0, 0.92, 0.7), square * 0.2)
 			gate_label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 			gate_label.rotation.x = -PI * 0.5
@@ -418,6 +501,7 @@ func show_tiles(tiles: Array) -> void:
 		_surface_material.set_shader_parameter("goal_count", goals.size())
 		if goals.size() > 0:
 			_surface_material.set_shader_parameter("goal_cells", goals)
+	_show_gate(goal_squares)
 	_beer.sync(beer, _tiles_shown)
 	_fire.sync(fire, _tiles_shown)
 	_hot.sync(hot, _tiles_shown)

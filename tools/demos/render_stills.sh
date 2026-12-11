@@ -73,6 +73,9 @@ run --script res://assets/pieces/wood_hd/preview_fat.gd -- "$(win "$demos/assets
 # and on the board in the forge, whose enemy has two Armored pawns.
 run --script res://tools/demos/capture_scene.gd -- res://experiments/armor/ArmoredPawnPreview.tscn "$(win "$demos/assets/armored-pawn.png")" 30
 run --script res://experiments/board/capture_play.gd -- res://experiments/forge/Forge.tscn "$(win "$demos/other/armored-pawn-board.png")"
+# The town gate's board gate (tools/asset_harness/export_gate_arch.py): the stone arch with closed iron
+# doors on the frame behind the escape squares in its first game, your king one step from it.
+run res://experiments/town_gate/TownGateDemo.tscn -- --still="$(win "$demos/assets/town-gate-arch.png")"
 # The forge's red-hot anvil: your 2nd turn starts with the square under one of your pieces glowing.
 run res://experiments/forge/ForgeHammerDemo.tscn -- --still="$(win "$demos/other/forge-red-hot.png")"
 

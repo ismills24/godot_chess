@@ -70,7 +70,7 @@
   "res://town_gate/TownGate.tscn": {
     "distinct_shaders": 7,
     "draw_calls": 192,
-    "geometry_instances": 121,
+    "geometry_instances": 120,
     "lights": 2,
     "materials": 55,
     "primitives": 90479,
