@@ -58,9 +58,17 @@ const GOAL_TILE := "gate"
 ## The pieces' finish (wood_hd_piece.gd's `style`: wood, grain, plastic, cel, marble, metal,
 ## porcelain). Set before building.
 static var piece_style := "wood"
-## The board's finish, one of assets/boards/styles (the same names as the pieces' styles);
+## The board's finish, one of assets/boards/styles (the same names as the pieces' styles) or BOARD_VARIANTS;
 ## empty matches piece_style. Set before building.
 static var board_style := ""
+
+## Board finishes drawn by another style's shader with some of its uniforms set: [shader style,
+## {uniform: value}]. They add no shader to a scene (docs/PERFORMANCE.md, the distinct-shader
+## budget) and nothing to compile when a game switches to one. gilded_wood (the town gate's second
+## game): the wood board a shade darker, gold leaf tooled round its frame.
+const BOARD_VARIANTS := {
+	"gilded_wood": ["wood", {"gilt": 1.0, "wood_tone": 0.78}],
+}
 
 ## Board materials by style and size: [surface, frame].
 static var _boards := {}
@@ -625,15 +633,18 @@ func _make_materials() -> void:
 
 
 ## The playing surface's and the frame's materials for board `style`
-## (assets/boards/styles/<style>.gdshader) at one board size, made once each.
+## (assets/boards/styles/<style>.gdshader, or a BOARD_VARIANTS entry) at one board size, made once each.
 static func _board_materials(style: String, board_files: int, board_ranks: int, size: float) -> Array:
 	var key := "%s/%dx%d" % [style, board_files, board_ranks]
 	if not _boards.has(key):
-		var shader: Shader = load("res://assets/boards/styles/%s.gdshader" % style)
+		var variant: Array = BOARD_VARIANTS.get(style, [style, {}])
+		var shader: Shader = load("res://assets/boards/styles/%s.gdshader" % variant[0])
 		var pair := []
 		for is_frame in [false, true]:
 			var material := ShaderMaterial.new()
 			material.shader = shader
+			for uniform: String in variant[1]:
+				material.set_shader_parameter(uniform, variant[1][uniform])
 			material.set_shader_parameter("frame", is_frame)
 			material.set_shader_parameter("square_size", size)
 			material.set_shader_parameter("board_size", Vector2(board_files, board_ranks))

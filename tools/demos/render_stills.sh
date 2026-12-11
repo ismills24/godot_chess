@@ -57,6 +57,15 @@ done
 run --script res://experiments/board/preview_board.gd -- "$(win "$demos/assets/steel-board")" wood steel
 mv -f "$demos/assets/steel-board_seat.png" "$demos/assets/steel-board.png"
 rm -f "$demos/assets/steel-board_low.png"
+# The gilded wood board (the town gate's second game), and beside the plain wood board.
+run --script res://experiments/board/preview_board.gd -- "$(win "$demos/assets/board-gilded-wood")" wood gilded_wood
+run --script res://experiments/board/preview_board.gd -- "$(win "$demos/assets/board-plain-wood")" wood wood
+mv -f "$demos/assets/board-gilded-wood_seat.png" "$demos/assets/board-gilded-wood.png"
+python tools/demos/side_by_side.py "$demos/assets/board-plain-wood_seat.png" "$demos/assets/board-gilded-wood.png" \
+  "$demos/assets/board-gilded-wood-vs-wood.png" --crop 60,110,1540,900 --labels "Wood (game 1),Gilded wood (game 2)"
+rm -f "$demos/assets/board-gilded-wood_low.png" "$demos/assets/board-plain-wood_seat.png" "$demos/assets/board-plain-wood_low.png"
+# The town gate's second game on it, from the play seat.
+run res://experiments/town_gate/TownGateDemo.tscn -- --still2="$(win "$demos/scenes/town-gate-game2.png")"
 run --script res://assets/pieces/wood_hd/preview_wood_hd.gd -- "$(win "$demos/assets/pieces-hd-vs-splat.png")"
 # The fat build every Bouncer wears.
 run --script res://assets/pieces/wood_hd/preview_fat.gd -- "$(win "$demos/assets/pieces-bouncer-fat.png")"

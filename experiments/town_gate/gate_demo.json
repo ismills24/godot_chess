@@ -73,6 +73,7 @@
           "blunderChance": 0.05
         },
         "next": {
+          "boardStyle": "gilded_wood",
           "width": 6,
           "height": 6,
           "enemy": {

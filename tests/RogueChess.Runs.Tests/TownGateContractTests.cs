@@ -55,6 +55,17 @@ public class TownGateContractTests
             Encounters = new() { gate with { X = 1, Y = 1, Parameters = RunJson.Data(parameters) } } };
     }
 
+    /// <summary>Game 1 is on the scene's plain wood board; game 2 asks for the gilded one (presentation only), and a
+    /// battle that names no board style leaves it out of its JSON.</summary>
+    [Fact]
+    public void The_second_game_is_played_on_the_gilded_board()
+    {
+        var parameters = RunJson.Decode<BattleParameters>(Map().Encounters.Single(e => e.Kind == "town_gate").Parameters);
+        Assert.Null(parameters.Stage(0).BoardStyle);
+        Assert.Equal("gilded_wood", parameters.Stage(1).BoardStyle);
+        Assert.DoesNotContain("boardStyle", RunJson.Data(parameters.Stage(0) with { Next = null }).GetRawText(), StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void The_map_gate_is_a_king_race_against_two_knights_and_three_pawns_then_a_rook_a_knight_and_four_pawns()
     {

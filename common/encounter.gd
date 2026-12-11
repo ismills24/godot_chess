@@ -59,6 +59,9 @@ var _threat: Array = []
 var _last: Array = []
 var _cover: CanvasLayer
 var _cover_bar: ProgressBar
+## The scene's own board finish, before any game's boardStyle replaced it (_apply_board_style).
+var _scene_finish := ""
+var _scene_finish_read := false
 
 
 func _ready() -> void:
@@ -77,6 +80,7 @@ func _ready() -> void:
 	_match.set("PreviewConfig", preview_config)
 	add_child(_match)
 	_match.Begin(false)
+	_apply_board_style()
 	_board.resize(_match.Width, _match.Height)
 	_board.reveal_taken = Callable(_match, "TakenSymbol")
 	_board.show_pieces(_match.Pieces(), false)
@@ -245,6 +249,7 @@ func _on_game_started(stage: int) -> void:
 	await _before_game(stage)
 	if not is_inside_tree():
 		return
+	_apply_board_style()
 	_board.resize(_match.Width, _match.Height)
 	_board.show_pieces(_match.Pieces(), false)
 	_show_tiles()
@@ -256,6 +261,16 @@ func _on_game_started(stage: int) -> void:
 	_undo_button.disabled = _finished or not _match.CanUndo()
 	_say_turn()
 	_game_started(stage)
+
+
+## The current game's board finish (its battle parameters' boardStyle, e.g. the town gate's second
+## game on gilded wood) over the scene's own (board_finish set in _build_encounter), before a build.
+func _apply_board_style() -> void:
+	if not _scene_finish_read:
+		_scene_finish = _board.board_finish
+		_scene_finish_read = true
+	var style: String = _match.BoardStyle()
+	_board.board_finish = style if style != "" else _scene_finish
 
 
 func _on_finished(winner: String) -> void:

@@ -34,6 +34,11 @@ public sealed record BattleParameters
     /// their abilities); <c>Next.Player</c> is ignored. Left out of the JSON when absent.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BattleParameters? Next { get; init; }
+    /// <summary>Presentation only: the board's finish for this game (inn/chess_set.gd board styles, e.g. the town
+    /// gate's second game on "gilded_wood"); absent, the scene's own board. Never read by the rules. Left out of the
+    /// JSON when absent.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? BoardStyle { get; init; }
 
     /// <summary>The parameters of game <paramref name="stage"/> (0 = this one, 1 = <see cref="Next"/>...).</summary>
     public BattleParameters Stage(int stage)

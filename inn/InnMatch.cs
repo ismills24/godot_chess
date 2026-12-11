@@ -214,6 +214,9 @@ public partial class InnMatch : Node
     }
     /// <summary>Which game of a multi-game battle is on (0 = the first).</summary>
     public int Stage() => Encounter().Data.As<BattleState>("battle").Stage;
+    /// <summary>The board finish the current game asks for (<see cref="BattleParameters.BoardStyle"/>), or "" for
+    /// the scene's own.</summary>
+    public string BoardStyle() => RunJson.Decode<BattleParameters>(Encounter().Definition.Parameters).Stage(Stage()).BoardStyle ?? "";
     public bool CanUndo() => _readyForInput && !_finished && Encounter().Data.As<BattleState>("battle").UndoPositions.Count > 0;
     public bool IsMine(int square) => square >= 0 && square < _state.Area && IsPlayerTurn()
         && _state.PieceAt(square) is { Side: Side.White };
