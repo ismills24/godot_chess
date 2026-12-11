@@ -221,9 +221,13 @@ func _on_refreshed() -> void:
 
 
 func _on_moved(from: int, to: int, by_enemy: bool) -> void:
+	# Read now: what the frame did, before the match moves on while the scene animates.
+	var gas: Array = _match.GasBursts()
 	await _before_move(from, to, by_enemy)
 	if not is_inside_tree():
 		return
+	for burst: Dictionary in gas:
+		_board.gas_burst(int(burst["square"]), burst["squares"], burst["infected"], _reduced_motion)
 	_board.show_pieces(_match.Pieces())
 	_show_tiles()
 	_last = [from, to].filter(func(square: int) -> bool: return square >= 0)

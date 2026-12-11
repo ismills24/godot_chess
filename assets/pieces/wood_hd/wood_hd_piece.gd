@@ -38,6 +38,9 @@ const STYLES := "res://assets/pieces/wood_hd/styles/"
 ## and lit by its own material (power_mark.gdshaderinc), so it adds no node, material, shader or
 ## light. The same mark for every power. Only the unknown kind shows it.
 @export var empowered := false
+## Sick (carrying a disease): blotched with faintly glowing green rot (power_mark.gdshaderinc's
+## sick_fragment), in every style; never the unknown piece, which would tell.
+@export var sick := false
 ## Visual layers for the piece's meshes; set_render_layers() changes them later.
 @export_flags_3d_render var render_layers := 1
 
@@ -219,13 +222,14 @@ func _module(parent: Node3D, mesh_name: String, felt: bool) -> void:
 	var node := MeshInstance3D.new()
 	node.name = "Unknown" if mesh_name.begins_with("unknown") else mesh_name.get_slice("_", 1).capitalize()
 	node.mesh = load(MESHES + mesh_name + ".res")
-	node.material_override = _material(finish_index(), felt, "wood" if _forged() else style)
+	node.material_override = _material(finish_index(), felt, "wood" if _forged() else style,
+		sick and piece_kind != "unknown")
 	node.layers = render_layers
 	parent.add_child(node)
 
 
-static func _material(finish_id: int, felt: bool, look: String) -> ShaderMaterial:
-	var key := "%d/%s/%s" % [finish_id, felt, look]
+static func _material(finish_id: int, felt: bool, look: String, is_sick := false) -> ShaderMaterial:
+	var key := "%d/%s/%s%s" % [finish_id, felt, look, "/sick" if is_sick else ""]
 	if not _materials.has(key):
 		var material := ShaderMaterial.new()
 		if look == "wood":
@@ -238,5 +242,7 @@ static func _material(finish_id: int, felt: bool, look: String) -> ShaderMateria
 			material.next_pass = outline
 		material.set_shader_parameter("finish", finish_id)
 		material.set_shader_parameter("felt_pad", felt)
+		if is_sick:
+			material.set_shader_parameter("sickness", 1.0)
 		_materials[key] = material
 	return _materials[key]

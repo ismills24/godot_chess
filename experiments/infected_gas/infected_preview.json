@@ -1,0 +1,31 @@
+{
+  "id": "infected-gas-preview",
+  "width": 3, "height": 3, "startX": 0, "startY": 0,
+  "timerMs": 300000,
+  "inventory": { "kind": "inventory", "version": 1, "data": {} },
+  "encounters": [
+    {
+      "id": "infected-gas", "name": "Infected gas", "kind": "sewer", "x": 1, "y": 1,
+      "parameters": {
+        "width": 6, "height": 6,
+        "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
+        "enemy": {
+          "pieceValue": 8, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"],
+          "startingAbilities": ["infected"], "startingAbilityPieces": ["pawn", "knight", "bishop"],
+          "startingAbilityCount": 6, "randomStartingAbilityCarrier": true
+        },
+        "boardEffects": [
+          { "id": "fog-of-war", "name": "Fog of war",
+            "description": "The sewer is dark: you see only the squares next to your pieces.",
+            "condition": { "type": "GameStart" },
+            "effect": { "type": "FogOfWar", "params": { "visionRadius": 1 } } }
+        ],
+        "ai": {
+          "id": "guard", "name": "Guard",
+          "maxDepth": 2, "nodeBudget": 40000, "timeBudgetMs": 0,
+          "quiescenceDepth": 3, "choiceMargin": 60, "rootNoise": 20, "blunderChance": 0.05
+        }
+      }
+    }
+  ]
+}

@@ -11,7 +11,9 @@ using RogueChess.Engine.AI;
 using RogueChess.Engine.Content;
 using RogueChess.Engine.Content.BoardEffects;
 using RogueChess.Engine.Core;
+using RogueChess.Engine.Content.Abilities;
 using RogueChess.Engine.Notation;
+using RogueChess.Engine.Resolution;
 using RogueChess.Engine.Rules;
 using RogueChess.Runs;
 using Side = RogueChess.Engine.Core.Side;
@@ -41,6 +43,8 @@ public partial class InnMatch : Node
     private CancellationTokenSource? _cancel;
     private bool _readyForInput, _finished, _autoplay, _returnAfter;
     private double _sinceFrame;
+    /// <summary>The gas clouds the last played frame released (<see cref="GasBursts"/>); presentation only.</summary>
+    private Godot.Collections.Array<Godot.Collections.Dictionary> _gas = new();
     private long _decisionStart;
     // Presentation-only advice: a private snapshot and agent, never a RunSession command.
     private Task<AgentDecision>? _hintTask;
@@ -231,6 +235,7 @@ public partial class InnMatch : Node
                 badges.Add(new Godot.Collections.Dictionary { ["code"] = BoardView.BadgeCode(ability.Def.Id, ability.Def.Name),
                     ["color"] = BoardView.BadgeColor(ability.Def.Id).Lightened(0.35f), ["name"] = ability.Def.Name, ["id"] = ability.Def.Id });
             list.Add(new Godot.Collections.Dictionary { ["id"] = p.Id, ["square"] = p.Square, ["badges"] = badges,
+                ["sick"] = p.Abilities.Any(a => a.Def is DiseaseAbility),
                 ["symbol"] = (p.Side == Side.White ? char.ToUpperInvariant(p.Def.Symbol) : char.ToLowerInvariant(p.Def.Symbol)).ToString() });
         }
         return list;
@@ -258,6 +263,44 @@ public partial class InnMatch : Node
     {
         var visible = Visibility.VisibleSquares(_state, Side.White);
         return visible == null ? Array.Empty<int>() : Enumerable.Range(0, _state.Area).Where(sq => !visible[sq]).ToArray();
+    }
+    /// <summary>The gas clouds Infected pieces released in the frame just played (read it when <see cref="SignalName.Moved"/>
+    /// fires): {square (where the carrier was taken), squares (the cloud, on the board), infected (ids of pieces the
+    /// gas made sick that the player can see)}. Empty for a frame without one. The cloud itself shows even over squares
+    /// the fog hides; who it infected there doesn't.</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> GasBursts() => _gas;
+
+    /// <summary>Plays the frame's action again on a copy of the position before it, with the engine's trace on, to see
+    /// which Infected pieces were captured and whom their gas infected (a frame carries only the position after).
+    /// Presentation only: the result is checked against the frame's position and dropped if it doesn't match.</summary>
+    private Godot.Collections.Array<Godot.Collections.Dictionary> ReadGas(GameState before, GameState after)
+    {
+        var bursts = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (after.History.Count != before.History.Count + 1) return bursts;
+        var probe = before.Clone();
+        var result = Game.PlayTurn(probe, after.History[^1].Move, new ResolveOptions(Trace: true));
+        if (!result.Accepted || result.Trace == null || probe.Hash != after.Hash) return bursts;
+        var visible = Visibility.VisibleSquares(after, Side.White);
+        var infected = new Dictionary<int, Godot.Collections.Array<int>>();
+        foreach (var f in result.Trace.AllFacts)
+        {
+            if (f.Kind == FactKinds.Died && InfectedAbility.IsCapture(f.Cause)
+                && f.Piece?.Abilities.FirstOrDefault(a => a.Def is InfectedAbility)?.Def is InfectedAbility gas)
+            {
+                var squares = new Godot.Collections.Array<int>();
+                int cx = after.FileOf(f.From), cy = after.RankOf(f.From);
+                for (int dy = -gas.Radius; dy <= gas.Radius; dy++)
+                    for (int dx = -gas.Radius; dx <= gas.Radius; dx++)
+                        if (after.InBounds(cx + dx, cy + dy)) squares.Add(after.Sq(cx + dx, cy + dy));
+                infected[f.From] = new Godot.Collections.Array<int>();
+                bursts.Add(new Godot.Collections.Dictionary { ["square"] = f.From, ["squares"] = squares, ["infected"] = infected[f.From] });
+            }
+            else if (f.Kind == FactKinds.PieceChanged && f.Added && f.Cause == InfectedAbility.Cause && f.Piece is { } sick
+                     && infected.TryGetValue(f.Source.Square, out var ids)
+                     && after.GetPiece(sick.Id) is { IsOnBoard: true } now && !FogView.IsHidden(after, visible, now.Square))
+                ids.Add(sick.Id);
+        }
+        return bursts;
     }
     private static Color TileColor(string id) => id switch
     {
@@ -409,7 +452,9 @@ public partial class InnMatch : Node
             // A new game waits a little longer, so the move that won the last one can be seen.
             if (_sinceFrame < (next.NewGame ? 1.6 : 0.65) || (next.ByEnemy && Busy)) return;
             _frames.Dequeue();
+            var before = _state;
             _state = GameState.Restore(next.State, _catalog);
+            _gas = ReadGas(before, _state);
             _sinceFrame = 0;
             if (next.NewGame) EmitSignal(SignalName.GameStarted, Stage());
             else EmitSignal(SignalName.Moved, next.From, next.To, next.ByEnemy);
