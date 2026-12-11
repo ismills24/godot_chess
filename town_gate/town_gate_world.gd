@@ -61,6 +61,12 @@ var _shadow := _paint(Color("0c0a09"), 1.0)
 var _iron := _paint(Color("2a2826"), 0.5, 0.6)
 
 
+## The board's gate arch (chess_set.gd gate_finish): the gatehouse's sandstone and the
+## street's iron, so the little gate matches the real one behind and adds no material.
+func gate_finish() -> Array[Material]:
+	return [_sandstone, _iron]
+
+
 ## Where the board sits: on the round table.
 static func board_at() -> Vector3:
 	return Vector3(TABLE_AT.x, GROUND + TABLE_HEIGHT, TABLE_AT.y)
