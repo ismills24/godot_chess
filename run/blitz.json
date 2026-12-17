@@ -1,0 +1,26 @@
+{
+  "ladder": ["regular", "regular", "shop", "miniboss", "regular", "regular", "miniboss", "shop", "boss"],
+  "minibossPool": ["hanging-pawn", "gutter-game", "sewer", "chimney-corner", "forge"],
+  "boss": "town-gate",
+  "gold": { "regular": 5, "miniboss": 10 },
+  "regular": {
+    "width": 6, "height": 6,
+    "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
+    "enemy": { "pieceValue": 9, "abilityValue": 2, "minimumPawns": 3 },
+    "ai": {
+      "id": "regular", "name": "Regular enemy",
+      "maxDepth": 2, "nodeBudget": 60000, "timeBudgetMs": 0,
+      "quiescenceDepth": 4, "choiceMargin": 60, "rootNoise": 30, "blunderChance": 0.05
+    }
+  },
+  "ranks": [
+    { "id": "novice", "name": "Novice", "timerMs": 300000, "aiDepth": 2, "pieceValue": 9, "abilityValue": 2, "pieceBonus": 0, "abilityBonus": 0 },
+    { "id": "beginner", "name": "Beginner", "timerMs": 300000, "aiDepth": 2, "pieceValue": 9, "abilityValue": 2, "pieceBonus": 0, "abilityBonus": 0 },
+    { "id": "recreational", "name": "Recreational", "timerMs": 300000, "aiDepth": 2, "pieceValue": 9, "abilityValue": 2, "pieceBonus": 0, "abilityBonus": 0 },
+    { "id": "intermediate", "name": "Intermediate", "timerMs": 300000, "aiDepth": 2, "pieceValue": 9, "abilityValue": 2, "pieceBonus": 0, "abilityBonus": 0 },
+    { "id": "advanced", "name": "Advanced", "timerMs": 300000, "aiDepth": 2, "pieceValue": 9, "abilityValue": 2, "pieceBonus": 0, "abilityBonus": 0 },
+    { "id": "competitive", "name": "Competitive", "timerMs": 300000, "aiDepth": 2, "pieceValue": 9, "abilityValue": 2, "pieceBonus": 0, "abilityBonus": 0 },
+    { "id": "master", "name": "Master", "timerMs": 300000, "aiDepth": 2, "pieceValue": 9, "abilityValue": 2, "pieceBonus": 0, "abilityBonus": 0 },
+    { "id": "grand-master", "name": "Grand Master", "timerMs": 300000, "aiDepth": 2, "pieceValue": 9, "abilityValue": 2, "pieceBonus": 0, "abilityBonus": 0 }
+  ]
+}
