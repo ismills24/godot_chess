@@ -310,7 +310,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if _playing:
-			_match.Leave()
+			# In Blitz conceding ends the run, so Escape doesn't; the button says so and does.
+			if not _match.LossEndsRun():
+				_match.Leave()
 		elif get_parent().has_method("LeaveEncounter"):
 			get_parent().LeaveEncounter()
 		else:
@@ -398,7 +400,7 @@ func _build_hud() -> void:
 			_match.Undo())
 	actions.add_child(_undo_button)
 	_leave_button = Button.new()
-	_leave_button.text = "Concede and leave"
+	_leave_button.text = "Concede (ends the run)" if _match.LossEndsRun() else "Concede and leave"
 	_leave_button.pressed.connect(func() -> void: _match.Leave())
 	actions.add_child(_leave_button)
 	if get_parent().has_method("SaveNow"):

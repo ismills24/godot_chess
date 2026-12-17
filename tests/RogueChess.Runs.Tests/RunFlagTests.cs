@@ -131,4 +131,28 @@ public class RunFlagTests
         session.Execute(Win("b"));
         Assert.True(session.State.Encounters[1].Replayable);
     }
+    /// <summary>Wins, but the same command takes the last of the run clock (as a board effect could).</summary>
+    private sealed class DrainingWin : IEncounterHandler
+    {
+        public string Version => "draining-win-v1";
+        public EncounterDefinition Resolve(EncounterDefinition definition) => definition;
+        public StatePayload Generate(EncounterDefinition definition, ulong seed) => StatePayload.From("event", 0);
+        public void Enter(EncounterContext context) { }
+        public void Execute(EncounterContext context, RunCommand command)
+        {
+            context.AdjustTimer(-1_000_000, "drain");
+            context.Complete("player");
+        }
+    }
+
+    [Fact]
+    public void A_win_on_the_command_that_runs_the_clock_out_pays_no_gold()
+    {
+        var definition = Ladder() with { TimerMs = 1000, Encounters = new() { Stop("a", 1, 5) with { Kind = "drain", Parameters = RunJson.Data(new { }) } } };
+        var session = RunSession.Start(1, definition, new EncounterRegistry().Register("drain", new DrainingWin()));
+        session.Execute(Go(1));
+        Assert.True(session.Execute(RunCommand.Create("win", new { }, "a")).Accepted);
+        Assert.Equal(RunPhase.Ended, session.State.Phase);
+        Assert.Equal(0, session.State.Gold);
+    }
 }

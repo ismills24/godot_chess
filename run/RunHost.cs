@@ -490,6 +490,8 @@ public partial class RunHost : Control
     public void LeaveEncounter()
     {
         if (Session?.State.ActiveEncounterId is not { } id) { ShowWorld(); return; }
+        // In Blitz a resign ends the whole run: Escape during the walk-in doesn't do that.
+        if (Session.State.EndOnLoss) { Report("Leaving now would end the run. Concede from the board if you mean it."); return; }
         // Leaving during the intro: you never had a move to make, so the run clock isn't charged.
         var result = Session.Execute(RunCommand.Create("battle.resign", new { }, id), 0, Session.Sequence);
         NotifyCommit(RunPhase.Encounter, result);

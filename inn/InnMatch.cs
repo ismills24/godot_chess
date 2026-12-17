@@ -217,6 +217,8 @@ public partial class InnMatch : Node
     /// <summary>The board finish the current game asks for (<see cref="BattleParameters.BoardStyle"/>), or "" for
     /// the scene's own.</summary>
     public string BoardStyle() => RunJson.Decode<BattleParameters>(Encounter().Definition.Parameters).Stage(Stage()).BoardStyle ?? "";
+    /// <summary>In a run where any loss ends it (Blitz), conceding ends the whole run.</summary>
+    public bool LossEndsRun() => RunHost.Active?.Session?.State.EndOnLoss == true;
     public bool CanUndo() => _readyForInput && !_finished && Encounter().Data.As<BattleState>("battle").UndoPositions.Count > 0;
     public bool IsMine(int square) => square >= 0 && square < _state.Area && IsPlayerTurn()
         && _state.PieceAt(square) is { Side: Side.White };

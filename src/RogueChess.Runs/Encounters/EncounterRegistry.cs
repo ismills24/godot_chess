@@ -72,7 +72,8 @@ public sealed class EncounterContext
         Encounter.Status = EncounterStatus.Completed;
         Encounter.Outcome = outcome;
         State.ActiveEncounterId = null;
-        if (outcome == "player" && State.Gold is { } gold && Encounter.Definition.Gold is > 0 and var reward)
+        // No gold for a win on the move that ran the clock out: the run ends on time instead.
+        if (outcome == "player" && !State.OutOfTime && State.Gold is { } gold && Encounter.Definition.Gold is > 0 and var reward)
         {
             State.Gold = gold + reward;
             Effects.Add(new GoldChanged(reward, Encounter.Definition.Id));
