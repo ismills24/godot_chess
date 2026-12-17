@@ -36,7 +36,9 @@ public sealed class EncounterRegistry
         var registry = new EncounterRegistry()
             .Register("battle", new BattleHandler()).Register("bartender", new BattleHandler(requireInnBoard: true))
             // The street urchins' game in the gutter: a battle with a coin tossed onto the board (run/prototype.json).
-            .Register("urchins", new BattleHandler(requireInnBoard: true));
+            .Register("urchins", new BattleHandler(requireInnBoard: true))
+            // A regular enemy: a plain battle at the inn's bar, no board effects, any piece or power (Blitz mode).
+            .Register("regular", new BattleHandler(requireInnBoard: true));
         foreach (string kind in PlaceKinds) registry.Register(kind, new BattleHandler(requireInnBoard: true));
         return registry;
     }

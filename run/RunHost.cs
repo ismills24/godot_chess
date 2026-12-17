@@ -35,6 +35,7 @@ public partial class RunHost : Control
     private readonly Dictionary<string, Presentation> _presentations = new(StringComparer.Ordinal)
     {
         ["bartender"] = new("res://inn/Inn.tscn"),
+        ["regular"] = new("res://inn/Inn.tscn"),
         ["urchins"] = new("res://gutter/Gutter.tscn"),
         ["sewer"] = new("res://sewer/Sewer.tscn"),
         ["town_gate"] = new("res://town_gate/TownGate.tscn"),
@@ -44,6 +45,7 @@ public partial class RunHost : Control
     private static readonly Dictionary<string, string> MapLabels = new(StringComparer.Ordinal)
     {
         ["bartender"] = "The inn",
+        ["regular"] = "Regular",
         ["urchins"] = "The gutter",
         ["sewer"] = "The sewer", ["town_gate"] = "The town gate",
         ["rooftop"] = "The rooftop",
