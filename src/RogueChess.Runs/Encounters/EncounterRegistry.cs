@@ -64,11 +64,21 @@ public sealed class EncounterContext
         if (applied != 0) Effects.Add(new TimerChanged(applied, cause));
         return applied;
     }
+    /// <summary>The outcome of walking out of a non-battle encounter (a shop): not a loss.</summary>
+    public const string Left = "left";
     public void Complete(string outcome)
     {
         Encounter.Status = EncounterStatus.Completed;
         Encounter.Outcome = outcome;
         State.ActiveEncounterId = null;
+        if (outcome == "player" && State.Gold is { } gold && Encounter.Definition.Gold is > 0 and var reward)
+        {
+            State.Gold = gold + reward;
+            Effects.Add(new GoldChanged(reward, Encounter.Definition.Id));
+        }
+        // A ladder ends on a loss (with EndOnLoss) or once every stop is over; a shop is left, not lost.
+        if (State.EndOnLoss && outcome != "player" && outcome != Left) { State.Phase = RunPhase.Ended; return; }
+        if (State.Linear) { State.Phase = State.Encounters.All(e => e.Status == EncounterStatus.Completed) ? RunPhase.Ended : RunPhase.Overworld; return; }
         // Won encounters can be replayed, so the night only ends once every encounter is over and none was won.
         State.Phase = State.Encounters.All(e => e.Status == EncounterStatus.Completed && !e.Replayable)
             ? RunPhase.Ended : RunPhase.Overworld;

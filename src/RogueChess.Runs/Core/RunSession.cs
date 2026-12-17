@@ -38,6 +38,13 @@ public sealed class RunSession
             if (timer <= 0) throw new FormatException("The run clock must start above zero.");
             state.TimerMs = timer;
         }
+        if (definition.Gold is { } gold)
+        {
+            if (gold < 0) throw new FormatException("Starting gold can't be negative.");
+            state.Gold = gold;
+        }
+        state.Linear = definition.Linear;
+        state.EndOnLoss = definition.EndOnLoss;
         var generatedDefinition = definition with { Width = state.Width, Height = state.Height, StartX = state.X, StartY = state.Y,
             Encounters = state.Encounters.Select(e => e.Definition).ToList() };
         Validate(generatedDefinition, registry);
@@ -77,9 +84,12 @@ public sealed class RunSession
                     long dy = Math.Abs((long)move.Y - working.Y);
                     if (move.X < 0 || move.Y < 0 || move.X >= working.Width || move.Y >= working.Height
                         || Math.Max(dx, dy) != 1) return Reject("Move one square in any direction.");
+                    // A ladder only goes forward: onto the next encounter, never back or past it.
+                    if (working.Linear && (working.NextStop is not { } next || next.Definition.X != move.X || next.Definition.Y != move.Y))
+                        return Reject("Go on to the next stop.");
                     working.X = move.X; working.Y = move.Y;
                     var encounter = working.Encounters.SingleOrDefault(e => e.Definition.X == move.X && e.Definition.Y == move.Y
-                        && (e.Status == EncounterStatus.Available || e.Replayable));
+                        && (e.Status == EncounterStatus.Available || (e.Replayable && !working.Linear)));
                     if (encounter != null)
                     {
                         if (encounter.Replayable)

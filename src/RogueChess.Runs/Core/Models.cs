@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -21,6 +22,23 @@ public sealed record RunDefinition
     /// of JSON when null, so definitions (and saves) from before the run clock keep their hashes.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? TimerMs { get; init; }
+    /// <summary>The run's mode: "blitz", or null for a Board run (the district map). Presentation and
+    /// bookkeeping only; the rules read <see cref="Linear"/>, <see cref="EndOnLoss"/> and <see cref="Gold"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Mode { get; init; }
+    /// <summary>The Blitz rank id the run was built for (run/blitz.json), or null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Rank { get; init; }
+    /// <summary>A ladder: you can only step onto the next encounter not yet played, in definition order, and won
+    /// encounters are never replayed. The run ends once every encounter is over.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Linear { get; init; }
+    /// <summary>Any encounter not won (lost, drawn, timed out) ends the run.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EndOnLoss { get; init; }
+    /// <summary>Gold at the start of the run; null = this run has no gold.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Gold { get; init; }
 }
 public sealed record EncounterDefinition
 {
@@ -30,6 +48,9 @@ public sealed record EncounterDefinition
     public int X { get; init; }
     public int Y { get; init; }
     public JsonElement Parameters { get; init; } = RunJson.Data(new { });
+    /// <summary>Gold for winning it, in a run with gold (<see cref="RunDefinition.Gold"/>). Left out of JSON when null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Gold { get; init; }
 }
 public sealed class EncounterState
 {
@@ -74,6 +95,17 @@ public sealed class RunState
         return TimerMs.Value - left;
     }
     [JsonIgnore] public bool OutOfTime => TimerMs is <= 0;
+    /// <summary>Copied from <see cref="RunDefinition.Linear"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Linear { get; set; }
+    /// <summary>Copied from <see cref="RunDefinition.EndOnLoss"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EndOnLoss { get; set; }
+    /// <summary>Gold carried through the run (won in encounters, spent in shops); null = this run has no gold.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Gold { get; set; }
+    /// <summary>In a linear run, the next encounter to play: the first one, in definition order, not yet over.</summary>
+    [JsonIgnore] public EncounterState? NextStop => Encounters.FirstOrDefault(e => e.Status != EncounterStatus.Completed);
 }
 public sealed record RunCommand
 {
@@ -101,6 +133,8 @@ public sealed record TimerChanged(long DeltaMs, string Cause) : RunEffect;
 /// <paramref name="To"/> (nothing moved; a hand reaching for "from" reaches for the target).</summary>
 /// <summary>One position of a battle to show. <paramref name="NewGame"/>: not a move but the next game of a
 /// multi-game battle (<see cref="BattleParameters.Next"/>) starting on a fresh board (From and To are -1).</summary>
+/// <summary>The run's gold changed by <paramref name="Delta"/>, because of <paramref name="Cause"/> (an encounter id...).</summary>
+public sealed record GoldChanged(int Delta, string Cause) : RunEffect;
 public sealed record BattleStep(RogueChess.Engine.Core.GameStateSnapshot State, int From, int To, bool ByEnemy, bool NewGame = false) : RunEffect;
 public sealed class CommandRejectedException : Exception
 {
