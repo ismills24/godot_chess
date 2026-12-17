@@ -38,7 +38,8 @@ public sealed class EncounterRegistry
             // The street urchins' game in the gutter: a battle with a coin tossed onto the board (run/prototype.json).
             .Register("urchins", new BattleHandler(requireInnBoard: true))
             // A regular enemy: a plain battle at the inn's bar, no board effects, any piece or power (Blitz mode).
-            .Register("regular", new BattleHandler(requireInnBoard: true));
+            .Register("regular", new BattleHandler(requireInnBoard: true))
+            .Register("shop", new ShopHandler());
         foreach (string kind in PlaceKinds) registry.Register(kind, new BattleHandler(requireInnBoard: true));
         return registry;
     }
