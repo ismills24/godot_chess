@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <!-- gatehouse: crenellated wall, arched opening, iron portcullis -->
+  <path fill="#f4e7cd" fill-rule="evenodd" d="M6 58V12h8v6h6v-6h8v6h8v-6h8v6h6v-6h8v46zM20 58V36a12 12 0 0 1 24 0v22z"/>
+  <g fill="none" stroke="#f4e7cd" stroke-width="2.5">
+    <path d="M26 26v32M32 24v34M38 26v32M21 36h22M20 46h24"/>
+  </g>
+</svg>

@@ -12,6 +12,8 @@ Current choices: inventory/encounter codecs use `StatePayload` with kind/version
 
 Initial diagnostic profile (Windows, Debug, 12 player turns with a 1,000-node test AI): 13 recorded commands produced a 5,407-character trace and a 73,466-byte save; writing took 8 ms, restoring 41 ms, and replaying 282 ms. This is a small test fixture, not a production performance target. The repeatable profile test is in `tests/RogueChess.Runs.Tests/RunTests.cs`.
 
+Blitz mode, 2026-12-17: `BlitzRun.Build(seed, rank, run/blitz.json, run/prototype.json)` turns a rank into a fully resolved, linear `RunDefinition` (one row of 9 stops: regular, regular, shop, miniboss, regular, regular, miniboss, shop, gate boss), so the session, saves and replays need nothing Blitz-specific. Three opt-in definition flags, copied onto `RunState` and left out of JSON when unset: `Linear` (only the next stop can be entered, no rematches, the run ends after the last stop), `EndOnLoss` (any result but a win, or leaving a shop, ends the run) and `Gold` (starting gold; each `EncounterDefinition.Gold` is paid on a win, with a `GoldChanged` effect). Ranks set the run clock, every battle's AI depth, regular enemies' piece/power budgets, and a bonus on the minibosses' and boss's own budgets. The `regular` kind is a plain battle at the inn's bar with no board effects; `shop` is a leave-only placeholder (`ShopHandler`).
+
 ## 1. Contract
 
 A run can be reconstructed from its seed, starting inputs, compatible rules/content, and ordered state-changing player commands. The same execution path serves live play, imported-run replay, and debugging.

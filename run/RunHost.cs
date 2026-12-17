@@ -42,6 +42,8 @@ public partial class RunHost : Control
         ["rooftop"] = new("res://experiments/chimney_corner/ChimneyCorner.tscn"),
         ["forge"] = new("res://experiments/forge/Forge.tscn"),
     };
+    // Kinds whose view is built in code rather than loaded (see _Ready).
+    private void RegisterCodeViews() => _presentations["shop"] = new(null, BuildShopPage);
     private static readonly Dictionary<string, string> MapLabels = new(StringComparer.Ordinal)
     {
         ["bartender"] = "The inn",
@@ -50,7 +52,21 @@ public partial class RunHost : Control
         ["sewer"] = "The sewer", ["town_gate"] = "The town gate",
         ["rooftop"] = "The rooftop",
         ["forge"] = "The forge",
+        ["shop"] = "The shop",
     };
+    /// <summary>A small icon per encounter kind for the maps: what you'll meet there at a glance.</summary>
+    private static readonly Dictionary<string, string> KindIcons = new(StringComparer.Ordinal)
+    {
+        ["bartender"] = "res://run/icons/inn.svg", ["urchins"] = "res://run/icons/gutter.svg",
+        ["sewer"] = "res://run/icons/sewer.svg", ["rooftop"] = "res://run/icons/rooftop.svg",
+        ["forge"] = "res://run/icons/forge.svg", ["town_gate"] = "res://run/icons/town_gate.svg",
+        ["regular"] = "res://run/icons/regular.svg", ["shop"] = "res://run/icons/shop.svg",
+    };
+    private static Texture2D? KindIcon(string kind)
+        => KindIcons.TryGetValue(kind, out var path) && ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+    private const string BlitzConfigPath = "res://run/blitz.json";
+    private BlitzConfig? _blitz;
+    private BlitzConfig Blitz => _blitz ??= RunJson.Read<BlitzConfig>(FileAccess.GetFileAsString(BlitzConfigPath));
     // Keep the PackedScene alive across visits; Godot's resource cache uses weak references.
     // Only resources load on a worker. Instantiation and scene-tree work stay on the main thread.
     private readonly Dictionary<string, PackedScene> _loadedScenes = new(StringComparer.Ordinal);
@@ -60,6 +76,7 @@ public partial class RunHost : Control
     {
         Active = this;
         MouseFilter = MouseFilterEnum.Ignore;
+        RegisterCodeViews();
         _store = new FileRunStore(ProjectSettings.GlobalizePath(StoragePath));
         _persistence = new RunPersistence(_store);
         var preferences = new ConfigFile();
@@ -76,7 +93,12 @@ public partial class RunHost : Control
         _error.AddThemeConstantOverride("outline_size", 6);
         warnings.AddChild(_error);
         string? seedArg = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--run-seed=", StringComparison.Ordinal));
-        if (seedArg != null && ulong.TryParse(seedArg.Split('=')[1], out var seed)) NewRun(seed);
+        // --run-blitz=<rank id> starts a Blitz run at that rank (with --run-seed, or a fixed seed of 1).
+        string? blitzArg = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--run-blitz=", StringComparison.Ordinal));
+        ulong seed = 0;
+        bool seeded = seedArg != null && ulong.TryParse(seedArg.Split('=')[1], out seed);
+        if (blitzArg != null) NewRun(seeded ? seed : 1, blitzArg.Split('=')[1]);
+        else if (seeded) NewRun(seed);
         else ShowLobby();
     }
     public override void _ExitTree()
@@ -117,6 +139,12 @@ public partial class RunHost : Control
     }
     private VBoxContainer Page(string title, string subtitle)
     {
+        var (background, box) = BuildPage(title, subtitle);
+        SetView(background);
+        return box;
+    }
+    private static (Control Background, VBoxContainer Box) BuildPage(string title, string subtitle)
+    {
         var background = new ColorRect { Color = new Color("#142126"), MouseFilter = MouseFilterEnum.Ignore };
         background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var margin = new MarginContainer();
@@ -131,8 +159,7 @@ public partial class RunHost : Control
         heading.AddThemeColorOverride("font_color", new Color("#ebd5aa"));
         box.AddChild(heading);
         box.AddChild(new Label { Text = subtitle, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        SetView(background);
-        return box;
+        return (background, box);
     }
     private static Button Button(Container parent, string text, Action action)
     {
@@ -147,6 +174,16 @@ public partial class RunHost : Control
         var page = Page("A night in the district", "Start a seeded run, or return to the one you left behind.");
         var row = new HBoxContainer();
         page.AddChild(row);
+        // Board: the district map, go where you like. Blitz: a ranked ladder of fights against the clock.
+        var mode = new OptionButton { Name = "Mode", CustomMinimumSize = new Vector2(150, 42) };
+        mode.AddItem("Board");
+        mode.AddItem("Blitz");
+        row.AddChild(mode);
+        var rank = new OptionButton { Name = "Rank", CustomMinimumSize = new Vector2(190, 42), Visible = false };
+        try { foreach (var r in Blitz.Ranks) rank.AddItem(r.Name); }
+        catch (Exception e) { Report("Could not read the Blitz ranks: " + e.Message); }
+        row.AddChild(rank);
+        mode.ItemSelected += index => rank.Visible = index == 1;
         var seed = new LineEdit { PlaceholderText = "Seed (leave blank for a new one)", CustomMinimumSize = new Vector2(370, 42) };
         row.AddChild(seed);
         Button(row, "New run", () =>
@@ -155,18 +192,32 @@ public partial class RunHost : Control
             if (string.IsNullOrWhiteSpace(seed.Text)) chosen = BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8));
             else if (!ulong.TryParse(seed.Text, NumberStyles.None, CultureInfo.InvariantCulture, out chosen))
             { Report("Enter a whole-number seed from 0 to 18446744073709551615."); return; }
-            NewRun(chosen);
+            if (mode.Selected == 1)
+            {
+                if (rank.Selected < 0) { Report("No Blitz ranks to choose from."); return; }
+                NewRun(chosen, Blitz.Ranks[rank.Selected].Id);
+            }
+            else NewRun(chosen);
         });
         if (Session != null) Button(page, "Return to current run", ShowCurrent);
         if (System.IO.File.Exists(_store.Path)) Button(page, "Continue saved run", ContinueRun);
         Button(page, "Import trace for replay", ImportTrace);
         Button(page, "Main menu", () => GetTree().ChangeSceneToFile("res://menu/MainMenu.tscn"));
     }
-    public void NewRun(ulong seed)
+    /// <summary>Shows an existing session (demo and test captures).</summary>
+    public void Open(RunSession session)
+    {
+        Session = session;
+        _decisionStart = 0;
+        ShowCurrent();
+    }
+    /// <summary>Starts a run: a Board run (the district map), or with <paramref name="blitzRank"/> a Blitz ladder at that rank.</summary>
+    public void NewRun(ulong seed, string? blitzRank = null)
     {
         try
         {
             var definition = RunJson.Read<RunDefinition>(FileAccess.GetFileAsString("res://run/prototype.json"));
+            if (blitzRank != null) definition = BlitzRun.Build(seed, blitzRank, Blitz, definition);
             Session = RunSession.Start(seed, definition);
             _decisionStart = 0;
             _persistence.Flush(Session);
@@ -246,6 +297,7 @@ public partial class RunHost : Control
         if (Session == null) { ShowLobby(); return; }
         var state = Session.State;
         if (state.Phase == RunPhase.Encounter) { ShowCurrent(); return; }
+        if (state.Linear) { ShowLadder(state); return; }
         // Prepare only reachable encounters, not the whole map. Simulation is untouched.
         foreach (var next in state.Encounters.Where(e => (e.Status != EncounterStatus.Completed || e.Replayable) &&
                      Math.Max(Math.Abs(state.X - e.Definition.X), Math.Abs(state.Y - e.Definition.Y)) == 1))
@@ -274,6 +326,7 @@ public partial class RunHost : Control
                 var square = Button(grid, (player ? "YOU" : name) + $"\n{(char)('a' + x)}{y + 1}", () => MoveWorld(targetX, targetY));
                 square.Name = $"Square_{x}_{y}";
                 square.CustomMinimumSize = new Vector2(98, 98);
+                if (encounter != null && !player && KindIcon(encounter.Definition.Kind) is { } icon) Iconize(square, icon);
                 square.Disabled = state.Phase == RunPhase.Ended || Math.Max(Math.Abs(state.X - x), Math.Abs(state.Y - y)) != 1;
                 square.TooltipText = encounter?.Definition.Name ?? "An empty square";
                 var fill = new StyleBoxFlat { BgColor = player ? new Color("#9f814b") :
@@ -300,6 +353,113 @@ public partial class RunHost : Control
         Button(details, "Run tools", ShowTools);
         Button(details, "New run...", ShowLobby);
         if (_decisionStart == 0) _decisionStart = Stopwatch.GetTimestamp();
+    }
+    private static void Iconize(Button square, Texture2D icon)
+    {
+        square.Icon = icon;
+        square.ExpandIcon = true;
+        square.IconAlignment = HorizontalAlignment.Center;
+        square.VerticalIconAlignment = VerticalAlignment.Top;
+        square.AddThemeConstantOverride("icon_max_width", 44);
+    }
+    /// <summary>What a ladder stop is called on the map: its kind's label, "Miniboss"/"Boss" for the places.</summary>
+    private static string StopLabel(EncounterState stop)
+    {
+        string id = stop.Definition.Id;
+        string place = MapLabels.GetValueOrDefault(stop.Definition.Kind, stop.Definition.Name);
+        return id.StartsWith("miniboss", StringComparison.Ordinal) ? $"Miniboss\n{place}"
+            : id.StartsWith("boss", StringComparison.Ordinal) ? $"Boss\n{place}" : place;
+    }
+    /// <summary>A Blitz run: the whole ladder in one row, you on the left, only the next stop open.</summary>
+    private void ShowLadder(RunState state)
+    {
+        var header = Session!.Trace.Header.Definition;
+        string rankName = Blitz.Ranks.FirstOrDefault(r => r.Id == header.Rank)?.Name ?? header.Rank ?? "?";
+        var next = state.NextStop;
+        bool won = state.Phase == RunPhase.Ended && state.Encounters.All(e => e.Outcome is "player" or EncounterContext.Left);
+        string subtitle = state.OutOfTime ? "Your time is up. The run is over."
+            : won ? "You beat the gate. The run is won."
+            : state.Phase == RunPhase.Ended ? "You lost. The run is over."
+            : $"Blitz · {rankName}. Step forward to the next stop.";
+        if (next != null && state.Phase != RunPhase.Ended && _presentations.TryGetValue(next.Definition.Kind, out var nextView)
+            && nextView.ScenePath is { } path) RequestScene(path);
+        var page = Page("The road to the gate", subtitle);
+        var row = new HBoxContainer { Name = "Ladder" };
+        row.AddThemeConstantOverride("separation", 4);
+        page.AddChild(row);
+        for (int x = 0; x < state.Width; x++)
+        {
+            int targetX = x;
+            var stop = state.Encounters.SingleOrDefault(e => e.Definition.X == x && e.Definition.Y == 0);
+            bool player = state.X == x;
+            bool isNext = stop != null && stop == next && state.Phase != RunPhase.Ended;
+            string status = stop == null ? "Start" : stop.Status != EncounterStatus.Completed ? ""
+                : stop.Outcome == "player" ? "Won" : stop.Outcome == EncounterContext.Left ? "Passed" : "Lost";
+            string text = (stop == null ? "" : StopLabel(stop)) + (status == "" ? "" : $"\n{status}") + (player ? "\nYOU" : "");
+            var square = Button(row, text, () => MoveWorld(targetX, 0));
+            square.Name = $"Stop_{x}";
+            square.CustomMinimumSize = new Vector2(132, 150);
+            square.Disabled = !isNext;
+            square.TooltipText = stop?.Definition.Name ?? "Where you start";
+            if (stop != null && KindIcon(stop.Definition.Kind) is { } icon) Iconize(square, icon);
+            var fill = new StyleBoxFlat { BgColor = isNext ? new Color("#9f814b") : player ? new Color("#6f5c38")
+                : stop?.Status == EncounterStatus.Completed ? new Color("#1d2b2f") : (x % 2 == 0 ? new Color("#425558") : new Color("#283a40")) };
+            fill.SetCornerRadiusAll(4);
+            foreach (string style in new[] { "normal", "disabled", "hover", "pressed" }) square.AddThemeStyleboxOverride(style, fill);
+            square.AddThemeColorOverride("font_color", new Color("#f4e7cd"));
+            square.AddThemeColorOverride("font_disabled_color", stop?.Status == EncounterStatus.Completed ? new Color("#7d8b8a") : new Color("#d6dcd6"));
+            if (stop?.Status == EncounterStatus.Completed) square.Modulate = new Color(1, 1, 1, 0.75f);
+        }
+        var details = new HBoxContainer();
+        details.AddThemeConstantOverride("separation", 48);
+        page.AddChild(details);
+        var stats = new VBoxContainer();
+        stats.AddThemeConstantOverride("separation", 10);
+        details.AddChild(stats);
+        void Stat(string text, int size = 26)
+        {
+            var label = new Label { Text = text };
+            label.AddThemeFontSizeOverride("font_size", size);
+            stats.AddChild(label);
+        }
+        Stat($"Rank  {rankName}");
+        Stat($"Gold  {state.Gold ?? 0}");
+        if (state.TimerMs is { } timeLeft) Stat($"Time left  {RunClockText(timeLeft)}");
+        Stat($"Seed {Session.Trace.Header.Seed}", 16);
+        var ladder = new VBoxContainer();
+        details.AddChild(ladder);
+        for (int i = 0; i < state.Encounters.Count; i++)
+        {
+            var stop = state.Encounters[i];
+            string reward = stop.Definition.Gold is > 0 and var g ? $"  (+{g} gold)" : "";
+            var line = new Label { Text = $"{i + 1}. {StopLabel(stop).Replace("\n", ": ")}{reward}" };
+            if (stop.Status == EncounterStatus.Completed) line.Modulate = new Color(1, 1, 1, 0.5f);
+            if (stop == next && state.Phase != RunPhase.Ended) line.AddThemeColorOverride("font_color", new Color("#e8c37a"));
+            ladder.AddChild(line);
+        }
+        var buttons = new VBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 10);
+        details.AddChild(buttons);
+        Button(buttons, "Save and return to menu", () => { if (SaveNow()) GetTree().ChangeSceneToFile("res://menu/MainMenu.tscn"); });
+        Button(buttons, "Run tools", ShowTools);
+        Button(buttons, "New run...", ShowLobby);
+        if (_decisionStart == 0) _decisionStart = Stopwatch.GetTimestamp();
+    }
+    /// <summary>The shop stop. Nothing for sale yet: you can only walk on.</summary>
+    private Node BuildShopPage()
+    {
+        var (background, box) = BuildPage("The shop", "The shop is closed for now. Pieces, powers and other wares will be sold here soon.");
+        if (Session?.State is { } state) box.AddChild(new Label { Text = $"Gold  {state.Gold ?? 0}" });
+        Button(box, "Continue", () =>
+        {
+            if (Session?.State.ActiveEncounterId is not { } id) { ShowWorld(); return; }
+            // Not a board: the run clock doesn't run in the shop.
+            var result = Session.Execute(RunCommand.Create(ShopHandler.LeaveCommand, new { }, id), 0, Session.Sequence);
+            if (!result.Accepted) { Report(result.Reason ?? "Could not leave the shop."); return; }
+            NotifyCommit(RunPhase.Encounter, result);
+            ShowWorld();
+        });
+        return background;
     }
     private void MoveWorld(int x, int y)
     {

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <!-- anvil: horn, face, waist and foot, with sparks -->
+  <g fill="#f4e7cd">
+    <path d="M4 26c8 0 14 1 18 3V24h34v8c-4 1-8 3-10 6H24c-4-4-10-8-20-12z"/>
+    <path d="M27 38h16l2 10H25z"/>
+    <path d="M18 50h34a2 2 0 0 1 2 2v4H16v-4a2 2 0 0 1 2-2z"/>
+  </g>
+  <g stroke="#f4e7cd" stroke-width="2.5" stroke-linecap="round">
+    <path d="M40 18l4-8M47 19l7-6M33 18l-2-7"/>
+  </g>
+</svg>

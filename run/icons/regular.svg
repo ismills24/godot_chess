@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <!-- generic enemy: crossed swords behind a pawn -->
+  <g stroke="#f4e7cd" stroke-width="4" stroke-linecap="round">
+    <path d="M10 8l40 40M54 8L14 48"/>
+    <path d="M44 50l8-8M20 50l-8-8" stroke-width="5"/>
+  </g>
+  <g fill="#f4e7cd" stroke="#142126" stroke-width="2.5">
+    <circle cx="32" cy="23" r="8"/>
+    <path d="M25 34h14l-3 4 6 14H22l6-14z"/>
+    <rect x="19" y="51" width="26" height="7" rx="2"/>
+  </g>
+</svg>

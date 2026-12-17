@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <!-- rat in profile: body, head with snout, ear, legs and a long curling tail -->
+  <g fill="#f4e7cd">
+    <ellipse cx="30" cy="38" rx="16" ry="11"/>
+    <path d="M42 30c5-2 10 0 14 6 1 2 0 3-2 3l-9 2z"/>
+    <circle cx="42" cy="28" r="5"/>
+    <rect x="22" y="46" width="4" height="7" rx="2"/>
+    <rect x="34" y="46" width="4" height="7" rx="2"/>
+  </g>
+  <path d="M15 40C6 42 4 50 10 53s12-1 8-6" fill="none" stroke="#f4e7cd" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="48" cy="33" r="1.6" fill="#142126"/>
+  <circle cx="56.5" cy="37" r="1.4" fill="#142126" opacity="0.7"/>
+</svg>

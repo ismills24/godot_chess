@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <!-- a tossed coin, on edge-ish, with a crown stamp and motion arcs -->
+  <circle cx="34" cy="34" r="20" fill="#f4e7cd"/>
+  <circle cx="34" cy="34" r="15" fill="none" stroke="#142126" stroke-width="2.5" opacity="0.55"/>
+  <path d="M25 40l2-12 5 6 2-8 2 8 5-6 2 12z" fill="#142126" opacity="0.6"/>
+  <path d="M8 18a26 26 0 0 1 10-10M5 28a30 30 0 0 1 4-8" fill="none" stroke="#f4e7cd" stroke-width="3" stroke-linecap="round"/>
+</svg>

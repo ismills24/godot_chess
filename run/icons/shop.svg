@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <!-- coin purse tied at the neck, a coin beside it -->
+  <g fill="#f4e7cd">
+    <path d="M24 10h16l-4 8h-8z"/>
+    <path d="M27 20h10c12 4 18 14 18 24 0 9-8 14-23 14S9 53 9 44c0-10 6-20 18-24z"/>
+    <circle cx="54" cy="16" r="6"/>
+  </g>
+  <rect x="24" y="17" width="16" height="4" rx="2" fill="#142126" opacity="0.6"/>
+  <circle cx="32" cy="42" r="7" fill="none" stroke="#142126" stroke-width="2.5" opacity="0.6"/>
+</svg>
