@@ -18,7 +18,7 @@
         "player": { "pieceValue": 10, "minimumPawns": 4, "requiredPieces": ["knight", "bishop"] },
         "enemy": {
           "pieceValue": 8, "minimumPawns": 3, "pieces": ["pawn", "knight", "bishop"],
-          "startingAbilities": ["bouncer"], "startingAbilityPieces": ["knight", "bishop"]
+          "startingAbilities": ["bouncer"], "startingAbilityPieces": ["bishop"]
         },
         "ai": {
           "id": "bartender", "name": "Bartender",

@@ -90,7 +90,7 @@ public class BattleBoardEffectTests
     }
 
     [Fact]
-    public void The_bartenders_army_has_three_pawns_no_queens_or_rooks_and_one_bouncer_on_a_knight_or_bishop()
+    public void The_bartenders_army_has_three_pawns_no_queens_or_rooks_and_one_bouncer_on_a_bishop()
     {
         string dir = System.AppContext.BaseDirectory;
         while (!System.IO.File.Exists(System.IO.Path.Combine(dir, "run", "prototype.json"))) dir = System.IO.Path.GetDirectoryName(dir)!;
@@ -105,7 +105,27 @@ public class BattleBoardEffectTests
             var powered = army.Where(p => p.Abilities.Count > 0).ToList();
             var bouncer = Assert.Single(powered);
             Assert.Equal("bouncer", Assert.Single(bouncer.Abilities).Id);
-            Assert.True(bouncer.Def == StandardPieces.Knight || bouncer.Def == StandardPieces.Bishop);
+            Assert.Equal(StandardPieces.Bishop, bouncer.Def);
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(5)]
+    public void The_bartenders_rematch_bouncers_are_all_on_bishops(int round)
+    {
+        string dir = System.AppContext.BaseDirectory;
+        while (!System.IO.File.Exists(System.IO.Path.Combine(dir, "run", "prototype.json"))) dir = System.IO.Path.GetDirectoryName(dir)!;
+        var definition = RunJson.Read<RunDefinition>(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "run", "prototype.json")));
+        var inn = definition.Encounters.Single(e => e.Id == "hanging-pawn");
+        var enemy = RunJson.Decode<BattleParameters>(new BattleHandler().Rematch(inn, round).Parameters).Enemy;
+        for (ulong seed = 0; seed < 100; seed++)
+        {
+            var army = RogueChess.Engine.Encounters.EncounterGenerator.GenerateArmy(enemy, Catalog, seed);
+            var carriers = army.Where(p => p.Abilities.Any(a => a.Id == "bouncer")).ToList();
+            Assert.NotEmpty(carriers);
+            Assert.All(carriers, c => Assert.Equal(StandardPieces.Bishop, c.Def));
         }
     }
 
