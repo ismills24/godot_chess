@@ -5,7 +5,25 @@
   "startX": 2,
   "startY": 0,
   "timerMs": 300000,
-  "inventory": { "kind": "inventory", "version": 1, "data": {} },
+  "inventory": {
+    "kind": "inventory", "version": 1,
+    "data": {
+      "pieces": [
+        { "piece": "rook", "abilities": [], "col": 0, "row": 0 },
+        { "piece": "knight", "abilities": [], "col": 1, "row": 0 },
+        { "piece": "king", "abilities": [], "col": 2, "row": 0 },
+        { "piece": "queen", "abilities": [], "col": 3, "row": 0 },
+        { "piece": "bishop", "abilities": [], "col": 4, "row": 0 },
+        { "piece": "pawn", "abilities": [], "col": 0, "row": 1 },
+        { "piece": "pawn", "abilities": [], "col": 1, "row": 1 },
+        { "piece": "pawn", "abilities": [], "col": 2, "row": 1 },
+        { "piece": "pawn", "abilities": [], "col": 3, "row": 1 },
+        { "piece": "pawn", "abilities": [], "col": 4, "row": 1 }
+      ],
+      "relics": [null, null, null],
+      "consumables": [null, null]
+    }
+  },
   "encounters": [
     {
       "id": "hanging-pawn",

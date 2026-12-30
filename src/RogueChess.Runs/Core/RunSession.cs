@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
+using RogueChess.Engine.Content;
 
 namespace RogueChess.Runs;
 
@@ -42,6 +43,13 @@ public sealed class RunSession
         {
             if (gold < 0) throw new FormatException("Starting gold can't be negative.");
             state.Gold = gold;
+        }
+        if (state.Inventory.Kind == RunInventory.Kind)
+        {
+            // The case: an empty payload becomes the default army; anything written must be valid.
+            var inventory = RunInventory.Read(state.Inventory);
+            inventory.Validate(ContentLibrary.CreateCatalog());
+            state.Inventory = inventory.ToPayload();
         }
         state.Linear = definition.Linear;
         state.EndOnLoss = definition.EndOnLoss;

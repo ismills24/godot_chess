@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using RogueChess.Engine.Content;
+using RogueChess.Engine.Encounters;
+
+namespace RogueChess.Runs;
+
+/// <summary>One piece in the case: its piece id, the ability ids it carries (with their variables, if any) and its slot.
+/// <c>Col</c> is 0-4 left to right; <c>Row</c> 0 is the back rank and 1 the rank in front of it.</summary>
+public sealed record InventoryPiece(string Piece, IReadOnlyList<string> Abilities, int Col, int Row)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, int[]>? Vars { get; init; }
+
+    public bool Equals(InventoryPiece? other) => other != null && Piece == other.Piece && Col == other.Col && Row == other.Row
+        && Abilities.SequenceEqual(other.Abilities) && VarsEqual(Vars, other.Vars);
+    public override int GetHashCode() => HashCode.Combine(Piece, Col, Row, Abilities.Count);
+
+    private static bool VarsEqual(IReadOnlyDictionary<string, int[]>? a, IReadOnlyDictionary<string, int[]>? b)
+    {
+        if (a == null || b == null) return a == b;
+        return a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var o) && kv.Value.SequenceEqual(o));
+    }
+}
+
+/// <summary>The player's persistent army (a 5x2 case) plus relic and consumable slots, stored in
+/// <see cref="RunState.Inventory"/> as a payload of kind "inventory".</summary>
+public sealed record RunInventory
+{
+    public const string Kind = "inventory";
+    public const int Columns = 5, Rows = 2, RelicSlots = 3, ConsumableSlots = 2;
+
+    public IReadOnlyList<InventoryPiece> Pieces { get; init; } = Array.Empty<InventoryPiece>();
+    public IReadOnlyList<string?> Relics { get; init; } = new string?[RelicSlots];
+    public IReadOnlyList<string?> Consumables { get; init; } = new string?[ConsumableSlots];
+
+    /// <summary>Row 1 is pawns; row 0 is rook, knight, king, queen, bishop (king centred).</summary>
+    public static RunInventory Default()
+    {
+        string[] back = { "rook", "knight", "king", "queen", "bishop" };
+        var pieces = new List<InventoryPiece>();
+        for (int c = 0; c < Columns; c++) pieces.Add(new InventoryPiece(back[c], Array.Empty<string>(), c, 0));
+        for (int c = 0; c < Columns; c++) pieces.Add(new InventoryPiece("pawn", Array.Empty<string>(), c, 1));
+        return new RunInventory { Pieces = pieces };
+    }
+
+    /// <summary>An empty <c>data</c> object means "no inventory written": the default army.</summary>
+    public static RunInventory Read(StatePayload payload)
+    {
+        if (payload.Kind != Kind || payload.Version != 1) throw new FormatException($"Unsupported {payload.Kind} state version {payload.Version}.");
+        if (payload.Data.ValueKind == JsonValueKind.Object && !payload.Data.EnumerateObject().Any()) return Default();
+        return RunJson.Decode<RunInventory>(payload.Data);
+    }
+
+    public StatePayload ToPayload() => StatePayload.From(Kind, this);
+
+    public void Validate(Catalog catalog)
+    {
+        if (Pieces == null || Relics == null || Consumables == null) throw new FormatException("The inventory is missing pieces, relics or consumables.");
+        if (Pieces.Count > Columns * Rows) throw new FormatException($"The inventory holds {Pieces.Count} pieces; the case has {Columns * Rows} slots.");
+        if (Relics.Count != RelicSlots) throw new FormatException($"The inventory needs exactly {RelicSlots} relic slots, not {Relics.Count}.");
+        if (Consumables.Count != ConsumableSlots) throw new FormatException($"The inventory needs exactly {ConsumableSlots} consumable slots, not {Consumables.Count}.");
+        var slots = new HashSet<(int, int)>();
+        int kings = 0;
+        foreach (var p in Pieces)
+        {
+            if (p == null || p.Abilities == null) throw new FormatException("An inventory piece is missing its fields.");
+            if (p.Col < 0 || p.Col >= Columns || p.Row < 0 || p.Row >= Rows)
+                throw new FormatException($"Inventory slot ({p.Col},{p.Row}) is outside the {Columns}x{Rows} case.");
+            if (!slots.Add((p.Col, p.Row))) throw new FormatException($"Two inventory pieces share slot ({p.Col},{p.Row}).");
+            var def = catalog.FindPiece(p.Piece) ?? throw new FormatException($"Unknown inventory piece '{p.Piece}'.");
+            if (def.IsRoyal) kings++;
+            foreach (var a in p.Abilities)
+                if (catalog.FindAbility(a) == null) throw new FormatException($"Unknown inventory ability '{a}' on {p.Piece}.");
+            if (p.Vars != null)
+                foreach (var key in p.Vars.Keys)
+                    if (!p.Abilities.Contains(key)) throw new FormatException($"Inventory ability variables for '{key}', which {p.Piece} doesn't carry.");
+        }
+        if (kings != 1) throw new FormatException($"The inventory needs exactly one king, not {kings}.");
+        foreach (var r in Relics)
+            if (r != null && catalog.FindRelic(r) == null) throw new FormatException($"Unknown inventory relic '{r}'.");
+        foreach (var c in Consumables)
+            if (c != null && catalog.FindConsumable(c) == null) throw new FormatException($"Unknown inventory consumable '{c}'.");
+    }
+
+    /// <summary>The pieces as engine army pieces, each with its slot. Validates first; ordered by row, then column.</summary>
+    public IReadOnlyList<(ArmyPiece Piece, int Col, int Row)> ToArmy(Catalog catalog)
+    {
+        Validate(catalog);
+        return Pieces.OrderBy(p => p.Row).ThenBy(p => p.Col).Select(p =>
+        {
+            var abilities = p.Abilities.Select(a => catalog.FindAbility(a)!).ToList();
+            Dictionary<AbilityDef, int[]>? vars = p.Vars?.ToDictionary(kv => catalog.FindAbility(kv.Key)!, kv => kv.Value.ToArray());
+            return (new ArmyPiece(catalog.FindPiece(p.Piece)!, abilities, vars), p.Col, p.Row);
+        }).ToList();
+    }
+
+    public bool Equals(RunInventory? other) => other != null && Pieces.SequenceEqual(other.Pieces)
+        && Relics.SequenceEqual(other.Relics) && Consumables.SequenceEqual(other.Consumables);
+    public override int GetHashCode() => HashCode.Combine(Pieces.Count, Relics.Count, Consumables.Count);
+}
