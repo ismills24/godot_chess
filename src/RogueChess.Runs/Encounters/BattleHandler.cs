@@ -21,8 +21,9 @@ public sealed record BattleParameters
     public int Width { get; init; } = 6;
     public int Height { get; init; } = 6;
     /// <summary>Kept so older definitions still read; never used. The player's army is the run's inventory, placed
-    /// when the battle is first entered.</summary>
-    public ArmySpec Player { get; init; } = new() { PieceValue = 10 };
+    /// when the battle is first entered. Not written out, so it no longer reaches resolved encounters or hashes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ArmySpec? Player { get; init; }
     public ArmySpec Enemy { get; init; } = new() { PieceValue = 8 };
     public AgentProfile Ai { get; init; } = AgentProfile.Casual with { TimeBudgetMs = 0 };
     public bool AllowUndo { get; init; } = true;

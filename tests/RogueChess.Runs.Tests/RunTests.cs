@@ -67,7 +67,7 @@ public class RunTests
         Assert.Equal(2, Battle(session).Position.History.Length);
         Assert.Equal(Hash(session), Hash(RunSession.Replay(session.Trace)));
         // Shared reference for the Windows/Linux CI matrix. A semantics change requires deliberate versioning.
-        Assert.Equal("599D986AF4D6B62740B57B7D4CE8510FD144349518797C310C0A7CD82B454B47", Hash(session));
+        Assert.Equal("5491A24199B769616541DBB00E86A1365BDD4253CFD669092365CCCD9E280B92", Hash(session));
     }
     [Fact] public void Illegal_stale_and_wrong_context_commands_do_not_change_state_or_history()
     {
@@ -335,6 +335,18 @@ public class RunTests
         var trace = session.Trace with { Header = session.Trace.Header with { ContentVersion = "engine-content-v1" } };
         Assert.Throws<FormatException>(() => RunSession.Replay(trace));
         Assert.Throws<FormatException>(() => RunSession.Restore(session.CaptureSave() with { Trace = trace }));
+    }
+    [Fact] public void Pre_inventory_v3_traces_are_refused_with_the_version_error()
+    {
+        var session = Start();
+        var trace = session.Trace with { Header = session.Trace.Header with { ContentVersion = "engine-content-v3" } };
+        Assert.Throws<FormatException>(() => RunSession.Replay(trace));
+    }
+    [Fact] public void Old_battle_parameters_with_a_player_army_still_read_but_are_not_written()
+    {
+        var p = RunJson.Decode<BattleParameters>(RunJson.Data(new { fen = "x", player = new { pieceValue = 10 } }));
+        Assert.NotNull(p.Player);
+        Assert.DoesNotContain("player", RunJson.Data(new BattleParameters()).GetRawText());
     }
     private sealed class StatefulAbility : AbilityDef
     {

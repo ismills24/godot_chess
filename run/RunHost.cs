@@ -479,6 +479,10 @@ public partial class RunHost : Control
         if (Session == null) return;
         var arrangement = new ArrangeInventory(slots.Select(s => s.AsGodotDictionary())
             .Select(s => new Slot(s["col"].AsInt32(), s["row"].AsInt32())).ToList());
+        // Nothing moved: the engine would reject a no-op command, so just go back to the map.
+        if (Session.State.Phase == RunPhase.Overworld
+            && RunInventory.Read(Session.State.Inventory).Pieces.Select(p => new Slot(p.Col, p.Row)).SequenceEqual(arrangement.Slots))
+        { ShowWorld(); return; }
         // Between games: the run clock isn't running.
         var result = Session.Execute(RunCommand.Create("inventory.arrange", arrangement), 0, Session.Sequence);
         if (!result.Accepted) { Report(result.Reason ?? "Could not rearrange the case."); return; }
