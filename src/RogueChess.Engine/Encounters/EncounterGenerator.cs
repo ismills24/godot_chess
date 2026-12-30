@@ -17,6 +17,9 @@ public sealed record ArmyPiece(PieceDef Def, IReadOnlyList<AbilityDef> Abilities
     public override string ToString() => Abilities.Count == 0 ? Def.Name : $"{Def.Name} [{string.Join(", ", Abilities.Select(a => a.Name))}]";
 }
 
+/// <summary>An army piece with its slot in the 5-wide, 2-deep formation (row 0 is the back rank).</summary>
+public sealed record SlotPiece(ArmyPiece Piece, int Col, int Row);
+
 /// <summary>
 /// Value-budgeted armies and battle boards, ported from the prototype's roguelike mode
 /// (rogue-manager/util/roster.ts and encounter/boardGeneration.ts), made deterministic: the same seed always
@@ -148,6 +151,21 @@ public static class EncounterGenerator
         s.SetSideToMove(Side.White);
         s.ClearHistory();
         return s;
+    }
+
+    /// <summary>
+    /// Place White's pieces in their formation slots: row r is rank r, column c is file (Width-5)/2 + c, so the
+    /// 5-wide formation is centred. Grants abilities like the random placement does.
+    /// </summary>
+    public static void PlaceFormation(GameState state, IReadOnlyList<SlotPiece> pieces)
+    {
+        if (state.Width < 5) throw new InvalidOperationException("The board is narrower than the inventory.");
+        int left = (state.Width - 5) / 2;
+        foreach (var (piece, col, row) in pieces)
+        {
+            var p = state.Place(piece.Def, Side.White, state.Sq(left + col, row));
+            foreach (var a in piece.Abilities) state.GrantAbility(p, a, piece.Vars?.GetValueOrDefault(a) ?? System.Array.Empty<int>());
+        }
     }
 
     /// <summary>The whole encounter: the player's army, the enemy's army and the board, all from one seed.</summary>

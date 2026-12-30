@@ -26,6 +26,54 @@ public class EncounterTests
         return EncounterSet.Parse(File.ReadAllText(Path.Combine(dir, "encounters", "prototype.json")));
     }
 
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(8)]
+    public void Formation_is_centred(int width)
+    {
+        var s = new GameState(width, 6, RuleSet.Rogue);
+        var king = new ArmyPiece(Catalog.Pieces.First(p => p.IsRoyal), System.Array.Empty<AbilityDef>());
+        var pawn = new ArmyPiece(Catalog.Pieces.First(p => p.IsPawn), System.Array.Empty<AbilityDef>());
+        EncounterGenerator.PlaceFormation(s, new[] { new SlotPiece(king, 2, 0), new SlotPiece(pawn, 0, 1) });
+        int left = (width - 5) / 2;
+        Assert.True(s.PieceAt(left + 2, 0)!.Def.IsRoyal);
+        Assert.Equal(Side.White, s.PieceAt(left + 2, 0)!.Side);
+        Assert.True(s.PieceAt(left, 1)!.Def.IsPawn);
+    }
+
+    [Fact]
+    public void Formation_keeps_abilities()
+    {
+        var s = new GameState(6, 6, RuleSet.Rogue);
+        var ability = Catalog.FindAbility("exploding")!;
+        var pawn = new ArmyPiece(Catalog.Pieces.First(p => p.IsPawn), new[] { ability });
+        EncounterGenerator.PlaceFormation(s, new[] { new SlotPiece(pawn, 1, 1) });
+        Assert.True(s.PieceAt(1, 1)!.HasAbility(ability));
+    }
+
+    [Fact]
+    public void Formation_rejects_narrow_board()
+    {
+        var s = new GameState(4, 6, RuleSet.Rogue);
+        var pawn = new ArmyPiece(Catalog.Pieces.First(p => p.IsPawn), System.Array.Empty<AbilityDef>());
+        Assert.Throws<InvalidOperationException>(() => EncounterGenerator.PlaceFormation(s, new[] { new SlotPiece(pawn, 0, 1) }));
+    }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void BuildBattle_with_empty_white_never_uses_ranks_0_and_1(int height)
+    {
+        var enemy = EncounterGenerator.GenerateArmy(new ArmySpec { PieceValue = 20 }, Catalog, 1);
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var s = EncounterGenerator.BuildBattle(System.Array.Empty<ArmyPiece>(), enemy, 6, height, seed);
+            for (int x = 0; x < 6; x++)
+                for (int y = 0; y < 2; y++) Assert.Null(s.PieceAt(x, y));
+        }
+    }
+
     [Fact]
     public void Prototype_set_loads_and_names_only_unported_abilities_as_unknown()
     {

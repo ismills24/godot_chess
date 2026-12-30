@@ -91,14 +91,14 @@ public sealed record RunInventory
     }
 
     /// <summary>The pieces as engine army pieces, each with its slot. Validates first; ordered by row, then column.</summary>
-    public IReadOnlyList<(ArmyPiece Piece, int Col, int Row)> ToArmy(Catalog catalog)
+    public IReadOnlyList<SlotPiece> ToArmy(Catalog catalog)
     {
         Validate(catalog);
         return Pieces.OrderBy(p => p.Row).ThenBy(p => p.Col).Select(p =>
         {
             var abilities = p.Abilities.Select(a => catalog.FindAbility(a)!).ToList();
             Dictionary<AbilityDef, int[]>? vars = p.Vars?.ToDictionary(kv => catalog.FindAbility(kv.Key)!, kv => kv.Value.ToArray());
-            return (new ArmyPiece(catalog.FindPiece(p.Piece)!, abilities, vars), p.Col, p.Row);
+            return new SlotPiece(new ArmyPiece(catalog.FindPiece(p.Piece)!, abilities, vars), p.Col, p.Row);
         }).ToList();
     }
 
