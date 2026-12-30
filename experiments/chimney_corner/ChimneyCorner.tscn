@@ -122,6 +122,7 @@ shader_parameter/mist_color = Color(0.19, 0.22, 0.25, 1)
 script = ExtResource("2")
 preview_kind = "rooftop"
 encounter_title = "CHIMNEY CORNER"
+case_offset = Vector3(0.71, 0, 0)
 skip_intro = true
 
 [node name="WorldEnvironment" parent="Stage"]

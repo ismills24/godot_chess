@@ -170,6 +170,11 @@ func _build_encounter() -> void:
 	_add_board_light()
 
 
+## He brings the board over to the counter; the case is already there, by the player.
+func _case_home() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, -PI * 0.5), InnWorld.BAR_BOARD_AT)
+
+
 func _start_encounter() -> void:
 	var intro := not (_reduced_motion or skip_intro)
 	if intro:

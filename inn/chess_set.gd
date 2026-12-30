@@ -275,6 +275,7 @@ func show_pieces(pieces: Array, animate := true) -> void:
 		if not holder:
 			holder = _piece(self, to, symbol, fat, armored, powered, sick)
 			_live[id] = holder
+		holder.set_meta("id", id)
 		holder.set_meta("square", int(entry["square"]))
 		holder.set_meta("entry", entry)
 		_set_badges(holder, entry.get("badges", []))
@@ -636,6 +637,17 @@ func _set_badges(holder: Node3D, badges: Array) -> void:
 			square * 0.3)
 		label.position = Vector3(0, square * (PIECE_HEIGHTS[kind] + 0.2), 0)
 		holder.add_child(label)
+
+
+## The piece with game id `id` (InnMatch.Pieces), on the board or set aside after it was taken;
+## null if the set never showed it.
+func piece_holder(id: int) -> Node3D:
+	if _live.has(id):
+		return _live[id]
+	for child in get_children():
+		if child is Node3D and child.has_meta("symbol") and child.get_meta("id", -1) == id:
+			return child
+	return null
 
 
 ## A short label drawn over everything, `height` tall.

@@ -244,6 +244,30 @@ public partial class InnMatch : Node
         }
         return list;
     }
+    /// <summary>The run's case (<see cref="RunInventory"/>), one entry per occupied slot: {piece_id, symbol, col, row, square}.
+    /// <c>square</c> is where the formation puts the piece (file (Width-5)/2 + col, rank row) and <c>piece_id</c> the
+    /// white piece standing there in this battle's starting position, or -1 when the board didn't come from the case
+    /// (a FEN battle, a later game of the battle, a board narrower than the case). <c>symbol</c> is the light FEN letter.</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> InventorySlots()
+    {
+        var list = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        var encounter = Encounter();
+        var battle = encounter.Data.As<BattleState>("battle");
+        bool fromCase = battle.Started && battle.Stage == 0 && _state.Width >= RunInventory.Columns
+            && RunJson.Decode<BattleParameters>(encounter.Definition.Parameters).Fen == null;
+        // The placed position is the earliest undo point; with none, no move has been played yet.
+        var start = fromCase ? (battle.UndoPositions.Count > 0 ? battle.UndoPositions[0] : battle.Position) : null;
+        int left = (_state.Width - RunInventory.Columns) / 2;
+        foreach (var piece in RunInventory.Read(_session.State.Inventory).Pieces.OrderBy(p => p.Row).ThenBy(p => p.Col))
+        {
+            int square = start == null ? -1 : piece.Row * _state.Width + left + piece.Col;
+            int id = start?.Pieces.FirstOrDefault(p => p.Side == Side.White && p.Square == square)?.Id ?? -1;
+            char symbol = _catalog.FindPiece(piece.Piece)?.Symbol ?? 'P';
+            list.Add(new Godot.Collections.Dictionary { ["piece_id"] = id, ["symbol"] = char.ToUpperInvariant(symbol).ToString(),
+                ["col"] = piece.Col, ["row"] = piece.Row, ["square"] = square });
+        }
+        return list;
+    }
     /// <summary>The board's special squares (walls, fire, tombs...): {square, id, name, color}. chess_set.gd's
     /// show_tiles draws Slippery ones ("slippery") as beer puddles.</summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> Tiles()

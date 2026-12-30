@@ -1,0 +1,255 @@
+extends Node3D
+## The player's piece case (assets/props/piece_case/piece_case.glb) beside the board in an encounter:
+## the run's army waits in its slots, lifts out onto its squares as the fight starts and flies back
+## as it ends, when the lid shuts.
+## This node sits square with the board (same basis and scale, `place`), so the pieces it holds
+## stand as the board's do; the case model under it lies along the board's left edge, its front
+## (slot row 0) toward the board and its lid opening away from it; an `offset` that takes it past the
+## board's centre to the right-hand side turns it round to face the board from there.
+## Slots are InnMatch.InventorySlots() entries: {piece_id, symbol, col, row, square}. The pieces in
+## the case are built by the chess set (its active piece style), at the size a 6x6 board stands
+## them, which is what the case's slots are cut for; case and pieces then stand at `size` of that,
+## so the open case fits beside the board in the play view.
+## Static between the lift and the pack: no processing, nothing animating.
+## Its material compiles to a shader the scene already has where it can (docs/PERFORMANCE.md,
+## section 2): the model's own (colour, roughness and metal maps), else colour plus a flat normal
+## map, else colour alone; the wood and felt only need the colour map.
+
+const CASE := preload("res://assets/props/piece_case/piece_case.glb")
+const ChessSet := preload("res://inn/chess_set.gd")
+## The lid's open angle about its hinge (local X); 0 is shut. Just past upright (the model opens
+## to -105): it leans out less, so the case fits closer to the edge of the play view.
+const LID_OPEN := -95.0
+const LID_SECONDS := 0.3
+const FLIGHT_SECONDS := 0.45
+## Between one piece taking off and the next (ten pieces: 0.45 s in all).
+const STAGGER := 0.05
+## How high a piece arcs over its flight, in the board's units.
+const ARC := 0.1
+## The case's depth (front to hinge) at full size, and the gap left between it and the board's frame.
+const DEPTH := 0.2
+const GAP := 0.015
+## Its default spot is this far toward the player from level with the board's centre, clear of
+## the opponent's side and the HUD's top-left corner.
+const FORWARD := 0.03
+
+## The case (and the pieces in it) at this fraction of the size it's modelled at.
+var size := 0.6
+## Moves the case this far (board units, board axes) from its default spot by the board's left edge.
+var offset := Vector3.ZERO
+## No flights or lid swings: everything jumps to where it ends.
+var reduced_motion := false
+var _set: Node3D
+var _model: Node3D
+var _lid: Node3D
+## The pieces standing in the case, by slot ("col,row" -> holder built by the chess set).
+var _held := {}
+
+
+## Builds the case beside `chess_set` with every slot's piece in it and the lid open. The board's
+## own copies of those pieces are hidden until they land (lift_out).
+func setup(chess_set: Node3D, slots: Array) -> void:
+	_set = chess_set
+	if not _model:
+		_model = CASE.instantiate() as Node3D
+		add_child(_model)
+		_lid = _model.get_node("Lid") as Node3D
+		_share_shader()
+	# Along the board's left edge, turned so its front (+Z) faces the board; or its right edge.
+	var edge: float = ChessSet.FOOTPRINT * 0.5 + 0.025 + GAP + DEPTH * size * 0.5
+	var at := Vector3(-edge, 0, FORWARD) + offset
+	_model.transform = Transform3D(Basis(Vector3.UP, PI * 0.5 * (1.0 if at.x < 0.0 else -1.0)).scaled(Vector3.ONE * size), at)
+	for holder: Node3D in _held.values():
+		holder.queue_free()
+	_held.clear()
+	for slot: Dictionary in slots:
+		var holder := _piece(slot, _slot_point(slot))
+		holder.scale = Vector3.ONE * _case_scale()
+		_held[_key(slot)] = holder
+		var on_board := _board_piece(slot)
+		if on_board:
+			on_board.visible = false
+	open(false)
+
+
+## Swaps the model's material for one whose generated shader the scene already uses, if any.
+func _share_shader() -> void:
+	var meshes: Array[MeshInstance3D] = []
+	for found in _model.find_children("*", "MeshInstance3D", true, false):
+		meshes.append(found)
+	var own := meshes[0].get_active_material(0) as StandardMaterial3D
+	var present := {}
+	for found in get_viewport().find_children("*", "MeshInstance3D", true, false):
+		var mesh := found as MeshInstance3D
+		if mesh.mesh == null or _model.is_ancestor_of(mesh):
+			continue
+		for surface in mesh.mesh.get_surface_count():
+			var material := mesh.get_active_material(surface) as BaseMaterial3D
+			if material:
+				present[_variant(material)] = true
+	if present.has(_variant(own)):
+		return
+	var shared := StandardMaterial3D.new()
+	shared.albedo_texture = own.albedo_texture
+	shared.roughness = 0.8
+	var flat := _with_flat_normal(shared)
+	if present.has(_variant(flat)):
+		shared = flat
+	for mesh in meshes:
+		mesh.set_surface_override_material(0, shared)
+
+
+## What picks a standard material's generated shader: its modes and which maps and features it uses.
+static func _variant(material: BaseMaterial3D) -> String:
+	var key := "%d:%d:%d:%d:%d:" % [material.transparency, material.shading_mode, material.cull_mode,
+		material.billboard_mode, int(material.vertex_color_use_as_albedo)]
+	for texture in [BaseMaterial3D.TEXTURE_ALBEDO, BaseMaterial3D.TEXTURE_NORMAL, BaseMaterial3D.TEXTURE_ROUGHNESS,
+			BaseMaterial3D.TEXTURE_METALLIC, BaseMaterial3D.TEXTURE_EMISSION, BaseMaterial3D.TEXTURE_AMBIENT_OCCLUSION]:
+		key += "1" if material.get_texture(texture) else "0"
+	for feature in [BaseMaterial3D.FEATURE_EMISSION, BaseMaterial3D.FEATURE_NORMAL_MAPPING,
+			BaseMaterial3D.FEATURE_AMBIENT_OCCLUSION, BaseMaterial3D.FEATURE_DETAIL]:
+		key += "1" if material.get_feature(feature) else "0"
+	return key
+
+
+## `material` with a flat normal map (shades exactly as without one).
+static func _with_flat_normal(material: StandardMaterial3D) -> StandardMaterial3D:
+	var flat := material.duplicate() as StandardMaterial3D
+	var image := Image.create_empty(4, 4, false, Image.FORMAT_RGB8)
+	image.fill(Color(0.5, 0.5, 1.0))
+	flat.normal_enabled = true
+	flat.normal_texture = ImageTexture.create_from_image(image)
+	return flat
+
+
+## Stands the case by a board at `home` (the board's global transform when it's in play).
+func place(home: Transform3D) -> void:
+	global_transform = home
+
+
+func open(animate := true) -> void:
+	await _swing(LID_OPEN, animate)
+
+
+func close(animate := true) -> void:
+	await _swing(0.0, animate)
+
+
+## Each slot's piece flies from the case to where its board piece stands (its square; beside the
+## board if a resumed battle has it taken already), one after another, and the board piece shows as
+## it lands. A slot whose piece the board doesn't have keeps it.
+func lift_out(slots: Array) -> void:
+	if _lid.rotation_degrees.x > LID_OPEN + 1.0:
+		await open(not reduced_motion)
+	var last: Tween
+	var delay := 0.0
+	for slot: Dictionary in slots:
+		var holder: Node3D = _held.get(_key(slot))
+		var on_board := _board_piece(slot)
+		if not holder or not on_board or not on_board.is_inside_tree():
+			continue
+		_held.erase(_key(slot))
+		on_board.visible = false
+		var land := to_local(on_board.global_position)
+		var done := func() -> void:
+			on_board.visible = true
+			holder.queue_free()
+		if reduced_motion:
+			done.call()
+			continue
+		last = _fly(holder, land, 1.0, delay)
+		last.finished.connect(done)
+		delay += STAGGER
+	if last:
+		await last.finished
+
+
+## Every slot's piece flies back into its slot, from its square or from beside the board if it was
+## taken (from just above the slot if the board can't say where it is), then the lid shuts. The
+## pieces stand taller than the shut case, so they settle down into it as the lid comes over.
+func pack_in(slots: Array) -> void:
+	var last: Tween
+	var delay := 0.0
+	for slot: Dictionary in slots:
+		if _held.has(_key(slot)):
+			continue
+		var on_board := _board_piece(slot)
+		var from := _slot_point(slot) + Vector3(0, ARC * 1.5, 0)
+		var start_scale := _case_scale()
+		if on_board and on_board.is_inside_tree():
+			from = to_local(on_board.global_position)
+			on_board.visible = false
+			start_scale = 1.0
+		var holder := _piece(slot, from)
+		holder.scale = Vector3.ONE * start_scale
+		_held[_key(slot)] = holder
+		if reduced_motion:
+			holder.position = _slot_point(slot)
+			holder.scale = Vector3.ONE * _case_scale()
+			continue
+		last = _fly(holder, _slot_point(slot), _case_scale(), delay)
+		delay += STAGGER
+	if last:
+		await last.finished
+	_settle(not reduced_motion)
+	await close(not reduced_motion)
+
+
+## The pieces in the case sink below the felt over the lid's swing, and are hidden there.
+func _settle(animate: bool) -> void:
+	# The tallest piece (the king) on a 6x6 board, at the case's size.
+	var depth := ChessSet.FOOTPRINT / 6.0 * size * 1.4
+	for holder: Node3D in _held.values():
+		if not animate:
+			holder.visible = false
+			continue
+		var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tween.tween_property(holder, "position:y", holder.position.y - depth, LID_SECONDS)
+		tween.tween_callback(holder.hide)
+
+
+func _fly(holder: Node3D, to: Vector3, to_scale: float, delay: float) -> Tween:
+	var from := holder.position
+	var from_scale := holder.scale.x
+	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_interval(delay)
+	tween.tween_method(func(t: float) -> void:
+		holder.position = from.lerp(to, t) + Vector3(0, ARC * sin(t * PI), 0)
+		holder.scale = Vector3.ONE * lerpf(from_scale, to_scale, t),
+		0.0, 1.0, FLIGHT_SECONDS)
+	return tween
+
+
+func _swing(angle: float, animate: bool) -> void:
+	if not animate:
+		_lid.rotation_degrees.x = angle
+		return
+	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(_lid, "rotation_degrees:x", angle, LID_SECONDS)
+	await tween.finished
+
+
+## A piece for `slot` at `at` (this node's space), built as the board builds its own.
+func _piece(slot: Dictionary, at: Vector3) -> Node3D:
+	return _set._piece(self, at, slot["symbol"])
+
+
+## The board's piece that came out of `slot`, on the board or taken, or null.
+func _board_piece(slot: Dictionary) -> Node3D:
+	var id: int = slot.get("piece_id", -1)
+	return _set.piece_holder(id) if id >= 0 else null
+
+
+## Where a slot's piece stands (on the felt), in this node's space.
+func _slot_point(slot: Dictionary) -> Vector3:
+	var marker := _model.get_node("Slot_%d_%d" % [slot["col"], slot["row"]]) as Node3D
+	return _model.transform * marker.position
+
+
+## The pieces' scale in the case against on the board: the case is cut for a 6x6 board's pieces.
+func _case_scale() -> float:
+	return size * (ChessSet.FOOTPRINT / 6.0) / _set.square
+
+
+static func _key(slot: Dictionary) -> String:
+	return "%d,%d" % [slot["col"], slot["row"]]

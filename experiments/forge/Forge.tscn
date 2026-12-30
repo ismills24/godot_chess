@@ -54,6 +54,7 @@ material = SubResource("Stone")
 script = ExtResource("2")
 preview_kind = "forge"
 encounter_title = "THE FORGE"
+case_offset = Vector3(0.008, 0, 0.09)
 skip_intro = false
 
 [node name="WorldEnvironment" parent="Stage"]

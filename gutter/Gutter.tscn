@@ -47,6 +47,8 @@ script = ExtResource("1_gutter")
 preview_kind = "urchins"
 autoplay_arg = "--gutter-autoplay"
 encounter_title = "THE GUTTER"
+case_offset = Vector3(0.005, 0, -0.1)
+case_size = 0.55
 
 [node name="Stage" parent="."]
 positional_shadow_atlas_quad_0 = 1

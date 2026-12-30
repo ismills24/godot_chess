@@ -9,6 +9,7 @@ const RunClock := preload("res://common/run_clock.gd")
 const SpellSlot := preload("res://common/spell_slot.gd")
 const SpellCharge := preload("res://common/spell_charge.gd")
 const ShaderWarmup := preload("res://common/shader_warmup.gd")
+const PieceCase := preload("res://common/piece_case.gd")
 const MENU_SCENE := "res://menu/MainMenu.tscn"
 const AudioSettings := preload("res://common/audio_settings.gd")
 const FPS_CAP := 60
@@ -25,6 +26,11 @@ const SOUND_ENABLED := false
 @export var hint_color := Color("c8c4b0")
 @export var outline_color := Color("0a0c0e")
 @export var status_half_width := 560.0
+## Where the piece case stands, from its default spot along the board's left edge (board units and
+## axes). Set it on a scene whose camera doesn't take that spot in.
+@export var case_offset := Vector3.ZERO
+## The case's size against the one it's modelled at (common/piece_case.gd), for a scene with less room.
+@export var case_size := 0.6
 @export var cover_color := Color("080a0c")
 @export var cover_title_color := Color("c9d2c8")
 @export var cover_track_color := Color("1c2226")
@@ -43,6 +49,8 @@ var _match: Node
 var _inspect: BoardInspect
 var _board: Node3D
 var _playing := false
+## The army is lifting out of the case, on its way to play (_begin_play).
+var _lifting := false
 var _finished := false
 var _hud: CanvasLayer
 var _status: Label
@@ -62,6 +70,8 @@ var _cover_bar: ProgressBar
 ## The scene's own board finish, before any game's boardStyle replaced it (_apply_board_style).
 var _scene_finish := ""
 var _scene_finish_read := false
+## The run's piece case beside the board (common/piece_case.gd).
+var _case: PieceCase
 
 
 func _ready() -> void:
@@ -91,6 +101,8 @@ func _ready() -> void:
 	_inspect.reduced_motion = _reduced_motion
 	# All scenery under Stage is included automatically; the actual board subtree is excluded.
 	_inspect.setup(_board, [_stage], _camera, _match, _can_inspect)
+	# After the inspect view gathers the scenery it dims: the pieces in the case come and go.
+	_build_case()
 	get_viewport().size_changed.connect(_frame_stage)
 	_frame_stage()
 	_start_encounter()
@@ -116,6 +128,12 @@ func _build_encounter() -> void:
 
 func _board_ready() -> void:
 	pass
+
+
+## The board's global transform in play, where the piece case stands beside it. A scene whose
+## intro brings the board in from elsewhere (the inn's bartender) gives its spot on the table.
+func _case_home() -> Transform3D:
+	return _board.global_transform
 
 
 ## A custom intro calls _begin_play exactly once when it has placed the board and camera.
@@ -186,7 +204,13 @@ func _finish_encounter(winner: String) -> void:
 
 
 func _begin_play() -> void:
-	if _playing or prewarm:
+	if _playing or _lifting or prewarm:
+		return
+	# The army lifts out of the case onto its squares first; play begins once it's down.
+	_lifting = true
+	await _lift_case()
+	_lifting = false
+	if not is_inside_tree():
 		return
 	if autoplay_arg != "" and autoplay_arg in OS.get_cmdline_user_args():
 		_match.Begin(true)
@@ -280,6 +304,26 @@ func _on_finished(winner: String) -> void:
 	_undo_button.disabled = true
 	_refresh_spell()
 	_finish_encounter(winner)
+	_case.pack_in(_match.InventorySlots())
+
+
+## The case is built open, the army in it, beside the board where play will have it.
+func _build_case() -> void:
+	_case = PieceCase.new()
+	_case.name = "PieceCase"
+	_case.offset = case_offset
+	_case.size = case_size
+	_case.reduced_motion = _reduced_motion
+	$Stage/World.add_child(_case)
+	_case.place(_case_home())
+	_case.setup(_board, _match.InventorySlots())
+
+
+## Play is about to begin: the army lifts out of the case onto its squares (_begin_play waits).
+func _lift_case() -> void:
+	_case.place(_case_home())
+	_case.reduced_motion = _reduced_motion
+	await _case.lift_out(_match.InventorySlots())
 
 
 func _can_inspect() -> bool:
