@@ -280,12 +280,18 @@ public partial class InnMatch : Node
         return list;
     }
     /// <summary>The run's relic slots, always 3: {} when empty, else {id, name, description}.</summary>
-    public Godot.Collections.Array<Godot.Collections.Dictionary> Relics() => Cards(RunInventory.Read(_session.State.Inventory).Relics,
-        id => _catalog.FindRelic(id)?.Invoke(Side.White) is { } r ? (r.Name, r.Description) : null);
+    public Godot.Collections.Array<Godot.Collections.Dictionary> Relics() => RelicCards(_catalog, RunInventory.Read(_session.State.Inventory));
 
     /// <summary>The run's consumable slots, always 2: {} when empty, else {id, name, description}.</summary>
-    public Godot.Collections.Array<Godot.Collections.Dictionary> Consumables() => Cards(RunInventory.Read(_session.State.Inventory).Consumables,
-        id => _catalog.FindConsumable(id) is { } c ? (c.Name, c.Description) : null);
+    public Godot.Collections.Array<Godot.Collections.Dictionary> Consumables() => ConsumableCards(_catalog, RunInventory.Read(_session.State.Inventory));
+
+    /// <summary>common/item_cards.gd's entries for <paramref name="inventory"/>'s relic slots (also the inventory screen's).</summary>
+    public static Godot.Collections.Array<Godot.Collections.Dictionary> RelicCards(Catalog catalog, RunInventory inventory) => Cards(inventory.Relics,
+        id => catalog.FindRelic(id)?.Invoke(Side.White) is { } r ? (r.Name, r.Description) : null);
+
+    /// <summary>common/item_cards.gd's entries for <paramref name="inventory"/>'s consumable slots.</summary>
+    public static Godot.Collections.Array<Godot.Collections.Dictionary> ConsumableCards(Catalog catalog, RunInventory inventory) => Cards(inventory.Consumables,
+        id => catalog.FindConsumable(id) is { } c ? (c.Name, c.Description) : null);
 
     private static Godot.Collections.Array<Godot.Collections.Dictionary> Cards(IReadOnlyList<string?> slots, Func<string, (string Name, string Description)?> find)
     {

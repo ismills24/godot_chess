@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using GodotChess.Inn;
 using GodotChess.Sandbox;
 using RogueChess.Engine.Content;
 using RogueChess.Engine.Core;
@@ -65,6 +66,8 @@ public partial class RunHost : Control
     private static Texture2D? KindIcon(string kind)
         => KindIcons.TryGetValue(kind, out var path) && ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
     private const string BlitzConfigPath = "res://run/blitz.json";
+    private const string InventoryScreenPath = "res://run/InventoryScreen.tscn";
+    private Catalog? _catalog;
     private BlitzConfig? _blitz;
     private BlitzConfig Blitz => _blitz ??= RunJson.Read<BlitzConfig>(FileAccess.GetFileAsString(BlitzConfigPath));
     // Keep the PackedScene alive across visits; Godot's resource cache uses weak references.
@@ -349,6 +352,7 @@ public partial class RunHost : Control
         details.AddChild(new Label { Text = $"Seed {Session.Trace.Header.Seed}", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         foreach (var encounter in state.Encounters)
             details.AddChild(new Label { Text = $"{encounter.Definition.Name}\n{(char)('a' + encounter.Definition.X)}{encounter.Definition.Y + 1} · {encounter.Status}" });
+        Button(details, "Inventory", ShowInventory).Disabled = state.Phase != RunPhase.Overworld;
         Button(details, "Save and return to menu", () => { if (SaveNow()) GetTree().ChangeSceneToFile("res://menu/MainMenu.tscn"); });
         Button(details, "Run tools", ShowTools);
         Button(details, "New run...", ShowLobby);
@@ -440,10 +444,46 @@ public partial class RunHost : Control
         var buttons = new VBoxContainer();
         buttons.AddThemeConstantOverride("separation", 10);
         details.AddChild(buttons);
+        Button(buttons, "Inventory", ShowInventory).Disabled = state.Phase != RunPhase.Overworld;
         Button(buttons, "Save and return to menu", () => { if (SaveNow()) GetTree().ChangeSceneToFile("res://menu/MainMenu.tscn"); });
         Button(buttons, "Run tools", ShowTools);
         Button(buttons, "New run...", ShowLobby);
         if (_decisionStart == 0) _decisionStart = Stopwatch.GetTimestamp();
+    }
+    /// <summary>The case between games (run/InventoryScreen.tscn): drag pieces between slots, then Confirm
+    /// submits <c>inventory.arrange</c> and returns to the map; Cancel just returns.</summary>
+    public void ShowInventory()
+    {
+        if (Session?.State is not { Phase: RunPhase.Overworld } state) { ShowWorld(); return; }
+        var inventory = RunInventory.Read(state.Inventory);
+        var catalog = _catalog ??= ContentLibrary.CreateCatalog();
+        var pieces = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        foreach (var piece in inventory.Pieces)
+        {
+            var def = catalog.FindPiece(piece.Piece);
+            pieces.Add(new Godot.Collections.Dictionary
+            {
+                ["symbol"] = char.ToUpperInvariant(def?.Symbol ?? 'P').ToString(), ["name"] = def?.Name ?? piece.Piece,
+                ["abilities"] = string.Join(", ", piece.Abilities.Select(a => catalog.FindAbility(a)?.Name ?? a)),
+                ["col"] = piece.Col, ["row"] = piece.Row,
+            });
+        }
+        var screen = GD.Load<PackedScene>(InventoryScreenPath).Instantiate<Control>();
+        SetView(screen);
+        screen.Connect("confirmed", Callable.From<Godot.Collections.Array>(SubmitArrangement));
+        screen.Connect("cancelled", Callable.From(ShowWorld));
+        screen.Call("show_inventory", pieces, InnMatch.RelicCards(catalog, inventory), InnMatch.ConsumableCards(catalog, inventory));
+    }
+    private void SubmitArrangement(Godot.Collections.Array slots)
+    {
+        if (Session == null) return;
+        var arrangement = new ArrangeInventory(slots.Select(s => s.AsGodotDictionary())
+            .Select(s => new Slot(s["col"].AsInt32(), s["row"].AsInt32())).ToList());
+        // Between games: the run clock isn't running.
+        var result = Session.Execute(RunCommand.Create("inventory.arrange", arrangement), 0, Session.Sequence);
+        if (!result.Accepted) { Report(result.Reason ?? "Could not rearrange the case."); return; }
+        NotifyCommit(RunPhase.Overworld, result);
+        ShowWorld();
     }
     /// <summary>The shop stop. Nothing for sale yet: you can only walk on.</summary>
     private Node BuildShopPage()

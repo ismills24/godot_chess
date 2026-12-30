@@ -255,6 +255,16 @@ func _swing(angle: float, animate: bool) -> void:
 	await tween.finished
 
 
+## The piece standing in the case at slot (`col`, `row`), or null if that slot is empty.
+func piece_in(col: int, row: int) -> Node3D:
+	return _held.get(_key({"col": col, "row": row}))
+
+
+## Where slot (`col`, `row`)'s piece stands, in this node's space.
+func slot_point(col: int, row: int) -> Vector3:
+	return _slot_point({"col": col, "row": row})
+
+
 ## A piece for `slot` at `at` (this node's space), built as the board builds its own.
 func _piece(slot: Dictionary, at: Vector3) -> Node3D:
 	return _set._piece(self, at, slot["symbol"])

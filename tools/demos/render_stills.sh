@@ -97,3 +97,6 @@ done
 
 run --script res://tools/demos/capture_scene.gd -- res://menu/MainMenu.tscn "$(win "$demos/other/main-menu.png")" 150
 run --script res://tools/demos/capture_scene.gd -- res://experiments/spells/SpellSlotIcons.tscn "$(win "$demos/other/spell-slot-icons.png")" 30
+# The inventory screen in a live run, mid-drag (the king onto the queen's slot), then the inn after the swap.
+run --script res://experiments/inventory_screen/verify_inventory.gd -- --run-seed=7 \
+  "$(win "$demos/other/inventory-screen.png")" "$(win "$demos/other/inventory-king-swapped-play.png")"
