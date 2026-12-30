@@ -299,7 +299,7 @@ func add_hint(hud: CanvasLayer) -> void:
 	var hint := Label.new()
 	hint.text = CONTROL_HINT
 	_control_hint = hint
-	hint.position = Vector2(22, 80)
+	hint.position = Vector2(22, 138)
 	hint.add_theme_color_override("font_color", Color("c8c4b0"))
 	hint.add_theme_color_override("font_outline_color", Color("0a0c0e"))
 	hint.add_theme_constant_override("outline_size", 4)

@@ -119,6 +119,20 @@ public partial class InnMatch : Node
         return arg != null && ulong.TryParse(arg["--run-seed=".Length..], out ulong seed) ? seed : 1;
     }
 
+    /// <summary>The preview's case: the default army, holding the relics and consumables `-- --relics=a,b --consumables=c`
+    /// names (none by default), so the HUD cards can be seen without a run.</summary>
+    private static StatePayload PreviewInventory()
+    {
+        string?[] Named(string key, int slots)
+        {
+            string? arg = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(key, StringComparison.Ordinal));
+            var ids = arg?[key.Length..].Split(',', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
+            return Enumerable.Range(0, slots).Select(i => i < ids.Length ? ids[i] : null).ToArray();
+        }
+        return (RunInventory.Default() with { Relics = Named("--relics=", RunInventory.RelicSlots),
+            Consumables = Named("--consumables=", RunInventory.ConsumableSlots) }).ToPayload();
+    }
+
     /// <summary>The parameters of the first encounter of <paramref name="kind"/> in run/prototype.json.</summary>
     private System.Text.Json.JsonElement PrototypeParameters(string kind)
     {
@@ -143,7 +157,7 @@ public partial class InnMatch : Node
             _encounterId = PreviewKind + "-preview";
             _session = RunSession.Start(PreviewSeed(), new RunDefinition
             {
-                StartX = 0, Encounters = new()
+                StartX = 0, Inventory = PreviewInventory(), Encounters = new()
                 {
                     new() { Id = _encounterId, Kind = PreviewKind, X = 1, Y = 1,
                         Parameters = PreviewKind == "bartender" ? RunJson.Data(PreviewBoard()) : PrototypeParameters(PreviewKind) },
@@ -265,6 +279,24 @@ public partial class InnMatch : Node
         }
         return list;
     }
+    /// <summary>The run's relic slots, always 3: {} when empty, else {id, name, description}.</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> Relics() => Cards(RunInventory.Read(_session.State.Inventory).Relics,
+        id => _catalog.FindRelic(id)?.Invoke(Side.White) is { } r ? (r.Name, r.Description) : null);
+
+    /// <summary>The run's consumable slots, always 2: {} when empty, else {id, name, description}.</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> Consumables() => Cards(RunInventory.Read(_session.State.Inventory).Consumables,
+        id => _catalog.FindConsumable(id) is { } c ? (c.Name, c.Description) : null);
+
+    private static Godot.Collections.Array<Godot.Collections.Dictionary> Cards(IReadOnlyList<string?> slots, Func<string, (string Name, string Description)?> find)
+    {
+        var list = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        foreach (var id in slots)
+            list.Add(id != null && find(id) is { } info
+                ? new Godot.Collections.Dictionary { ["id"] = id, ["name"] = info.Name, ["description"] = info.Description }
+                : new Godot.Collections.Dictionary());
+        return list;
+    }
+
     /// <summary>The board's special squares (walls, fire, tombs...): {square, id, name, color}. chess_set.gd's
     /// show_tiles draws Slippery ones ("slippery") as beer puddles.</summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> Tiles()
