@@ -50,7 +50,9 @@ public sealed record RunInventory
     /// <summary>An empty <c>data</c> object means "no inventory written": the default army.</summary>
     public static RunInventory Read(StatePayload payload)
     {
-        if (payload.Kind != Kind || payload.Version != 1) throw new FormatException($"Unsupported {payload.Kind} state version {payload.Version}.");
+        if (payload.Kind != Kind || payload.Version != 1) throw new FormatException(payload.Kind != Kind
+            ? $"The run's inventory must be of kind '{Kind}', not '{payload.Kind}'."
+            : $"Unsupported {Kind} state version {payload.Version}.");
         if (payload.Data.ValueKind == JsonValueKind.Object && !payload.Data.EnumerateObject().Any()) return Default();
         return RunJson.Decode<RunInventory>(payload.Data);
     }
@@ -71,13 +73,15 @@ public sealed record RunInventory
             if (p.Col < 0 || p.Col >= Columns || p.Row < 0 || p.Row >= Rows)
                 throw new FormatException($"Inventory slot ({p.Col},{p.Row}) is outside the {Columns}x{Rows} case.");
             if (!slots.Add((p.Col, p.Row))) throw new FormatException($"Two inventory pieces share slot ({p.Col},{p.Row}).");
+            if (string.IsNullOrEmpty(p.Piece)) throw new FormatException("An inventory piece has no piece id.");
             var def = catalog.FindPiece(p.Piece) ?? throw new FormatException($"Unknown inventory piece '{p.Piece}'.");
             if (def.IsRoyal) kings++;
             foreach (var a in p.Abilities)
-                if (catalog.FindAbility(a) == null) throw new FormatException($"Unknown inventory ability '{a}' on {p.Piece}.");
+                if (a == null || catalog.FindAbility(a) == null) throw new FormatException($"Unknown inventory ability '{a}' on {p.Piece}.");
             if (p.Vars != null)
-                foreach (var key in p.Vars.Keys)
-                    if (!p.Abilities.Contains(key)) throw new FormatException($"Inventory ability variables for '{key}', which {p.Piece} doesn't carry.");
+                foreach (var (key, value) in p.Vars)
+                    if (value == null) throw new FormatException($"Inventory ability '{key}' on {p.Piece} has null variables.");
+                    else if (!p.Abilities.Contains(key)) throw new FormatException($"Inventory ability variables for '{key}', which {p.Piece} doesn't carry.");
         }
         if (kings != 1) throw new FormatException($"The inventory needs exactly one king, not {kings}.");
         foreach (var r in Relics)

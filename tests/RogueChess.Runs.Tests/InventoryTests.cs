@@ -49,7 +49,8 @@ public class InventoryTests
     }
 
     public static TheoryData<string> Bad => new() { "two kings", "no king", "duplicate slot", "col 5", "row 2", "11 pieces",
-        "unknown piece", "unknown ability", "4 relics", "3 consumables" };
+        "unknown piece", "unknown ability", "4 relics", "3 consumables", "vars for uncarried ability", "null vars",
+        "unknown relic", "unknown consumable", "null piece id" };
 
     private static RunInventory Broken(string kind)
     {
@@ -65,6 +66,13 @@ public class InventoryTests
             case "11 pieces": pieces.Add(P("pawn", 0, 0)); break;
             case "unknown piece": pieces[0] = P("dragon", 0, 0); break;
             case "unknown ability": pieces[0] = P("rook", 0, 0, "no-such-ability"); break;
+            case "vars for uncarried ability": pieces[0] = pieces[0] with { Vars = new System.Collections.Generic.Dictionary<string, int[]> { ["x"] = new[] { 1 } } }; break;
+            case "null vars":
+                var carried = Catalog.Abilities.First().Id;
+                pieces[0] = pieces[0] with { Abilities = new[] { carried }, Vars = new System.Collections.Generic.Dictionary<string, int[]> { [carried] = null! } }; break;
+            case "unknown relic": return d with { Relics = new string?[] { "no-such-relic", null, null } };
+            case "unknown consumable": return d with { Consumables = new string?[] { null, "no-such-consumable" } };
+            case "null piece id": pieces[0] = pieces[0] with { Piece = null! }; break;
             case "4 relics": return d with { Relics = new string?[4] };
             case "3 consumables": return d with { Consumables = new string?[3] };
         }
@@ -102,5 +110,9 @@ public class InventoryTests
 
         var twoKings = definition with { Inventory = (RunInventory.Default() with { Pieces = Broken("two kings").Pieces }).ToPayload() };
         Assert.Throws<FormatException>(() => RunSession.Start(7, twoKings));
+
+        var wrongKind = definition with { Inventory = StatePayload.From("tokens", new { count = 5 }) };
+        var e = Assert.Throws<FormatException>(() => RunSession.Start(7, wrongKind));
+        Assert.Contains("tokens", e.Message);
     }
 }

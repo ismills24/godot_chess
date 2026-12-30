@@ -35,7 +35,7 @@ public class EncounterContractTests
             int roll = context.Random("reward", 100) + 1;
             data = data with { Claims = data.Claims + 1, Total = data.Total + roll };
             context.Encounter.Data = StatePayload.From("event", data);
-            context.State.Inventory = StatePayload.From("reward", new { data.Total });
+            context.State.Gold = data.Total;
             context.State.NextEntityId++;
             context.AdjustTimer(10, "reward");
             if (command.Type == "reject") throw new CommandRejectedException("Rejected after mutation.");

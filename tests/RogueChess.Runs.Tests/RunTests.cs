@@ -25,7 +25,7 @@ public class RunTests
     private static RunDefinition Definition(string? fen = null) => new()
     {
         Width = 3, Height = 3, StartX = 0,
-        Inventory = StatePayload.From("tokens", new Tokens(5)),
+        Gold = 5,
         Encounters = new()
         {
             new() { Id = "inn", Name = "Inn", Kind = "bartender", X = 1, Y = 1,
@@ -67,7 +67,7 @@ public class RunTests
         Assert.Equal(2, Battle(session).Position.History.Length);
         Assert.Equal(Hash(session), Hash(RunSession.Replay(session.Trace)));
         // Shared reference for the Windows/Linux CI matrix. A semantics change requires deliberate versioning.
-        Assert.Equal("4E66D8F0CC056770D252B26B138456D9D166BC92771826D19731369E61756280", Hash(session));
+        Assert.Equal("334B5E18BB8BD4C31830420F3925248B264655D7ED6CB7F70378D490AA553173", Hash(session));
     }
     [Fact] public void Illegal_stale_and_wrong_context_commands_do_not_change_state_or_history()
     {
@@ -100,15 +100,14 @@ public class RunTests
             session.Trace.Commands.Select(e => e.Command.Type));
         Assert.Equal(Hash(session), Hash(RunSession.Replay(session.Trace)));
     }
-    private sealed record Tokens(int Count);
     private sealed class PaidUndo : IBattleUndoPolicy
     {
         public string Version => "paid-test-v1";
         public void Apply(EncounterContext context)
         {
-            var tokens = context.State.Inventory.As<Tokens>("tokens");
-            if (tokens.Count == 0) throw new CommandRejectedException("No tokens.");
-            context.State.Inventory = StatePayload.From("tokens", tokens with { Count = tokens.Count - 1 });
+            int tokens = context.State.Gold ?? 0;
+            if (tokens == 0) throw new CommandRejectedException("No tokens.");
+            context.State.Gold = tokens - 1;
         }
     }
     private static EncounterRegistry PaidRegistry() => new EncounterRegistry()
@@ -118,11 +117,11 @@ public class RunTests
         var session = Start(PaidRegistry());
         session.Execute(Enter);
         for (int i = 0; i < 2; i++) { session.Execute(Move); Assert.True(session.Execute(Undo).Accepted); }
-        Assert.Equal(3, session.State.Inventory.As<Tokens>("tokens").Count);
+        Assert.Equal(3, session.State.Gold);
         Assert.Equal(2, session.State.UndosUsed);
         Assert.Equal(Hash(session), Hash(RunSession.Replay(session.Trace, registry: PaidRegistry())));
         var old = RunSession.Replay(session.Trace, through: 1, registry: PaidRegistry());
-        Assert.Equal(5, old.State.Inventory.As<Tokens>("tokens").Count);
+        Assert.Equal(5, old.State.Gold);
         Assert.Equal(0, old.State.UndosUsed);
     }
     [Fact] public void Saving_in_a_battle_preserves_undo_targets_before_the_checkpoint()
@@ -258,7 +257,7 @@ public class RunTests
         {
             if (command.Type == "noop") return;
             int roll = context.Random("offer", 10);
-            context.State.Inventory = StatePayload.From("tokens", new Tokens(roll + 1));
+            context.State.Gold = roll + 1;
             if (command.Type == "reject") throw new CommandRejectedException("rejected after mutation");
             context.Complete("claimed");
         }
