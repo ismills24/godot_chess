@@ -19,8 +19,11 @@ along the back edge, the felt tray holding a 2x5 grid of round slots):
   front row (nearest the player), row 1 the row by the hinge.
 - Scales to game units: a slot's hollow is HOLE_DIAMETER wide, so it takes the widest HD piece foot at
   the size inn/chess_set.gd stands them on a 6x6 board (square 0.44 / 6, pieces at square / 1.45).
-- Decimates to the large-prop budget (docs/PERFORMANCE.md: <= 15K tris, <= 2 materials, <= 1024
-  textures), keeps TRELLIS's one material, and shrinks its textures to 1024 (colour, its wood darkened to walnut) and 512
+- Decimates to TRIANGLE_BUDGET (6K: the case stands beside the board at about half size, so well under
+  the large-prop budget of docs/PERFORMANCE.md: <= 15K tris, <= 2 materials, <= 1024 textures). Splits
+  TRELLIS's one material in two sharing the same textures, PieceCase (the wood and brass) and
+  PieceCaseFelt (the felt lining, read off the colour map), so a scene can draw the felt and the wood
+  in flat colours with a shader it already has (common/piece_case.gd). Shrinks its textures to 1024 (colour, its wood darkened to walnut) and 512
   (metal-roughness), written as WebP: Godot cannot read the JPEGs Blender writes, and PNGs would put
   the GLB well over 1 MB.
 Origin: the middle of the case's underside, Godot +Y up, the front (away from the hinge) facing +Z.
@@ -41,7 +44,7 @@ COLS, ROWS = 5, 2
 # The widest HD wood foot is the king's, 1.1 piece units across (meshes/king_base.res); on a 6x6
 # board a piece is scaled by (0.44 / 6) / 1.45, so it is 0.056 wide. The hollow leaves felt round it.
 HOLE_DIAMETER = 0.064
-TRIANGLE_BUDGET = 14000
+TRIANGLE_BUDGET = 6000
 COLOR_SIZE = 1024
 # Multiplier on the wood's colour (sRGB), and a touch less saturation: dark walnut.
 WOOD_DARKEN = 0.62
@@ -238,7 +241,7 @@ def darken_wood(image):
     image.pixels.foreach_get(pixels)
     rgba = pixels.reshape(-1, 4)
     r, g, b = rgba[:, 0], rgba[:, 1], rgba[:, 2]
-    felt = g > numpy.maximum(r, b) * 1.08
+    felt = g > numpy.maximum(r, b) * 1.08  # as is_felt
     brass = (r > 0.45) & (g > r * 0.72) & (b < g * 0.6)
     wood = ~(felt | brass)
     grey = rgba[wood, :3].mean(axis=1, keepdims=True)
@@ -262,6 +265,47 @@ def shrink_textures(obj):
             image.file_format = "WEBP"
             sizes[image.name] = [size, size]
     return sizes
+
+
+def is_felt(r, g, b):
+    return g > max(r, b) * 1.08
+
+
+def split_felt(objects, image):
+    """Puts every face whose colour (sampled at its UV centre) is the green felt on a second material,
+    PieceCaseFelt, a copy of the first with the same textures."""
+    width, height = image.size
+    pixels = numpy.empty(len(image.pixels), dtype=numpy.float32)
+    image.pixels.foreach_get(pixels)
+    rgba = pixels.reshape(height, width, 4)
+    wood = objects[0].data.materials[0]
+    felt = bpy.data.materials.get("PieceCaseFelt") or wood.copy()
+    felt.name = "PieceCaseFelt"
+    counts = {}
+    for obj in objects:
+        if len(obj.data.materials) < 2:
+            obj.data.materials.append(felt)
+        uv = obj.data.uv_layers.active.data
+        felted = 0
+        for poly in obj.data.polygons:
+            u = sum(uv[i].uv[0] for i in poly.loop_indices) / poly.loop_total
+            v = sum(uv[i].uv[1] for i in poly.loop_indices) / poly.loop_total
+            x = min(max(int((u % 1.0) * width), 0), width - 1)
+            y = min(max(int((v % 1.0) * height), 0), height - 1)
+            r, g, b, _ = rgba[y, x]
+            poly.material_index = 1 if is_felt(r, g, b) else 0
+            felted += poly.material_index
+        obj.data.update()
+        counts[obj.name] = [felted, len(obj.data.polygons)]
+    return counts
+
+
+def colour_image(obj):
+    for node in obj.data.materials[0].node_tree.nodes:
+        if node.type == "TEX_IMAGE" and node.image and any(
+                link.to_socket.name == "Base Color" for link in node.outputs[0].links):
+            return node.image
+    raise RuntimeError("the case's material has no colour map")
 
 
 def main():
@@ -292,6 +336,7 @@ def main():
     tris = {"Base": decimate(base, int(TRIANGLE_BUDGET * 0.72)), "Lid": decimate(lid, int(TRIANGLE_BUDGET * 0.28))}
     textures = shrink_textures(base)
     base.data.materials[0].name = "PieceCase"
+    felt_faces = split_felt([base, lid], colour_image(base))
     markers = {}
     for r in range(ROWS):
         for c in range(COLS):
@@ -313,7 +358,7 @@ def main():
         "asset": output.relative_to(ROOT).as_posix() if output.is_relative_to(ROOT) else str(output),
         "triangles": {k: v[1] for k, v in tris.items()}, "triangles_total": sum(v[1] for v in tris.values()),
         "triangles_source": sum(v[0] for v in tris.values()), "materials": [mt.name for mt in base.data.materials],
-        "textures": textures, "bytes": output.stat().st_size, "scale": scale, "depth_squash": squash,
+        "textures": textures, "felt_faces": felt_faces, "bytes": output.stat().st_size, "scale": scale, "depth_squash": squash,
         "open_angle_source_deg": math.degrees(m["open_angle"]), "lid": shut,
         "base_size_blender_xyz": size, "hinge_blender": list(hinge),
         "slot_pitch": [grid["pitch_x"] * scale, grid["pitch_y"] * scale * squash],

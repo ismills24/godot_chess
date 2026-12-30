@@ -244,27 +244,24 @@ public partial class InnMatch : Node
         }
         return list;
     }
-    /// <summary>The run's case (<see cref="RunInventory"/>), one entry per occupied slot: {piece_id, symbol, col, row, square}.
-    /// <c>square</c> is where the formation puts the piece (file (Width-5)/2 + col, rank row) and <c>piece_id</c> the
-    /// white piece standing there in this battle's starting position, or -1 when the board didn't come from the case
-    /// (a FEN battle, a later game of the battle, a board narrower than the case). <c>symbol</c> is the light FEN letter.</summary>
+    /// <summary>The run's case (<see cref="RunInventory"/>), one entry per occupied slot: {piece_id, symbol, col, row, square}
+    /// (<see cref="CaseSlots.Map"/>). In the battle's first game <c>square</c> is where the formation put the piece and
+    /// <c>piece_id</c> the white piece that started there; in a later game (survivors carried over) each slot takes a
+    /// white piece of its kind, square -1; in a FEN battle (not from the case) both are -1. <c>symbol</c> is the light FEN letter.</summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> InventorySlots()
     {
         var list = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         var encounter = Encounter();
         var battle = encounter.Data.As<BattleState>("battle");
-        bool fromCase = battle.Started && battle.Stage == 0 && _state.Width >= RunInventory.Columns
-            && RunJson.Decode<BattleParameters>(encounter.Definition.Parameters).Fen == null;
+        bool fromCase = battle.Started && RunJson.Decode<BattleParameters>(encounter.Definition.Parameters).Fen == null;
         // The placed position is the earliest undo point; with none, no move has been played yet.
-        var start = fromCase ? (battle.UndoPositions.Count > 0 ? battle.UndoPositions[0] : battle.Position) : null;
-        int left = (_state.Width - RunInventory.Columns) / 2;
-        foreach (var piece in RunInventory.Read(_session.State.Inventory).Pieces.OrderBy(p => p.Row).ThenBy(p => p.Col))
+        var start = fromCase && battle.Stage == 0 ? (battle.UndoPositions.Count > 0 ? battle.UndoPositions[0] : battle.Position) : null;
+        var current = fromCase && battle.Stage > 0 ? _state.Capture() : null;
+        foreach (var slot in CaseSlots.Map(RunInventory.Read(_session.State.Inventory), start, current))
         {
-            int square = start == null ? -1 : piece.Row * _state.Width + left + piece.Col;
-            int id = start?.Pieces.FirstOrDefault(p => p.Side == Side.White && p.Square == square)?.Id ?? -1;
-            char symbol = _catalog.FindPiece(piece.Piece)?.Symbol ?? 'P';
-            list.Add(new Godot.Collections.Dictionary { ["piece_id"] = id, ["symbol"] = char.ToUpperInvariant(symbol).ToString(),
-                ["col"] = piece.Col, ["row"] = piece.Row, ["square"] = square });
+            char symbol = _catalog.FindPiece(slot.Piece.Piece)?.Symbol ?? 'P';
+            list.Add(new Godot.Collections.Dictionary { ["piece_id"] = slot.PieceId, ["symbol"] = char.ToUpperInvariant(symbol).ToString(),
+                ["col"] = slot.Piece.Col, ["row"] = slot.Piece.Row, ["square"] = slot.Square });
         }
         return list;
     }

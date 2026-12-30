@@ -11,9 +11,10 @@ extends Node3D
 ## them, which is what the case's slots are cut for; case and pieces then stand at `size` of that,
 ## so the open case fits beside the board in the play view.
 ## Static between the lift and the pack: no processing, nothing animating.
-## Its material compiles to a shader the scene already has where it can (docs/PERFORMANCE.md,
-## section 2): the model's own (colour, roughness and metal maps), else colour plus a flat normal
-## map, else colour alone; the wood and felt only need the colour map.
+## Its materials compile to a shader the scene already has (docs/PERFORMANCE.md, section 2): the
+## model's own (colour, roughness and metal maps), else its colour map with a flat normal map, else its
+## colour map alone, else flat colours, the wood and the felt (its two surfaces) each in one. It casts
+## no shadow: it sits low on the table, and that keeps it out of the shadow pass.
 
 const CASE := preload("res://assets/props/piece_case/piece_case.glb")
 const ChessSet := preload("res://inn/chess_set.gd")
@@ -32,6 +33,9 @@ const GAP := 0.015
 ## Its default spot is this far toward the player from level with the board's centre, clear of
 ## the opponent's side and the HUD's top-left corner.
 const FORWARD := 0.03
+## The case's wood and felt in flat colours, for a scene with no textured material to share a shader with.
+const WOOD := Color("3b2618")
+const FELT := Color("1d5a2c")
 
 ## The case (and the pieces in it) at this fraction of the size it's modelled at.
 var size := 0.6
@@ -72,11 +76,13 @@ func setup(chess_set: Node3D, slots: Array) -> void:
 	open(false)
 
 
-## Swaps the model's material for one whose generated shader the scene already uses, if any.
+## Swaps the model's materials for ones whose generated shader the scene already uses, and turns its
+## shadow off.
 func _share_shader() -> void:
 	var meshes: Array[MeshInstance3D] = []
 	for found in _model.find_children("*", "MeshInstance3D", true, false):
 		meshes.append(found)
+		(found as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var own := meshes[0].get_active_material(0) as StandardMaterial3D
 	var present := {}
 	for found in get_viewport().find_children("*", "MeshInstance3D", true, false):
@@ -88,15 +94,35 @@ func _share_shader() -> void:
 			if material:
 				present[_variant(material)] = true
 	if present.has(_variant(own)):
+		# The felt's material is the wood's with the same maps: one material draws both.
+		for mesh in meshes:
+			for surface in mesh.mesh.get_surface_count():
+				mesh.set_surface_override_material(surface, own)
 		return
 	var shared := StandardMaterial3D.new()
 	shared.albedo_texture = own.albedo_texture
 	shared.roughness = 0.8
-	var flat := _with_flat_normal(shared)
-	if present.has(_variant(flat)):
-		shared = flat
+	var normal := _with_flat_normal(shared)
+	var surfaces: Array[StandardMaterial3D] = []
+	if present.has(_variant(normal)):
+		surfaces = [normal, normal]
+	elif present.has(_variant(shared)):
+		surfaces = [shared, shared]
+	else:
+		surfaces = [_flat(WOOD), _flat(FELT)]
+		if not present.has(_variant(surfaces[0])):
+			surfaces = [shared, shared]
 	for mesh in meshes:
-		mesh.set_surface_override_material(0, shared)
+		for surface in mini(mesh.mesh.get_surface_count(), surfaces.size()):
+			mesh.set_surface_override_material(surface, surfaces[surface])
+
+
+## An untextured material of `colour`, as the wood or the felt.
+static func _flat(colour: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = colour
+	material.roughness = 0.8
+	return material
 
 
 ## What picks a standard material's generated shader: its modes and which maps and features it uses.
