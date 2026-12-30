@@ -7,6 +7,7 @@ using RogueChess.Engine.Content.Abilities;
 using RogueChess.Engine.Content.Spells;
 using RogueChess.Engine.Core;
 using RogueChess.Engine.Encounters;
+using RogueChess.Engine.Resolution;
 using RogueChess.Engine.Rules;
 using RogueChess.Runs;
 using Xunit;
@@ -22,21 +23,22 @@ public class SpellBattleTests
     private static readonly Catalog Catalog = ContentLibrary.CreateCatalog();
     private static RunCommand Enter => RunCommand.Create("world.move", new WorldMove(1, 1));
 
-    private static RunDefinition Definition(ArmySpec player, ArmySpec enemy) => new()
+    private static RunDefinition Definition(RunInventory player, ArmySpec enemy) => new()
     {
         StartX = 0,
+        Inventory = player.ToPayload(),
         Encounters = new() { new() { Id = "battle", Kind = "battle", X = 1, Y = 1,
             Parameters = RunJson.Data(new BattleParameters
             {
-                Width = 6, Height = 6, Player = player, Enemy = enemy,
+                Width = 6, Height = 6, Enemy = enemy,
                 Ai = AgentProfile.Casual with { MaxDepth = 1, NodeBudget = 1500, QuiescenceDepth = 1 },
             }) } },
     };
 
-    private static readonly ArmySpec NetThrowerArmy = new()
+    /// <summary>The default case with a Net Thrower knight.</summary>
+    private static readonly RunInventory NetThrowerArmy = RunInventory.Default() with
     {
-        PieceValue = 10, MinimumPawns = 4, RequiredPieces = new[] { "knight", "bishop" },
-        StartingAbilities = new[] { "net-thrower" }, StartingAbilityPieces = new[] { "knight" },
+        Pieces = RunInventory.Default().Pieces.Select(p => p.Piece == "knight" ? p with { Abilities = new[] { "net-thrower" } } : p).ToList(),
     };
     private static readonly ArmySpec PlainEnemy = new() { PieceValue = 8, MinimumPawns = 3, Pieces = new[] { "pawn", "knight", "bishop" } };
 
@@ -46,13 +48,25 @@ public class SpellBattleTests
     private static RunCommand Move(Move m) => RunCommand.Create("battle.move",
         new BattleMove(m.From, m.To, m.Promotion, m.Is(MoveFlags.Free), m.IsSpell), "battle");
 
-    /// <summary>The player's first legal quiet king or pawn move (no captures, no spells), so the game goes on.</summary>
+    /// <summary>The player's first legal quiet move (no captures, no spells) by a piece without abilities, so the game
+    /// goes on and the spell carrier stays home.</summary>
     private static RunCommand QuietMove(RunState state)
     {
         var board = Board(state);
         var legal = new List<Move>();
         MoveGenerator.GenerateLegal(board, legal);
-        return Move(legal.First(m => !m.IsFreeAction && !m.IsCapture && !m.Is(MoveFlags.Ability)));
+        return Move(legal.First(m => !m.IsFreeAction && !m.IsCapture && !m.Is(MoveFlags.Ability)
+            && board.PieceAt(m.From) is { Abilities.Count: 0, Def.IsRoyal: false } && !Hangs(board, m)));
+    }
+
+    /// <summary>Whether the enemy could take the piece on its new square right after <paramref name="move"/>.</summary>
+    private static bool Hangs(GameState board, Move move)
+    {
+        var after = board.Clone();
+        if (!Game.PlayTurn(after, move).Accepted) return true;
+        var replies = new List<Move>();
+        MoveGenerator.GenerateLegal(after, replies);
+        return replies.Any(r => r.IsCapture && r.To == move.To);
     }
 
     private static RunCommand FirstCast(RunState state)
@@ -112,8 +126,8 @@ public class SpellBattleTests
     public void An_enemy_that_casts_a_spell_still_hands_the_turn_back()
     {
         var enemy = PlainEnemy with { StartingAbilities = new[] { "net-thrower" }, StartingAbilityPieces = new[] { "knight", "bishop" } };
-        var player = NetThrowerArmy with { StartingAbilities = null, StartingAbilityPieces = null };
-        var session = RunSession.Start(3, Definition(player, enemy));
+        var player = RunInventory.Default();
+        var session = RunSession.Start(2, Definition(player, enemy));
         session.Execute(Enter);
         bool netted = false;
         for (int turn = 0; turn < 30 && session.State.Encounters.Single().Status != EncounterStatus.Completed; turn++)

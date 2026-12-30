@@ -130,23 +130,13 @@ public class BattleBoardEffectTests
     }
 
     [Fact]
-    public void Every_prototype_encounter_gives_you_a_king_four_pawns_a_knight_and_a_bishop_with_no_abilities()
+    public void No_prototype_encounter_brings_its_own_player_army_the_case_does()
     {
         string dir = System.AppContext.BaseDirectory;
         while (!System.IO.File.Exists(System.IO.Path.Combine(dir, "run", "prototype.json"))) dir = System.IO.Path.GetDirectoryName(dir)!;
         var definition = RunJson.Read<RunDefinition>(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "run", "prototype.json")));
-        var battles = definition.Encounters.Where(e => e.Parameters.ValueKind == JsonValueKind.Object && e.Parameters.TryGetProperty("player", out _)).ToList();
-        Assert.Equal(6, battles.Count); // the inn, the gutter, the sewer, the town gate, the rooftop and the forge
-        foreach (var encounter in battles)
-        {
-            var player = RunJson.Decode<BattleParameters>(encounter.Parameters).Player;
-            for (ulong seed = 0; seed < 50; seed++)
-            {
-                var army = RogueChess.Engine.Encounters.EncounterGenerator.GenerateArmy(player, Catalog, seed);
-                var kinds = army.Select(p => p.Def.Id).OrderBy(id => id).ToList();
-                Assert.Equal(new[] { "bishop", "king", "knight", "pawn", "pawn", "pawn", "pawn" }, kinds);
-                Assert.All(army, p => Assert.Empty(p.Abilities));
-            }
-        }
+        Assert.Equal(6, definition.Encounters.Count); // the inn, the gutter, the sewer, the town gate, the rooftop and the forge
+        Assert.All(definition.Encounters, e => Assert.False(e.Parameters.TryGetProperty("player", out _), $"{e.Id} still has a player army"));
+        Assert.Equal(RunInventory.Default(), RunInventory.Read(definition.Inventory));
     }
 }

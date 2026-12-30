@@ -20,6 +20,8 @@ public sealed record BattleParameters
     public bool StandardRules { get; init; }
     public int Width { get; init; } = 6;
     public int Height { get; init; } = 6;
+    /// <summary>Kept so older definitions still read; never used. The player's army is the run's inventory, placed
+    /// when the battle is first entered.</summary>
     public ArmySpec Player { get; init; } = new() { PieceValue = 10 };
     public ArmySpec Enemy { get; init; } = new() { PieceValue = 8 };
     public AgentProfile Ai { get; init; } = AgentProfile.Casual with { TimeBudgetMs = 0 };
@@ -56,6 +58,12 @@ public sealed class BattleState
     /// is left out of the JSON so single-game battles keep their hashes.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Stage { get; set; }
+    /// <summary>Whether the battle has begun: the player's army is on the board and the game's start has run. A
+    /// generated battle is stored unstarted (the enemy side and board effects only) and starts on its first entry,
+    /// from the run's inventory as it is then; a FEN battle is a fixed position and starts at generation. Left out of
+    /// the JSON while false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Started { get; set; }
 }
 public interface IBattleUndoPolicy
 {
@@ -87,14 +95,11 @@ public sealed class BattleHandler : IEncounterHandler
         return resolved;
     }
     /// <summary>Checks one game's parameters (and the games after it), returning them with the AI's wall-clock cutoff off.</summary>
-    private BattleParameters Validated(BattleParameters parameters)
+    private BattleParameters Validated(BattleParameters parameters, bool isNext = false)
     {
         if (parameters.Width < 2 || parameters.Width > MaxBoardSide || parameters.Height < 2 || parameters.Height > MaxBoardSide
-            || parameters.Player.PieceValue < 0 || parameters.Player.PieceValue > 100
             || parameters.Enemy.PieceValue < 0 || parameters.Enemy.PieceValue > 100
-            || parameters.Player.AbilityValue < 0 || parameters.Player.AbilityValue > 100
             || parameters.Enemy.AbilityValue < 0 || parameters.Enemy.AbilityValue > 100
-            || parameters.Player.MinimumPawns < 0 || parameters.Player.MinimumPawns > 20
             || parameters.Enemy.MinimumPawns < 0 || parameters.Enemy.MinimumPawns > 20)
             throw new FormatException("Invalid battle dimensions or army budget.");
         // The resolved profile, including disabled wall-clock cutoff, is embedded in the run header.
@@ -106,6 +111,9 @@ public sealed class BattleHandler : IEncounterHandler
         try { _ = CreateBoardEffects(_catalog, parameters); }
         catch (Exception e) when (e is not FormatException) { throw new FormatException($"Invalid board effect: {e.Message}", e); }
         parameters = parameters with { Ai = ai };
+        // A generated first game puts the player's 5-wide, 2-deep case on ranks 0-1, clear of the enemy's half.
+        if (parameters.Fen == null && !isNext && (parameters.Width < RunInventory.Columns || parameters.Height < 3))
+            throw new FormatException($"A generated battle needs a board at least {RunInventory.Columns} wide and 3 deep for the player's army.");
         // Validate a FEN before a run can start. Every board, scene or not, is at most 10x10.
         if (parameters.Fen != null)
         {
@@ -116,7 +124,7 @@ public sealed class BattleHandler : IEncounterHandler
         if (parameters.Next is { } next)
         {
             if (next.Fen != null) throw new FormatException("A later game is built from the player's surviving pieces; it can't have a FEN.");
-            parameters = parameters with { Next = Validated(next) };
+            parameters = parameters with { Next = Validated(next, isNext: true) };
         }
         return parameters;
     }
@@ -137,15 +145,16 @@ public sealed class BattleHandler : IEncounterHandler
     {
         var p = RunJson.Decode<BattleParameters>(definition.Parameters);
         var rules = p.StandardRules ? RuleSet.Standard : RuleSet.Rogue;
-        var state = p.Fen != null ? Fen.Parse(p.Fen, rules) : EncounterGenerator.BuildBattle(
-            EncounterGenerator.GenerateArmy(p.Player, _catalog, RunRandom.Derive(seed, "player")),
+        // A generated battle holds only the enemy (in its own half, never on the player's ranks 0-1) until it is
+        // entered: the player's army comes from the inventory then (see Enter). p.Player is no longer read.
+        var state = p.Fen != null ? Fen.Parse(p.Fen, rules) : EncounterGenerator.BuildBattle(Array.Empty<ArmyPiece>(),
             EncounterGenerator.GenerateArmy(p.Enemy, _catalog, RunRandom.Derive(seed, "enemy")),
             p.Width, p.Height, RunRandom.Derive(seed, "placement"), rules);
         foreach (var (def, vars) in CreateBoardEffects(_catalog, p)) state.AddGlobal(def, vars);
         state.SeedRandom(RunRandom.Derive(seed, "battle"));
-        Game.BeginGame(state);
-        state.ClearHistory();
-        return StatePayload.From("battle", new BattleState { Position = state.Capture() });
+        bool started = p.Fen != null;
+        if (started) Begin(state);
+        return StatePayload.From("battle", new BattleState { Position = state.Capture(), Started = started });
     }
     public void Enter(EncounterContext context)
     {
@@ -153,6 +162,15 @@ public sealed class BattleHandler : IEncounterHandler
         var parameters = RunJson.Decode<BattleParameters>(context.Encounter.Definition.Parameters);
         CreateBoardEffects(_catalog, parameters.Stage(battle.Stage));
         var board = GameState.Restore(battle.Position, _catalog);
+        if (!battle.Started)
+        {
+            // First entry: the player's army goes on from the case as it is now, and from here on it is the battle's
+            // own. The placed position is the earliest undo point.
+            EncounterGenerator.PlaceFormation(board, RunInventory.Read(context.State.Inventory).ToArmy(_catalog));
+            Begin(board);
+            battle.Started = true;
+            battle.UndoPositions.Clear();
+        }
         Advance(context, ref board, battle, parameters);
         battle.Position = board.Capture();
         context.Encounter.Data = StatePayload.From("battle", battle);
@@ -243,6 +261,13 @@ public sealed class BattleHandler : IEncounterHandler
         });
     }
     private const int MaxEnemyActionsPerTurn = 16;
+
+    /// <summary>Runs the game's start (turn-start effects, GameStart board effects) on a fully set-up board.</summary>
+    private static void Begin(GameState state)
+    {
+        Game.BeginGame(state);
+        state.ClearHistory();
+    }
 
     /// <summary>
     /// Builds the next game of the battle: the player's pieces still on <paramref name="won"/> (with their abilities and

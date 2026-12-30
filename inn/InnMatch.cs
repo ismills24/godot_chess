@@ -86,8 +86,7 @@ public partial class InnMatch : Node
     private static readonly BattleParameters PreviewBattle = new()
     {
         Width = 6, Height = 6,
-        // Your army: king, 4 pawns, a knight and a bishop (10 points), no abilities.
-        Player = new() { PieceValue = 10, MinimumPawns = 4, RequiredPieces = new[] { "knight", "bishop" } },
+        // Your army is the run's inventory (the default case), placed when the battle is entered.
         // The bartender: no queens or rooks, one Bouncer on a knight or bishop, no other abilities.
         Enemy = new()
         {
@@ -103,13 +102,13 @@ public partial class InnMatch : Node
           "effect": { "type": "RandomTiles", "params": { "count": 3, "includeOccupied": true, "tile": "slippery", "duration": 8, "cause": "beer-spill" } } }
         """;
 
-    /// <summary>The preview's battle, at the size `-- --board=WxH` asks for (up to 10x10).</summary>
+    /// <summary>The preview's battle, at the size `-- --board=WxH` asks for (up to 10x10, at least 5x3 to fit the case).</summary>
     private static BattleParameters PreviewBoard()
     {
         string? arg = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--board=", StringComparison.Ordinal));
         var size = arg?["--board=".Length..].Split('x');
         if (size is { Length: 2 } && int.TryParse(size[0], out int w) && int.TryParse(size[1], out int h))
-            return PreviewBattle with { Width = Math.Clamp(w, 2, BattleHandler.MaxBoardSide), Height = Math.Clamp(h, 2, BattleHandler.MaxBoardSide) };
+            return PreviewBattle with { Width = Math.Clamp(w, RunInventory.Columns, BattleHandler.MaxBoardSide), Height = Math.Clamp(h, 3, BattleHandler.MaxBoardSide) };
         return PreviewBattle;
     }
 
