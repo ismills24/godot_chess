@@ -79,6 +79,11 @@ run res://experiments/town_gate/TownGateDemo.tscn -- --still="$(win "$demos/asse
 # The forge's red-hot anvil: your 2nd turn starts with the square under one of your pieces glowing.
 run res://experiments/forge/ForgeHammerDemo.tscn -- --still="$(win "$demos/other/forge-red-hot.png")"
 
+# The army's piece case (tools/asset_harness/export_piece_case.py), lid open: empty, and with a random
+# assortment of the HD wood pieces in its ten slots (one king).
+run res://experiments/piece_case/PieceCasePreview.tscn -- --out="$(win "$demos/assets/piece-case.png")"
+run res://experiments/piece_case/PieceCasePreview.tscn -- --out="$(win "$demos/assets/piece-case-filled.png")" --filled
+
 for scene in experiments/wood_set/WoodSetPreview experiments/wood_set/WoodBoardPreview experiments/shop/ShopPreview; do
   name=$(basename "$scene" | sed -E 's/Preview$//; s/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z')
   run --script res://tools/demos/capture_scene.gd -- "res://$scene.tscn" "$(win "$demos/assets/$name.png")"
