@@ -26,6 +26,12 @@ public sealed record InventoryPiece(string Piece, IReadOnlyList<string> Abilitie
     }
 }
 
+/// <summary>A slot in the case, as in <see cref="InventoryPiece"/>.</summary>
+public sealed record Slot(int Col, int Row);
+
+/// <summary>The <c>inventory.arrange</c> command: <c>Slots[i]</c> is the new slot of <c>Pieces[i]</c>.</summary>
+public sealed record ArrangeInventory(IReadOnlyList<Slot> Slots);
+
 /// <summary>The player's persistent army (a 5x2 case) plus relic and consumable slots, stored in
 /// <see cref="RunState.Inventory"/> as a payload of kind "inventory".</summary>
 public sealed record RunInventory
@@ -88,6 +94,22 @@ public sealed record RunInventory
             if (r != null && catalog.FindRelic(r) == null) throw new FormatException($"Unknown inventory relic '{r}'.");
         foreach (var c in Consumables)
             if (c != null && catalog.FindConsumable(c) == null) throw new FormatException($"Unknown inventory consumable '{c}'.");
+    }
+
+    /// <summary>The same inventory with <c>Pieces[i]</c> moved to <c>slots[i]</c>. Throws <see cref="FormatException"/>
+    /// on a wrong count, a slot outside the case or two pieces in one slot.</summary>
+    public RunInventory Arrange(IReadOnlyList<Slot> slots)
+    {
+        if (slots == null || slots.Count != Pieces.Count)
+            throw new FormatException($"Arranging needs a slot for each of the {Pieces.Count} pieces, not {slots?.Count ?? 0}.");
+        var taken = new HashSet<(int, int)>();
+        foreach (var s in slots)
+        {
+            if (s == null || s.Col < 0 || s.Col >= Columns || s.Row < 0 || s.Row >= Rows)
+                throw new FormatException($"Slot ({s?.Col},{s?.Row}) is outside the {Columns}x{Rows} case.");
+            if (!taken.Add((s.Col, s.Row))) throw new FormatException($"Two pieces can't share slot ({s.Col},{s.Row}).");
+        }
+        return this with { Pieces = Pieces.Select((p, i) => p with { Col = slots[i].Col, Row = slots[i].Row }).ToList() };
     }
 
     /// <summary>The pieces as engine army pieces, each with its slot. Validates first; ordered by row, then column.</summary>

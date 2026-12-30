@@ -84,7 +84,14 @@ public sealed class RunSession
             try
             {
                 cancellation.ThrowIfCancellationRequested();
-                if (working.Phase == RunPhase.Overworld && command.Type == "world.move" && command.EncounterId == null)
+                if (command.Type == "inventory.arrange")
+                {
+                    if (working.Phase != RunPhase.Overworld || command.EncounterId != null) return Reject("You can only rearrange between games.");
+                    var arrange = RunJson.Decode<ArrangeInventory>(command.Parameters);
+                    try { working.Inventory = RunInventory.Read(working.Inventory).Arrange(arrange.Slots).ToPayload(); }
+                    catch (FormatException e) { return Reject(e.Message); }
+                }
+                else if (working.Phase == RunPhase.Overworld && command.Type == "world.move" && command.EncounterId == null)
                 {
                     var move = RunJson.Decode<WorldMove>(command.Parameters);
                     long dx = Math.Abs((long)move.X - working.X);

@@ -115,4 +115,82 @@ public class InventoryTests
         var e = Assert.Throws<FormatException>(() => RunSession.Start(7, wrongKind));
         Assert.Contains("tokens", e.Message);
     }
+
+    private static RunCommand Arrange(params (int, int)[] slots) =>
+        RunCommand.Create("inventory.arrange", new ArrangeInventory(slots.Select(s => new Slot(s.Item1, s.Item2)).ToList()));
+
+    /// <summary>The default army's slots with the king (index 2) and queen (index 3) swapped.</summary>
+    private static (int, int)[] SwapKingAndQueen() =>
+        RunInventory.Default().Pieces.Select((p, i) => i == 2 ? (3, 0) : i == 3 ? (2, 0) : (p.Col, p.Row)).ToArray();
+
+    [Fact]
+    public void Arrange_swaps_pieces()
+    {
+        var session = RunSession.Start(7, Prototype());
+        Assert.True(session.Execute(Arrange(SwapKingAndQueen())).Accepted);
+        var inv = RunInventory.Read(session.State.Inventory);
+        inv.Validate(Catalog);
+        Assert.Equal(10, inv.Pieces.Count);
+        Assert.Equal(("king", 3), (inv.Pieces[2].Piece, inv.Pieces[2].Col));
+        Assert.Equal(("queen", 2), (inv.Pieces[3].Piece, inv.Pieces[3].Col));
+        Assert.Equal(RunInventory.Default().Pieces[0], inv.Pieces[0]);
+    }
+
+    [Fact]
+    public void Arrange_may_move_a_piece_into_an_empty_slot()
+    {
+        var definition = Prototype() with { Inventory = (RunInventory.Default() with { Pieces = RunInventory.Default().Pieces.Take(9).ToList() }).ToPayload() };
+        var session = RunSession.Start(7, definition);
+        var slots = RunInventory.Read(session.State.Inventory).Pieces.Select(p => (p.Col, p.Row)).ToArray();
+        slots[0] = (4, 1);
+        Assert.True(session.Execute(Arrange(slots)).Accepted);
+        Assert.Equal((4, 1), (RunInventory.Read(session.State.Inventory).Pieces[0].Col, RunInventory.Read(session.State.Inventory).Pieces[0].Row));
+    }
+
+    [Fact]
+    public void Arrange_rejected_during_encounter()
+    {
+        var session = RunSession.Start(7, Prototype());
+        Assert.True(session.Execute(RunCommand.Create("world.move", new WorldMove(2, 1))).Accepted);
+        string before = RunJson.Hash(session.State);
+        foreach (var command in new[] { Arrange(SwapKingAndQueen()),
+            RunCommand.Create("inventory.arrange", new ArrangeInventory(SwapKingAndQueen().Select(s => new Slot(s.Item1, s.Item2)).ToList()), "hanging-pawn") })
+        {
+            var result = session.Execute(command);
+            Assert.False(result.Accepted);
+            Assert.Equal("You can only rearrange between games.", result.Reason);
+        }
+        Assert.Equal(before, RunJson.Hash(session.State));
+    }
+
+    [Fact]
+    public void Arrange_rejects_wrong_count_duplicate_or_out_of_range()
+    {
+        var session = RunSession.Start(7, Prototype());
+        string before = RunJson.Hash(session.State);
+        var good = SwapKingAndQueen();
+        var bad = new[]
+        {
+            good.Take(9).ToArray(),
+            good.Append((0, 0)).ToArray(),
+            good.Select((s, i) => i == 1 ? good[0] : s).ToArray(),
+            good.Select((s, i) => i == 0 ? (5, 0) : s).ToArray(),
+            good.Select((s, i) => i == 0 ? (0, 2) : s).ToArray(),
+            good.Select((s, i) => i == 0 ? (-1, 0) : s).ToArray(),
+        };
+        foreach (var slots in bad) Assert.False(session.Execute(Arrange(slots)).Accepted);
+        Assert.False(session.Execute(RunCommand.Create("inventory.arrange", new { })).Accepted);
+        Assert.Equal(before, RunJson.Hash(session.State));
+        Assert.Throws<FormatException>(() => RunInventory.Default().Arrange(new[] { new Slot(0, 0) }));
+    }
+
+    [Fact]
+    public void Arrange_replays_from_trace()
+    {
+        var session = RunSession.Start(7, Prototype());
+        Assert.True(session.Execute(Arrange(SwapKingAndQueen())).Accepted);
+        var replay = RunSession.Replay(RunJson.Read<RunTrace>(RunJson.Write(session.Trace)));
+        Assert.Equal(RunJson.Hash(session.State), RunJson.Hash(replay.State));
+        Assert.Equal(session.State.Inventory.Data.ToString(), replay.State.Inventory.Data.ToString());
+    }
 }

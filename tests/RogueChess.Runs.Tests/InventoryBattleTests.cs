@@ -55,23 +55,7 @@ public class InventoryBattleTests
         }).ToList(),
     };
 
-    /// <summary>Test-only seam until <c>inventory.arrange</c> exists: walking onto this stop rewrites the inventory
-    /// and leaves, as rearranging on the map will.</summary>
-    private sealed class ArrangeStop : IEncounterHandler
-    {
-        public string Version => "test-arrange-v1";
-        public EncounterDefinition Resolve(EncounterDefinition definition) => definition;
-        public StatePayload Generate(EncounterDefinition definition, ulong seed) => StatePayload.From("arrange", new { });
-        public void Enter(EncounterContext context)
-        {
-            context.State.Inventory = RunJson.Decode<RunInventory>(context.Encounter.Definition.Parameters).ToPayload();
-            context.Complete(EncounterContext.Left);
-        }
-        public void Execute(EncounterContext context, RunCommand command) => throw new CommandRejectedException("Nothing to do here.");
-    }
-
-    /// <summary>Test-only seam: the inn's battle, plus <c>test.arrange</c> (rewrite the inventory mid-fight) and
-    /// <c>test.win</c> (end the fight won, so a rematch can be played).</summary>
+    /// <summary>Test-only seam: the inn's battle, plus <c>test.win</c> (end the fight won, so a rematch can be played).</summary>
     private sealed class SeamBattle : IEncounterHandler
     {
         private readonly BattleHandler _inner = new(requireInnBoard: true);
@@ -82,25 +66,24 @@ public class InventoryBattleTests
         public void Enter(EncounterContext context) => _inner.Enter(context);
         public void Execute(EncounterContext context, RunCommand command)
         {
-            if (command.Type == "test.arrange") context.State.Inventory = RunJson.Decode<RunInventory>(command.Parameters).ToPayload();
-            else if (command.Type == "test.win") context.Complete("player");
+            if (command.Type == "test.win") context.Complete("player");
             else _inner.Execute(context, command);
         }
     }
 
     private static EncounterRegistry Registry()
     {
-        var registry = new EncounterRegistry().Register("bartender", new SeamBattle()).Register("arrange", new ArrangeStop());
+        var registry = new EncounterRegistry().Register("bartender", new SeamBattle());
         foreach (var kind in Prototype().Encounters.Select(e => e.Kind).Distinct().Where(k => k != "bartender"))
             registry.Register(kind, EncounterRegistry.CreateDefault().Get(kind));
         return registry;
     }
 
-    private static RunDefinition WithArrangeStop(RunInventory inventory)
+    /// <summary>The <c>inventory.arrange</c> command that turns the default case into <see cref="Swapped"/>.</summary>
+    private static RunCommand ArrangeSwapped()
     {
-        var definition = Prototype();
-        return definition with { Encounters = definition.Encounters.Append(new EncounterDefinition
-            { Id = "arrange", Kind = "arrange", X = 1, Y = 0, Parameters = RunJson.Data(inventory) }).ToList() };
+        var target = Swapped().Pieces.Select(p => new Slot(p.Col, p.Row)).ToList();
+        return RunCommand.Create("inventory.arrange", new ArrangeInventory(target));
     }
 
     private static RunCommand QuietMove(RunState state)
@@ -154,8 +137,8 @@ public class InventoryBattleTests
     [Fact]
     public void Rearranged_layout_is_used_by_pre_generated_encounter()
     {
-        var session = RunSession.Start(5, WithArrangeStop(Swapped()), Registry());
-        Assert.True(session.Execute(Walk(1, 0)).Accepted);
+        var session = RunSession.Start(5, Prototype());
+        Assert.True(session.Execute(ArrangeSwapped()).Accepted);
         Assert.Equal(Swapped(), RunInventory.Read(session.State.Inventory));
         Assert.True(session.Execute(Walk(2, 1)).Accepted);
         var board = Board(session.State);
@@ -169,14 +152,17 @@ public class InventoryBattleTests
         var session = RunSession.Start(5, Prototype(), Registry());
         Assert.True(session.Execute(Walk(2, 1)).Accepted);
         Assert.Equal(2, KingFile(Board(session.State)));
-        // The case changes mid-fight: the fight in progress keeps its pieces where they are.
-        Assert.True(session.Execute(Command("test.arrange", Swapped())).Accepted);
+        // The case can't be rearranged mid-fight, so the fight in progress keeps its pieces where they are.
+        Assert.False(session.Execute(ArrangeSwapped()).Accepted);
+        Assert.False(session.Execute(RunCommand.Create("inventory.arrange", new ArrangeInventory(
+            Swapped().Pieces.Select(p => new Slot(p.Col, p.Row)).ToList()), Inn)).Accepted);
         Assert.Equal(2, KingFile(Board(session.State)));
         Assert.True(session.Execute(QuietMove(session.State)).Accepted);
         Assert.Equal(2, KingFile(Board(session.State)));
         // A rematch is a fresh battle, placed from the case as it is now.
         Assert.True(session.Execute(Command("test.win")).Accepted);
         Assert.True(session.Execute(Walk(2, 0)).Accepted);
+        Assert.True(session.Execute(ArrangeSwapped()).Accepted);
         Assert.True(session.Execute(Walk(2, 1)).Accepted);
         Assert.Equal(1, session.State.Encounters.Single(e => e.Definition.Id == Inn).Rematches);
         Assert.Equal(Formation(Swapped()), White(Board(session.State)));
@@ -224,9 +210,9 @@ public class InventoryBattleTests
     [InlineData(31UL)]
     public void Placing_from_the_inventory_obeys_the_replay_contract(ulong seed)
     {
-        EncounterContractHarness.Verify(seed, WithArrangeStop(Swapped()), new[]
+        EncounterContractHarness.Verify(seed, Prototype(), new[]
         {
-            new Step(Walk(1, 0), Verify: s => Assert.Equal(Swapped(), RunInventory.Read(s.Inventory))),
+            new Step(ArrangeSwapped(), Verify: s => Assert.Equal(Swapped(), RunInventory.Read(s.Inventory))),
             new Step(Command("battle.undo"), Accepted: false),
             new Step(Walk(2, 1), Verify: s =>
             {
@@ -237,6 +223,6 @@ public class InventoryBattleTests
             new Step(QuietMove, DecisionMilliseconds: 40),
             new Step(Command("battle.undo"), Verify: s => Assert.Equal(Formation(Swapped()), White(Board(s)))),
             new Step(Command("battle.resign"), Verify: s => Assert.Equal(10, RunInventory.Read(s.Inventory).Pieces.Count)),
-        }, Registry);
+        });
     }
 }
