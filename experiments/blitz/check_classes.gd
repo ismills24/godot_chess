@@ -1,8 +1,8 @@
 extends SceneTree
 ## Drives a Protagonist Blitz run through the real UI and saves stills: the army draft page, the ladder after
-## picking, and the first fight after uncorking a Pawn in a Bottle from the HUD. Prints CHECK lines; exits 1 if one
+## picking, the first fight after uncorking a Pawn in a Bottle from the HUD, and (optional 4th) the map after conceding. Prints CHECK lines; exits 1 if one
 ## fails. Run (not headless):
-## Godot --path . --resolution 1600x900 --script res://experiments/blitz/check_classes.gd -- <draft.png> <ladder.png> <fight.png> --run-blitz=novice --run-seed=7 --run-class=protagonist
+## Godot --path . --resolution 1600x900 --script res://experiments/blitz/check_classes.gd -- <draft.png> <ladder.png> <fight.png> [conceded.png] --run-blitz=novice --run-seed=7 --run-class=protagonist
 
 var _failed := false
 
@@ -95,4 +95,17 @@ func _go() -> void:
 	_check(m.IsPlayerTurn(), "it's still your move")
 	_check(not m.CanUndo(), "undo can't take the bottle back")
 	await _shot(args[2])
+	# Conceding in Blitz ends the run: the map must say so and offer a way on, not sit there unclickable.
+	m.Leave()
+	var result: Label = null
+	for i in 600:
+		await process_frame
+		result = host.find_child("Result", true, false) as Label
+		if result:
+			break
+	_check(result != null and result.text.contains("lost"), "after conceding, the map opens its menu saying the run is lost")
+	_check(host.find_child("LadderMenu", true, false) != null, "the end-of-run menu offers New run and the main menu")
+	if args.size() > 3:
+		await _frames(5)
+		await _shot(args[3])
 	quit(1 if _failed else 0)

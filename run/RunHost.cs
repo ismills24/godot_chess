@@ -488,9 +488,17 @@ public partial class RunHost : Control
             background.AddChild(row);
             row.Call("show_items", items, anchor);
         }
+        // A finished run has nothing left to click on the map: open the menu with the result as its heading.
+        if (!open) ToggleLadderMenu();
         if (_decisionStart == 0) _decisionStart = Stopwatch.GetTimestamp();
     }
-    /// <summary>The ladder's menu, toggled with Escape: a modal over the map.</summary>
+    /// <summary>How a finished Blitz run ended, for the menu's heading; null while the run is still going.</summary>
+    private static string? LadderResult(RunState state)
+        => state.Phase != RunPhase.Ended ? null
+            : state.OutOfTime ? "Your time is up. The run is over."
+            : state.Encounters.All(e => e.Outcome is "player" or EncounterContext.Left) ? "You beat the gate. The run is won."
+            : "You lost. The run is over.";
+    /// <summary>The ladder's menu, toggled with Escape: a modal over the map. It opens by itself when the run ends.</summary>
     private void ToggleLadderMenu()
     {
         if (_ladderPage == null || Session?.State is not { } state) return;
@@ -512,13 +520,20 @@ public partial class RunHost : Control
         var buttons = new VBoxContainer { CustomMinimumSize = new Vector2(320, 0) };
         buttons.AddThemeConstantOverride("separation", 10);
         panel.AddChild(buttons);
-        Button(buttons, "Resume", ToggleLadderMenu);
+        if (LadderResult(state) is { } result)
+        {
+            var heading = new Label { Name = "Result", Text = result, HorizontalAlignment = HorizontalAlignment.Center };
+            heading.AddThemeFontSizeOverride("font_size", 24);
+            heading.AddThemeColorOverride("font_color", new Color("#ebd5aa"));
+            buttons.AddChild(heading);
+        }
+        Button(buttons, LadderResult(state) == null ? "Resume" : "View the map", ToggleLadderMenu);
         Button(buttons, "Inventory", ShowInventory).Disabled = state.Phase != RunPhase.Overworld
             || RunInventory.Read(state.Inventory).Pieces.Count == 0;
         Button(buttons, "Save and return to menu", () => { if (SaveNow()) GetTree().ChangeSceneToFile("res://menu/MainMenu.tscn"); });
         Button(buttons, "Run tools", ShowTools);
         Button(buttons, "New run...", ShowLobby);
-        buttons.GetChild<Button>(0).GrabFocus();
+        buttons.GetChildren().OfType<Button>().First().GrabFocus();
     }
     public override void _UnhandledInput(InputEvent @event)
     {
