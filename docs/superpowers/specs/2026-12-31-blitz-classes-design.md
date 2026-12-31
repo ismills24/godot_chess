@@ -7,8 +7,8 @@ Date: 2026-12-31 · Status: draft, awaiting approval
 Blitz runs start by choosing a **class**: the army, relics and consumables you begin the ladder with. Classes are
 meant to be tuned and added often, so a class is **data, not code**: a new class is a new entry in a JSON file.
 
-The first class is **the Protagonist**: 4 pawns, a knight, a bishop and the king, no relics, and one charge of a
-new consumable, **Pawn in a Bottle**.
+The first class is **the Protagonist**: no relics, one charge of a new consumable, **Pawn in a Bottle**, and an
+army **chosen from three generated sets** as the first thing you do in the run.
 
 Today a run's consumables are display-only cards (`ItemCards` in `common/encounter.gd`); nothing hands them to a
 fight. The engine already supports them (`ConsumableDef`, `Move.UseConsumable`, a free action), so this work also
@@ -16,15 +16,28 @@ makes **consumables reach the fights**: on the board as charges, usable from the
 
 ## Goals
 
-- `run/classes.json` lists the classes. Each has an id, a name, a short description, its pieces (piece id, case
-  slot, optional abilities), its relics (up to 3) and its consumables (up to 2). It is validated at load the way
-  the inventory is (`RunInventory.Validate`: one king, known ids, slots inside the 2x5 case).
-- The New run screen shows a **Class** picker when the mode is Blitz (next to Rank). The chosen class becomes the
-  run's starting inventory (`RunDefinition.Inventory` in `BlitzRun.Build`) and is recorded on the run definition
+- `run/classes.json` lists the classes. Each has an id, a name, a short description, its relics (up to 3), its
+  consumables (up to 2), and its army: **either** a fixed set of pieces (piece id, case slot, optional abilities)
+  **or** an army offer (`offers`, `pieceValue`, `minimumPawns`). It is validated at load (a fixed set the way the
+  inventory is, `RunInventory.Validate`: one king, known ids, slots inside the 2x5 case).
+- The New run screen shows a **Class** picker when the mode is Blitz (next to Rank). The chosen class sets the
+  run's starting relics and consumables (and its pieces, for a fixed set) in `BlitzRun.Build` and is recorded on the run definition
   as `Class` (bookkeeping, like `Rank`). `--run-blitz=<rank>` gets an optional `--run-class=<id>`, defaulting to
   the first class.
-- **The Protagonist:** back row knight (col 1), king (col 2), bishop (col 3); front row pawns in cols 0-3. No
-  relics. Consumables: `pawn-in-a-bottle`, empty.
+- **The Protagonist:** army offer of 3 sets, piece value 12, at least 3 pawns. No relics. Consumables:
+  `pawn-in-a-bottle`, empty.
+- **Army offer:** each set is a king plus pieces worth exactly `pieceValue` (pawn 1, knight 3, bishop 3, rook 5,
+  queen 9; the king is free and outside the budget), at least `minimumPawns` of them pawns, no abilities. A set
+  holds at most 9 pieces besides the king (the case has 10 slots). The sets on offer are all different. Generated
+  with `EncounterGenerator.GenerateArmy` (an `ArmySpec` with `HasKing`, the budget and the minimum pawns), seeded
+  from the run, redrawn when a set breaks the slot cap or repeats another.
+- **Choosing is the first stop of the run.** A class with an army offer puts a new stop kind, `army-draft`, before
+  the ladder's first fight; the run starts inside it. Its saved state is the sets on offer; its one command,
+  `draft.pick` (set index), writes the chosen set to the inventory and completes the stop. There is no leaving
+  without picking. A class with a fixed set has no draft stop and starts with that set.
+- **Arranging a chosen set in the case:** king at col 2 of the back row; pawns fill the front row from the centre
+  out (cols 2, 1, 3, 0, 4), then the back row; other pieces, most valuable first, fill the back row from the centre
+  out, then any slot left. The player can rearrange between games as today.
 - **Pawn in a Bottle** (`pawn-in-a-bottle`): pick an empty square that a piece can stand on, anywhere except the
   opponent's back rank; a pawn of yours appears there. It **can't move on the turn it arrives**. Like every
   consumable it is a **free action**: you still make your move that turn, with another piece.
@@ -41,8 +54,12 @@ makes **consumables reach the fights**: on the board as charges, usable from the
 - A demo GIF of Pawn in a Bottle, per CLAUDE.md: `<demosDir>/consumables/pawn-in-a-bottle.gif` via a
   `DemoScenario`.
 
+- **UI stays minimal:** the user plans a full UI overhaul later. The draft screen is three plain buttons, each
+  listing its set's pieces; the consumable cards just become clickable. No art or polish.
+
 ## Non-goals
 
+- UI polish of any of this (a full overhaul comes later).
 - More classes, or classes in Board runs (Board keeps the default inventory).
 - Relics reaching fights. The Protagonist has none; relics stay display-only for now.
 - The AI using consumables: the enemy holds none.
@@ -55,7 +72,12 @@ makes **consumables reach the fights**: on the board as charges, usable from the
 
 ## Approaches
 
-The choice was **when a used consumable leaves the inventory**.
+**Where the army is chosen:** on the New run screen (simple, but restarting rerolls the sets for free) or inside
+the run (chosen: saved with the run, no rerolling). Inside the run, as **a ladder stop (chosen)**, which gets
+saves, resume and replays from the existing encounter machinery, or as a pending choice on the run itself, which
+would teach the core run code, saves and replays a new concept for the same result.
+
+**When a used consumable leaves the inventory:**
 
 - **A. At the end of each fight:** charges on the board, leftovers written back when the fight ends. Undo would
   give a used item back, which the user ruled out.
@@ -86,12 +108,13 @@ The choice was **when a used consumable leaves the inventory**.
 
 - Uncorked's exact look on the board (a small cork/bottle marker, or a tint), in keeping with the status markers.
 - How the HUD card shows it is selected and how its charges read.
+- How the draft stop is drawn on the ladder map (any plain marker).
 - Where the bottle pawn's piece-case slot mapping lands in a multi-game battle (`CaseSlots.Map` already hands
   left-over white pieces to free slots).
 
 ## Calls made without the user (open to change)
 
-- Protagonist's layout: pawns in cols 0-3 (4 pawns can't centre in 5 columns). The player can rearrange anyway.
+- The arrangement rule for a chosen set, the 9-piece cap, distinct sets, and no abilities in the sets.
 - The bottle can't target walls or other blocking tiles; it can target your own back rank.
 - Undo is cleared by any consumable use, not just the bottle.
 - The class picker appears only for Blitz.
