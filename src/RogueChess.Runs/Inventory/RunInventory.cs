@@ -124,6 +124,25 @@ public sealed record RunInventory
         }).ToList();
     }
 
+    /// <summary>The consumables held, one entry per kind in slot order, with how many slots hold it. Validates first.</summary>
+    public IReadOnlyList<(ConsumableDef Def, int Charges)> ConsumableCharges(Catalog catalog)
+    {
+        Validate(catalog);
+        return Consumables.Where(c => c != null).GroupBy(c => c!, StringComparer.Ordinal)
+            .Select(g => (catalog.FindConsumable(g.Key)!, g.Count())).ToList();
+    }
+
+    /// <summary>The same inventory with the first slot holding <paramref name="consumableId"/> emptied. Throws
+    /// <see cref="FormatException"/> if no slot holds it.</summary>
+    public RunInventory Spend(string consumableId)
+    {
+        var slots = Consumables.ToList();
+        int i = slots.FindIndex(c => c == consumableId);
+        if (i < 0) throw new FormatException($"The inventory holds no '{consumableId}'.");
+        slots[i] = null;
+        return this with { Consumables = slots };
+    }
+
     public bool Equals(RunInventory? other) => other != null && Pieces.SequenceEqual(other.Pieces)
         && Relics.SequenceEqual(other.Relics) && Consumables.SequenceEqual(other.Consumables);
     public override int GetHashCode() => HashCode.Combine(Pieces.Count, Relics.Count, Consumables.Count);

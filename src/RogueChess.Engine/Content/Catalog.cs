@@ -48,7 +48,12 @@ public sealed class Catalog
     public Catalog AddRelic(string id, Func<Core.Side, RelicDef> factory, params string[] aliases) => Add(_relics, factory, id, aliases);
 
     public Catalog AddRoster(RosterDef def) => Add(_rosters, def, def.Id, Array.Empty<string>());
-    public Catalog AddConsumable(ConsumableDef def, params string[] aliases) => Add(_consumables, def, def.Id, aliases);
+    /// <summary>Registers a consumable, also as a global (by id) so saved positions holding its charges restore.</summary>
+    public Catalog AddConsumable(ConsumableDef def, params string[] aliases)
+    {
+        if (!_globals.ContainsKey(def.Id)) AddGlobal(def);
+        return Add(_consumables, def, def.Id, aliases);
+    }
 
     /// <summary>Every registered def once (aliases collapsed), in registration order. For palettes and pickers.</summary>
     public IReadOnlyList<PieceDef> Pieces => _pieces.Values.Distinct().ToList();

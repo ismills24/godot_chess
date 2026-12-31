@@ -65,6 +65,10 @@ public sealed class BattleState
     /// the JSON while false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Started { get; set; }
+    /// <summary>Whether the run's consumables have been put on the board as the player's charges (on first entry,
+    /// for generated and FEN battles alike). Left out of the JSON while false.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Equipped { get; set; }
 }
 public interface IBattleUndoPolicy
 {
@@ -172,6 +176,12 @@ public sealed class BattleHandler : IEncounterHandler
             battle.Started = true;
             battle.UndoPositions.Clear();
         }
+        if (!battle.Equipped)
+        {
+            Equip(board, context.State);
+            board.ClearHistory();
+            battle.Equipped = true;
+        }
         Advance(context, ref board, battle, parameters);
         battle.Position = board.Capture();
         context.Encounter.Data = StatePayload.From("battle", battle);
@@ -189,7 +199,19 @@ public sealed class BattleHandler : IEncounterHandler
                 var requested = RunJson.Decode<BattleMove>(command.Parameters);
                 var legal = new List<Move>();
                 MoveGenerator.GenerateLegal(board, legal);
-                var candidates = legal.Where(m => m.From == requested.From && m.To == requested.To
+                if (requested.Consumable is { } consumableId)
+                {
+                    var use = legal.FirstOrDefault(m => m.IsConsumable && m.To == requested.To
+                        && board.Globals[m.Aux].Def.Id == consumableId);
+                    if (!use.IsConsumable) throw new CommandRejectedException("You can't use that here.");
+                    Play(context, board, use);
+                    context.State.Inventory = RunInventory.Read(context.State.Inventory).Spend(consumableId).ToPayload();
+                    // A used item is gone for good: undo can't go back past it.
+                    battle.UndoPositions.Clear();
+                    Advance(context, ref board, battle, parameters);
+                    break;
+                }
+                var candidates = legal.Where(m => !m.IsConsumable && m.From == requested.From && m.To == requested.To
                     && m.Is(MoveFlags.Free) == requested.Free && m.IsSpell == requested.Spell
                     && (requested.Promotion < 0 || m.Promotion == requested.Promotion)).ToList();
                 if (candidates.Count == 0) throw new CommandRejectedException("That move is not legal.");
@@ -286,6 +308,7 @@ public sealed class BattleHandler : IEncounterHandler
             next.Width, next.Height, RunRandom.Derive(context.Seed, $"{id}/placement/stage{stage}"),
             next.StandardRules ? RuleSet.Standard : RuleSet.Rogue);
         foreach (var (def, vars) in CreateBoardEffects(_catalog, next)) state.AddGlobal(def, vars);
+        Equip(state, context.State);
         state.SeedRandom(RunRandom.Derive(context.Seed, $"{id}/battle/stage{stage}"));
         Game.BeginGame(state);
         state.ClearHistory();
@@ -293,6 +316,12 @@ public sealed class BattleHandler : IEncounterHandler
         battle.UndoPositions.Clear();
         context.Effects.Add(new BattleStep(state.Capture(), -1, -1, false, NewGame: true));
         return state;
+    }
+
+    /// <summary>The run's consumables as the player's charges on <paramref name="board"/>: one global per kind.</summary>
+    private void Equip(GameState board, RunState run)
+    {
+        foreach (var (def, charges) in RunInventory.Read(run.Inventory).ConsumableCharges(_catalog)) def.Give(board, charges, 0);
     }
 
     private static ArmyPiece Carry(Piece piece) => new(piece.Def, piece.Abilities.Select(a => a.Def).ToList(),
@@ -304,7 +333,7 @@ public sealed class BattleHandler : IEncounterHandler
         var result = Game.PlayTurn(board, move);
         if (!result.Accepted) throw new InvalidOperationException($"Battle resolution failed: {result.RejectReason}");
         board.ClearHistory();
-        context.Effects.Add(new BattleStep(board.Capture(), move.IsSpell ? move.To : move.From, move.To, enemy));
+        context.Effects.Add(new BattleStep(board.Capture(), move.IsSpell || move.IsConsumable ? move.To : move.From, move.To, enemy));
         // Clock time the engine gives or takes from your side (Chrono capture, clock relics) goes on the run clock.
         if (result.WhiteClockDeltaMs != 0) context.AdjustTimer(result.WhiteClockDeltaMs, "battle");
     }

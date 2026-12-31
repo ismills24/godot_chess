@@ -123,7 +123,9 @@ public sealed record WorldMove(int X, int Y);
 /// Both are left out of the JSON when false, so existing traces read and hash as before.</summary>
 public sealed record BattleMove(int From, int To, int Promotion = -1,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Free = false,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Spell = false);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool Spell = false,
+    /// <summary>Use this consumable (its id) at <c>To</c> (-1 untargeted) instead of moving a piece; <c>From</c> is -1.</summary>
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Consumable = null);
 public sealed record CommandResult(bool Accepted, string? Reason, long Sequence, IReadOnlyList<RunEffect> Effects);
 public abstract record RunEffect;
 /// <summary>The run clock changed by <paramref name="DeltaMs"/> (not counting time spent deciding), because of

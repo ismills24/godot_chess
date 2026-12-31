@@ -67,7 +67,7 @@ public class RunTests
         Assert.Equal(2, Battle(session).Position.History.Length);
         Assert.Equal(Hash(session), Hash(RunSession.Replay(session.Trace)));
         // Shared reference for the Windows/Linux CI matrix. A semantics change requires deliberate versioning.
-        Assert.Equal("5491A24199B769616541DBB00E86A1365BDD4253CFD669092365CCCD9E280B92", Hash(session));
+        Assert.Equal("FA4DF0FBE1574BBEA9A795FCBF42ADB109980CC325B841438DCB450418B2C6B7", Hash(session));
     }
     [Fact] public void Illegal_stale_and_wrong_context_commands_do_not_change_state_or_history()
     {

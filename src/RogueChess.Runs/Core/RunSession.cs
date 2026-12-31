@@ -11,7 +11,7 @@ namespace RogueChess.Runs;
 public sealed class RunSession
 {
     public const string SimulationVersion = "runs-v1";
-    public const string ContentVersion = "engine-content-v4";
+    public const string ContentVersion = "engine-content-v5";
     /// <summary>The command a battle sends when the run clock runs out while you're thinking. Every battle command
     /// is charged its decision time first; this one only exists to be charged.</summary>
     public const string TimeoutCommand = "run.timeout";
