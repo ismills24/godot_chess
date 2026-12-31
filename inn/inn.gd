@@ -1,17 +1,13 @@
 extends "res://common/encounter.gd"
-## The inn: you're seated on a stool at the bar of THE HANGING PAWN. The bartender turns round
-## with the board and sets it down in front of you, then you lean in over it to play him: a game
-## of chess on the counter, your White against his Black. Rendered at full resolution, graded
+## The inn: you're seated on a stool at the bar of THE HANGING PAWN, leaning in over the board
+## the bartender has set down in front of you to play him: a game of chess on the counter, your
+## White against his Black. Rendered at full resolution, graded
 ## like the menu's pixel finish.
 
 const InnWorld := preload("res://inn/inn_world.gd")
 const Bartender := preload("res://inn/bartender.gd")
 const InnAmbience := preload("res://inn/inn_ambience.gd")
 const INN := "inn"
-const SERVE_AFTER := 0.3
-const TO_BOARD_SECONDS := 1.1
-const FOLLOW_RATE := 5.0
-const PLAY_FROM := Vector3(InnWorld.BAR_STOOL_AT.x - 0.2, 1.62, InnWorld.BAR_STOOL_AT.z)
 const PLAY_PITCH := 65.0
 const PLAY_DISTANCE := 0.9
 const BOARD_CENTRE := Vector3(InnWorld.BAR_BOARD_AT.x - 0.015, InnWorld.BAR_BOARD_AT.y + 0.03, InnWorld.BAR_BOARD_AT.z)
@@ -23,40 +19,17 @@ const BEER_TILE := "slippery"
 @onready var _world: InnWorld = $Stage/World
 @onready var _bartender: Bartender = $Stage/Bartender
 
-var _watching := false
-var _gaze := Vector3.ZERO
 var _pending_beer: Array = []
 var _drinking := false
 var _board_light: OmniLight3D
 var _ambience: InnAmbience
 
 
-func _process(delta: float) -> void:
-	if _watching:
-		# The eyes follow the bartender as he brings the board.
-		_gaze = _gaze.lerp(_bartender.head_position(), 1.0 - exp(-FOLLOW_RATE * delta))
-		_camera.transform = _shot(PLAY_FROM, _gaze)
-
-
-func _on_served() -> void:
-	_watching = false
-	_bartender.fold_arms()
-	_ambience.focus(TO_BOARD_SECONDS)
-	var from := _camera.transform
-	var tween := create_tween()
-	tween.tween_method(func(t: float) -> void:
-		_camera.transform = from.interpolate_with(_lean_shot(), t)
-		_set_zoom(lerpf(1.0, LEAN_ZOOM, t)),
-		0.0, 1.0, TO_BOARD_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(_begin_play)
-
-
 ## Compiles every shader the encounter will use before any of it is seen, behind a cover:
 ## the room and the bartender from the stool, then the play view (the board on the counter,
 ## a move marked, beer spilled on it). The Compatibility renderer compiles a
 ## shader the first time it's drawn, stalling that frame, and for the inn that adds up to
-## seconds of stalls through the intro and again as play begins; done here, the intro and the
-## game then run smoothly.
+## seconds of stalls as play begins; done here, the game then runs smoothly.
 func _warm_up() -> void:
 	if ShaderWarmup.warmed(INN) and not prewarm:
 		# Already compiled this session (at launch, or an earlier visit): nothing to wait for.
@@ -176,17 +149,12 @@ func _case_home() -> Transform3D:
 
 
 func _start_encounter() -> void:
-	var intro := not (_reduced_motion or skip_intro)
-	if intro:
-		# Already on the stool, watching his back; he turns round with the board.
-		_gaze = _bartender.head_position()
-		_camera.transform = _shot(PLAY_FROM, _gaze)
-	else:
-		_bartender.serve(true)
-		_zoom = LEAN_ZOOM
-		_camera.transform = _lean_shot()
-		_frame_stage()
-		_bartender.fold_arms(0.0)
+	# No entrance: already seated, leaning in over the board he has set down.
+	_bartender.serve(true)
+	_zoom = LEAN_ZOOM
+	_camera.transform = _lean_shot()
+	_frame_stage()
+	_bartender.fold_arms(0.0)
 	await _warm_up()
 	if not is_inside_tree():
 		return
@@ -196,13 +164,8 @@ func _start_encounter() -> void:
 	_ambience = InnAmbience.new()
 	add_child(_ambience)
 	_ambience.start()
-	if intro:
-		_watching = true
-		_bartender.served.connect(_on_served)
-		get_tree().create_timer(SERVE_AFTER).timeout.connect(_bartender.serve)
-	else:
-		_ambience.focus(0.0)
-		_begin_play()
+	_ambience.focus(0.0)
+	_begin_play()
 
 
 func _play_started() -> void:
