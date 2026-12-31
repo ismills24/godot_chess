@@ -33,6 +33,11 @@ public abstract class ConsumableDef : GlobalDef
     /// <summary>Material value of one unused charge for the AI (pawn = 1), so it isn't spent for nothing.</summary>
     public int Value { get; }
 
+    /// <summary>Whether the AI searches the opponent's uses of this consumable below its root move. True by default (it
+    /// defends against a Haste Draught); false for one with targets on most squares, whose uses would multiply the
+    /// search and bend the AI's play toward drops that may never come.</summary>
+    public virtual bool SearchOpponentUses => true;
+
     /// <summary>Variable slot holding <paramref name="side"/>'s charges.</summary>
     public static int ChargesVar(Side side) => (int)side;
 

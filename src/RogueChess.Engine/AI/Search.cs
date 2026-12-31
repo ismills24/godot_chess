@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using RogueChess.Engine.Content;
 using RogueChess.Engine.Core;
 using RogueChess.Engine.Resolution;
 using RogueChess.Engine.Rules;
@@ -320,6 +321,7 @@ internal sealed class Search
         var moves = _lists[ply];
         moves.Clear();
         MoveGenerator.GenerateLegal(_s, moves);
+        DropOpponentConsumables(moves);
         if (moves.Count == 0) return NoMoves(ply);
         ScoreMoves(ply, moves, hasTtMove, ttMove, capturesOnly: false);
 
@@ -387,6 +389,7 @@ internal sealed class Search
         var moves = _lists[ply];
         moves.Clear();
         MoveGenerator.GenerateLegal(_s, moves);
+        DropOpponentConsumables(moves);
         ScoreMoves(ply, moves, false, default, capturesOnly: true);
 
         var mover = _s.SideToMove;
@@ -464,6 +467,21 @@ internal sealed class Search
     }
 
     /// <summary>Draws are worth -contempt to the agent and +contempt to its opponent.</summary>
+    /// <summary>
+    /// Below the root, the opponent's uses of a consumable that opts out (<see cref="ConsumableDef.SearchOpponentUses"/>,
+    /// e.g. a Pawn in a Bottle with a target on almost every empty square) aren't searched: they would multiply the tree
+    /// and bend the AI's play toward uses that may never come. Kept when they are the side's only legal moves, so mate
+    /// and stalemate are still read right.
+    /// </summary>
+    private void DropOpponentConsumables(List<Move> moves)
+    {
+        if (_s.SideToMove == _rootSide) return;
+        bool Skipped(Move m) => m.IsConsumable && _s.Globals[m.Aux].Def is ConsumableDef { SearchOpponentUses: false };
+        bool other = false;
+        foreach (var m in moves) if (!Skipped(m)) { other = true; break; }
+        if (other) moves.RemoveAll(Skipped);
+    }
+
     private int DrawScore() => _s.SideToMove == _rootSide ? -_profile.Contempt : _profile.Contempt;
 
     private bool IsRepetition(int ply)

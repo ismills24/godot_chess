@@ -83,6 +83,9 @@ public sealed class PawnInABottle : ConsumableDef
         "Place a pawn of yours on any empty square except the enemy's back rank. It can't move this turn.",
         requiresTarget: true, value: 1) { }
 
+    /// <summary>A target on almost every empty square: the AI doesn't search the opponent's drops.</summary>
+    public override bool SearchOpponentUses => false;
+
     public override void GenerateTargets(IBoardView board, Side owner, List<int> targets)
     {
         for (int sq = 0; sq < board.Width * board.Height; sq++)
