@@ -232,7 +232,7 @@ public partial class InnMatch : Node
     public string BoardStyle() => RunJson.Decode<BattleParameters>(Encounter().Definition.Parameters).Stage(Stage()).BoardStyle ?? "";
     /// <summary>In a run where any loss ends it (Blitz), conceding ends the whole run.</summary>
     public bool LossEndsRun() => RunHost.Active?.Session?.State.EndOnLoss == true;
-    public bool CanUndo() => _readyForInput && !_finished && Encounter().Data.As<BattleState>("battle").UndoPositions.Count > 0;
+    public bool CanUndo() => _readyForInput && !_finished && Encounter().Data.As<BattleState>("battle").CanUndo;
     public bool IsMine(int square) => square >= 0 && square < _state.Area && IsPlayerTurn()
         && _state.PieceAt(square) is { Side: Side.White };
     public Godot.Collections.Array<Godot.Collections.Dictionary> Pieces()

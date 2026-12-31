@@ -182,6 +182,24 @@ public class ConsumableBattleTests
         });
     }
 
+    /// <summary>The piece case beside the board reads the formation from the first undo position: a bottle used mid-game
+    /// must stop undo without losing it.</summary>
+    [Fact]
+    public void A_mid_game_bottle_keeps_the_formation_as_the_first_undo_position()
+    {
+        var session = RunSession.Start(5, Definition(Holding(Bottle, null)));
+        Assert.True(session.Execute(Enter).Accepted);
+        string formation = RunJson.Hash(Battle(session.State).Position);
+        Assert.True(session.Execute(QuietMove(session.State)).Accepted);
+        Assert.True(session.Execute(Use(BottleSquare(session.State))).Accepted);
+        Assert.False(session.Execute(RunCommand.Create("battle.undo", new { }, "battle")).Accepted);
+        Assert.True(session.Execute(QuietMove(session.State)).Accepted);
+        Assert.Equal(formation, RunJson.Hash(Battle(session.State).UndoPositions[0]));
+        Assert.True(session.Execute(RunCommand.Create("battle.undo", new { }, "battle")).Accepted);
+        Assert.False(session.Execute(RunCommand.Create("battle.undo", new { }, "battle")).Accepted);
+        Assert.Equal(formation, RunJson.Hash(Battle(session.State).UndoPositions[0]));
+    }
+
     private static RunDefinition GateDefinition(RunInventory player)
     {
         string dir = AppContext.BaseDirectory;

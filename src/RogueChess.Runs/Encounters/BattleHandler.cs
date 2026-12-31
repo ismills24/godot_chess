@@ -69,6 +69,13 @@ public sealed class BattleState
     /// for generated and FEN battles alike). Left out of the JSON while false.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Equipped { get; set; }
+    /// <summary>Undo can't go back below this many <see cref="UndoPositions"/>: a used consumable is gone for good. The
+    /// list itself is kept, so its first entry stays the formation (the piece case reads it). Left out of the JSON at 0.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int UndoFloor { get; set; }
+    /// <summary>Whether a <c>battle.undo</c> has a position to go back to.</summary>
+    [JsonIgnore]
+    public bool CanUndo => UndoPositions.Count > UndoFloor;
 }
 public interface IBattleUndoPolicy
 {
@@ -175,6 +182,7 @@ public sealed class BattleHandler : IEncounterHandler
             Begin(board);
             battle.Started = true;
             battle.UndoPositions.Clear();
+            battle.UndoFloor = 0;
         }
         if (!battle.Equipped)
         {
@@ -207,7 +215,7 @@ public sealed class BattleHandler : IEncounterHandler
                     Play(context, board, use);
                     context.State.Inventory = RunInventory.Read(context.State.Inventory).Spend(consumableId).ToPayload();
                     // A used item is gone for good: undo can't go back past it.
-                    battle.UndoPositions.Clear();
+                    battle.UndoFloor = battle.UndoPositions.Count;
                     Advance(context, ref board, battle, parameters);
                     break;
                 }
@@ -220,7 +228,7 @@ public sealed class BattleHandler : IEncounterHandler
                 Advance(context, ref board, battle, parameters);
                 break;
             case "battle.undo":
-                if (!parameters.Stage(battle.Stage).AllowUndo || battle.UndoPositions.Count == 0) throw new CommandRejectedException("No move to undo.");
+                if (!parameters.Stage(battle.Stage).AllowUndo || !battle.CanUndo) throw new CommandRejectedException("No move to undo.");
                 _undoPolicy.Apply(context); // Inventory costs survive board restoration, and transaction rollback covers rejection.
                 board = GameState.Restore(battle.UndoPositions[^1], _catalog);
                 battle.UndoPositions.RemoveAt(battle.UndoPositions.Count - 1);
@@ -314,6 +322,7 @@ public sealed class BattleHandler : IEncounterHandler
         state.ClearHistory();
         battle.Stage = stage;
         battle.UndoPositions.Clear();
+        battle.UndoFloor = 0;
         context.Effects.Add(new BattleStep(state.Capture(), -1, -1, false, NewGame: true));
         return state;
     }
