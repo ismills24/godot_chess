@@ -1,7 +1,7 @@
 extends SceneTree
-## Stills of Blitz mode: the New-run picker with Blitz chosen, the ladder map after the first three stops, and the
-## encounter icon set. Run (not headless):
-## Godot --path . --resolution 1600x900 --script res://experiments/blitz/capture_blitz.gd -- <picker.png> <map.png> <icons.png>
+## Stills of Blitz mode: the New-run picker with Blitz chosen, the ladder map after the first three stops, the
+## ladder's stop icons, and (optionally) the map with its Escape menu open. Run (not headless):
+## Godot --path . --resolution 1600x900 --script res://experiments/blitz/capture_blitz.gd -- <picker.png> <map.png> <icons.png> [menu.png]
 
 
 func _init() -> void:
@@ -34,6 +34,15 @@ func _go() -> void:
 	for frame in 10:
 		await process_frame
 	await _shot(args[1])
+	if args.size() > 3:
+		var escape := InputEventKey.new()
+		escape.keycode = KEY_ESCAPE
+		escape.pressed = true
+		root.push_input(escape)
+		for frame in 5:
+			await process_frame
+		assert(host.find_child("LadderMenu", true, false) != null, "Escape did not open the ladder menu")
+		await _shot(args[3])
 	host.queue_free()
 	_icons()
 	for frame in 10:
@@ -51,8 +60,8 @@ func _icons() -> void:
 	row.position = Vector2(80, 330)
 	row.add_theme_constant_override("separation", 40)
 	bg.add_child(row)
-	for pair in [["inn", "The inn"], ["gutter", "The gutter"], ["sewer", "The sewer"], ["rooftop", "The rooftop"],
-			["forge", "The forge"], ["town_gate", "The town gate"], ["regular", "Regular"], ["shop", "The shop"]]:
+	for pair in [["piece_king", "Your army"], ["piece_pawn", "Regular"], ["piece_knight", "Miniboss\n(gutter, rooftop, forge)"],
+			["piece_bishop", "Miniboss\n(inn, sewer)"], ["piece_queen", "Boss"], ["shop", "Shop"]]:
 		var box := VBoxContainer.new()
 		var icon := TextureRect.new()
 		icon.texture = load("res://run/icons/%s.svg" % pair[0])

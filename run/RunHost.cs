@@ -147,6 +147,8 @@ public partial class RunHost : Control
         _viewGeneration++;
         _replayCancellation?.Cancel();
         if (_view != null) { RemoveChild(_view); _view.QueueFree(); }
+        _ladderPage = null;
+        _ladderMenu = null;
         _view = node;
         AddChild(node);
     }
@@ -390,90 +392,141 @@ public partial class RunHost : Control
         square.VerticalIconAlignment = VerticalAlignment.Top;
         square.AddThemeConstantOverride("icon_max_width", 44);
     }
-    /// <summary>What a ladder stop is called on the map: its kind's label, "Miniboss"/"Boss" for the places.</summary>
-    private static string StopLabel(EncounterState stop)
+    /// <summary>The piece that stands for a ladder stop: a pawn for a regular fight, a knight or a bishop for a
+    /// miniboss (by place), the queen for the boss, the king for the army draft and the coin purse for the shop.</summary>
+    private static string StopIcon(EncounterState stop)
     {
-        string id = stop.Definition.Id;
-        string place = MapLabels.GetValueOrDefault(stop.Definition.Kind, stop.Definition.Name);
-        return id.StartsWith("miniboss", StringComparison.Ordinal) ? $"Miniboss\n{place}"
-            : id.StartsWith("boss", StringComparison.Ordinal) ? $"Boss\n{place}" : place;
+        string id = stop.Definition.Id, kind = stop.Definition.Kind;
+        if (kind == "shop") return "res://run/icons/shop.svg";
+        if (kind == ArmyDraftHandler.Kind) return "res://run/icons/piece_king.svg";
+        if (id.StartsWith("boss", StringComparison.Ordinal)) return "res://run/icons/piece_queen.svg";
+        if (id.StartsWith("miniboss", StringComparison.Ordinal))
+            return kind is "bartender" or "sewer" ? "res://run/icons/piece_bishop.svg" : "res://run/icons/piece_knight.svg";
+        return "res://run/icons/piece_pawn.svg";
     }
-    /// <summary>A Blitz run: the whole ladder in one row, you on the left, only the next stop open.</summary>
+    private static readonly Vector2 StopSize = new(70, 84);
+    /// <summary>The Blitz ladder page's root while it is shown: Escape opens its menu only there.</summary>
+    private Control? _ladderPage;
+    private Control? _ladderMenu;
+    /// <summary>A Blitz run: a bar of pieces across the top, one per stop, only the next one open. A beaten stop's
+    /// piece lies on its side. Your relics and consumables sit in the top corners as in a fight; Escape opens the menu.</summary>
     private void ShowLadder(RunState state)
     {
         var header = Session!.Trace.Header.Definition;
         string rankName = Blitz.Ranks.FirstOrDefault(r => r.Id == header.Rank)?.Name ?? header.Rank ?? "?";
         var next = state.NextStop;
-        bool won = state.Phase == RunPhase.Ended && state.Encounters.All(e => e.Outcome is "player" or EncounterContext.Left);
-        string subtitle = state.OutOfTime ? "Your time is up. The run is over."
-            : won ? "You beat the gate. The run is won."
-            : state.Phase == RunPhase.Ended ? "You lost. The run is over."
-            : $"Blitz · {rankName}. Step forward to the next stop.";
-        if (next != null && state.Phase != RunPhase.Ended && _presentations.TryGetValue(next.Definition.Kind, out var nextView)
+        bool open = state.Phase != RunPhase.Ended;
+        if (next != null && open && _presentations.TryGetValue(next.Definition.Kind, out var nextView)
             && nextView.ScenePath is { } path) RequestScene(path);
-        var page = Page("The road to the gate", subtitle);
-        var row = new HBoxContainer { Name = "Ladder" };
-        row.AddThemeConstantOverride("separation", 4);
-        page.AddChild(row);
-        for (int x = 0; x < state.Width; x++)
+        var background = new ColorRect { Name = "LadderPage", Color = new Color("#142126"), MouseFilter = MouseFilterEnum.Ignore };
+        background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        SetView(background);
+        _ladderPage = background;
+        var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin, MouseFilter = MouseFilterEnum.Ignore };
+        column.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
+        column.OffsetTop = 22;
+        column.AddThemeConstantOverride("separation", 12);
+        background.AddChild(column);
+        var bar = new HBoxContainer { Name = "Ladder", Alignment = BoxContainer.AlignmentMode.Center };
+        bar.AddThemeConstantOverride("separation", 6);
+        column.AddChild(bar);
+        foreach (var stop in state.Encounters.Where(e => e.Definition.Y == 0).OrderBy(e => e.Definition.X))
         {
-            int targetX = x;
-            var stop = state.Encounters.SingleOrDefault(e => e.Definition.X == x && e.Definition.Y == 0);
-            bool player = state.X == x;
-            bool isNext = stop != null && stop == next && state.Phase != RunPhase.Ended;
-            string status = stop == null ? "Start" : stop.Status != EncounterStatus.Completed ? ""
-                : stop.Outcome == "player" ? "Won" : stop.Outcome == EncounterContext.Left ? "Passed" : "Lost";
-            string text = (stop == null ? "" : StopLabel(stop)) + (status == "" ? "" : $"\n{status}") + (player ? "\nYOU" : "");
-            var square = Button(row, text, () => MoveWorld(targetX, 0));
-            square.Name = $"Stop_{x}";
-            square.CustomMinimumSize = new Vector2(132, 150);
+            int targetX = stop.Definition.X;
+            bool isNext = stop == next && open;
+            bool done = stop.Status == EncounterStatus.Completed;
+            bool beaten = done && stop.Outcome == "player" && stop.Definition.Kind != "shop";
+            bool lost = done && stop.Outcome is not ("player" or EncounterContext.Left);
+            var square = Button(bar, "", () => MoveWorld(targetX, 0));
+            square.Name = $"Stop_{targetX}";
+            square.CustomMinimumSize = StopSize;
             square.Disabled = !isNext;
-            square.TooltipText = stop?.Definition.Name ?? "Where you start";
-            if (stop != null && KindIcon(stop.Definition.Kind) is { } icon) Iconize(square, icon);
-            var fill = new StyleBoxFlat { BgColor = isNext ? new Color("#9f814b") : player ? new Color("#6f5c38")
-                : stop?.Status == EncounterStatus.Completed ? new Color("#1d2b2f") : (x % 2 == 0 ? new Color("#425558") : new Color("#283a40")) };
-            fill.SetCornerRadiusAll(4);
-            foreach (string style in new[] { "normal", "disabled", "hover", "pressed" }) square.AddThemeStyleboxOverride(style, fill);
-            square.AddThemeColorOverride("font_color", new Color("#f4e7cd"));
-            square.AddThemeColorOverride("font_disabled_color", stop?.Status == EncounterStatus.Completed ? new Color("#7d8b8a") : new Color("#d6dcd6"));
-            if (stop?.Status == EncounterStatus.Completed) square.Modulate = new Color(1, 1, 1, 0.75f);
+            square.FocusMode = FocusModeEnum.None;
+            square.TooltipText = stop.Definition.Name;
+            var fill = new StyleBoxFlat { BgColor = isNext ? new Color("#9f814b", 0.55f) : new Color(0, 0, 0, 0) };
+            fill.SetCornerRadiusAll(8);
+            if (isNext) { fill.SetBorderWidthAll(2); fill.BorderColor = new Color("#e8c37a"); }
+            var hover = (StyleBoxFlat)fill.Duplicate();
+            if (isNext) hover.BgColor = new Color("#b8955a", 0.7f);
+            foreach (string style in new[] { "normal", "disabled", "pressed", "focus" }) square.AddThemeStyleboxOverride(style, fill);
+            square.AddThemeStyleboxOverride("hover", hover);
+            var piece = new TextureRect
+            {
+                Name = "Piece", Texture = GD.Load<Texture2D>(StopIcon(stop)), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore,
+            };
+            piece.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            piece.OffsetLeft = piece.OffsetRight = 0;
+            piece.OffsetTop = 6; piece.OffsetBottom = -6;
+            square.AddChild(piece);
+            // Beaten: tipped over onto its side, resting on the same ground line it stood on.
+            if (beaten)
+            {
+                piece.PivotOffset = (StopSize - new Vector2(0, 12)) / 2;
+                piece.Rotation = -Mathf.Pi / 2;
+                piece.Position += new Vector2(0, 9);
+            }
+            piece.Modulate = lost ? new Color("#d9776a") : done ? new Color(1, 1, 1, 0.45f)
+                : isNext ? Colors.White : new Color(1, 1, 1, 0.8f);
         }
-        var details = new HBoxContainer();
-        details.AddThemeConstantOverride("separation", 48);
-        page.AddChild(details);
-        var stats = new VBoxContainer();
-        stats.AddThemeConstantOverride("separation", 10);
-        details.AddChild(stats);
-        void Stat(string text, int size = 26)
+        var rank = new Label { Name = "Rank", Text = rankName, HorizontalAlignment = HorizontalAlignment.Center };
+        rank.AddThemeFontSizeOverride("font_size", 22);
+        rank.AddThemeColorOverride("font_color", new Color("#ebd5aa"));
+        column.AddChild(rank);
+        string stats = $"Gold  {state.Gold ?? 0}" + (state.TimerMs is { } timeLeft ? $"      Time left  {RunClockText(timeLeft)}" : "");
+        var line = new Label { Name = "Stats", Text = stats, HorizontalAlignment = HorizontalAlignment.Center };
+        line.AddThemeFontSizeOverride("font_size", 18);
+        line.AddThemeColorOverride("font_color", new Color("#aeb9b8"));
+        column.AddChild(line);
+        var catalog = _catalog ??= ContentLibrary.CreateCatalog();
+        var inventory = RunInventory.Read(state.Inventory);
+        var cards = GD.Load<Script>("res://common/item_cards.gd");
+        foreach (var (items, anchor) in new[] { (InnMatch.RelicCards(catalog, inventory), "left"), (InnMatch.ConsumableCards(catalog, inventory), "right") })
         {
-            var label = new Label { Text = text };
-            label.AddThemeFontSizeOverride("font_size", size);
-            stats.AddChild(label);
+            var row = (Control)cards.Call("new");
+            row.Name = anchor == "left" ? "Relics" : "Consumables";
+            background.AddChild(row);
+            row.Call("show_items", items, anchor);
         }
-        Stat($"Rank  {rankName}");
-        Stat($"Gold  {state.Gold ?? 0}");
-        if (state.TimerMs is { } timeLeft) Stat($"Time left  {RunClockText(timeLeft)}");
-        Stat($"Seed {Session.Trace.Header.Seed}", 16);
-        var ladder = new VBoxContainer();
-        details.AddChild(ladder);
-        for (int i = 0; i < state.Encounters.Count; i++)
-        {
-            var stop = state.Encounters[i];
-            string reward = stop.Definition.Gold is > 0 and var g ? $"  (+{g} gold)" : "";
-            var line = new Label { Text = $"{i + 1}. {StopLabel(stop).Replace("\n", ": ")}{reward}" };
-            if (stop.Status == EncounterStatus.Completed) line.Modulate = new Color(1, 1, 1, 0.5f);
-            if (stop == next && state.Phase != RunPhase.Ended) line.AddThemeColorOverride("font_color", new Color("#e8c37a"));
-            ladder.AddChild(line);
-        }
-        var buttons = new VBoxContainer();
+        if (_decisionStart == 0) _decisionStart = Stopwatch.GetTimestamp();
+    }
+    /// <summary>The ladder's menu, toggled with Escape: a modal over the map.</summary>
+    private void ToggleLadderMenu()
+    {
+        if (_ladderPage == null || Session?.State is not { } state) return;
+        if (_ladderMenu != null && IsInstanceValid(_ladderMenu)) { _ladderMenu.QueueFree(); _ladderMenu = null; return; }
+        var shade = new ColorRect { Name = "LadderMenu", Color = new Color(0, 0, 0, 0.6f), MouseFilter = MouseFilterEnum.Stop };
+        shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _ladderPage.AddChild(shade);
+        _ladderMenu = shade;
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        shade.AddChild(center);
+        var panel = new PanelContainer();
+        var style = new StyleBoxFlat { BgColor = new Color("#1d2b2f"), BorderColor = new Color("#c9a45c") };
+        style.SetBorderWidthAll(2);
+        style.SetCornerRadiusAll(8);
+        style.SetContentMarginAll(24);
+        panel.AddThemeStyleboxOverride("panel", style);
+        center.AddChild(panel);
+        var buttons = new VBoxContainer { CustomMinimumSize = new Vector2(320, 0) };
         buttons.AddThemeConstantOverride("separation", 10);
-        details.AddChild(buttons);
+        panel.AddChild(buttons);
+        Button(buttons, "Resume", ToggleLadderMenu);
         Button(buttons, "Inventory", ShowInventory).Disabled = state.Phase != RunPhase.Overworld
             || RunInventory.Read(state.Inventory).Pieces.Count == 0;
         Button(buttons, "Save and return to menu", () => { if (SaveNow()) GetTree().ChangeSceneToFile("res://menu/MainMenu.tscn"); });
         Button(buttons, "Run tools", ShowTools);
         Button(buttons, "New run...", ShowLobby);
-        if (_decisionStart == 0) _decisionStart = Stopwatch.GetTimestamp();
+        buttons.GetChild<Button>(0).GrabFocus();
+    }
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape } && _ladderPage != null && _view == _ladderPage)
+        {
+            ToggleLadderMenu();
+            GetViewport().SetInputAsHandled();
+        }
     }
     /// <summary>The case between games (run/InventoryScreen.tscn): drag pieces between slots, then Confirm
     /// submits <c>inventory.arrange</c> and returns to the map; Cancel just returns.</summary>

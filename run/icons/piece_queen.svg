@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <!-- final boss: a queen -->
+  <g fill="#f4e7cd" stroke="#142126" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M24 35h16c1 6 4 11 8 16H16c4-5 7-10 8-16z"/>
+    <path d="M14 13l7 19h22l7-19-9 9-9-13-9 13z"/>
+    <rect x="21" y="31" width="22" height="5" rx="2"/>
+    <circle cx="14" cy="12" r="3"/><circle cx="32" cy="7" r="3"/><circle cx="50" cy="12" r="3"/>
+    <rect x="13" y="51" width="38" height="8" rx="2"/>
+  </g>
+</svg>
