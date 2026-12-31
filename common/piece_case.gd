@@ -175,6 +175,7 @@ func lift_out(slots: Array) -> void:
 		if not holder or not on_board or not on_board.is_inside_tree():
 			continue
 		_held.erase(_key(slot))
+		holder.visible = true
 		on_board.visible = false
 		var land := to_local(on_board.global_position)
 		var done := func() -> void:
@@ -191,8 +192,8 @@ func lift_out(slots: Array) -> void:
 
 
 ## Every slot's piece flies back into its slot, from its square or from beside the board if it was
-## taken (from just above the slot if the board can't say where it is), then the lid shuts. The
-## pieces stand taller than the shut case, so they settle down into it as the lid comes over.
+## taken (from just above the slot if the board can't say where it is), then the lid shuts over
+## them (it is deep enough for the king).
 func pack_in(slots: Array) -> void:
 	var last: Tween
 	var delay := 0.0
@@ -217,21 +218,14 @@ func pack_in(slots: Array) -> void:
 		delay += STAGGER
 	if last:
 		await last.finished
-	_settle(not reduced_motion)
 	await close(not reduced_motion)
+	_stow()
 
 
-## The pieces in the case sink below the felt over the lid's swing, and are hidden there.
-func _settle(animate: bool) -> void:
-	# The tallest piece (the king) on a 6x6 board, at the case's size.
-	var depth := ChessSet.FOOTPRINT / 6.0 * size * 1.4
+## The shut lid covers the pieces standing in the case: hide them, so they cost no draws.
+func _stow() -> void:
 	for holder: Node3D in _held.values():
-		if not animate:
-			holder.visible = false
-			continue
-		var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-		tween.tween_property(holder, "position:y", holder.position.y - depth, LID_SECONDS)
-		tween.tween_callback(holder.hide)
+		holder.visible = false
 
 
 func _fly(holder: Node3D, to: Vector3, to_scale: float, delay: float) -> Tween:

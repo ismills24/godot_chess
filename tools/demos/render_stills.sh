@@ -83,6 +83,7 @@ run res://experiments/forge/ForgeHammerDemo.tscn -- --still="$(win "$demos/other
 # assortment of the HD wood pieces in its ten slots (one king).
 run res://experiments/piece_case/PieceCasePreview.tscn -- --out="$(win "$demos/assets/piece-case.png")"
 run res://experiments/piece_case/PieceCasePreview.tscn -- --out="$(win "$demos/assets/piece-case-filled.png")" --filled
+run res://experiments/piece_case/PieceCasePreview.tscn -- --out="$(win "$demos/assets/piece-case-closing.png")" --filled --lid=-22
 
 for scene in experiments/wood_set/WoodSetPreview experiments/wood_set/WoodBoardPreview experiments/shop/ShopPreview; do
   name=$(basename "$scene" | sed -E 's/Preview$//; s/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z')

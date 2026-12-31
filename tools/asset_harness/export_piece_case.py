@@ -11,7 +11,7 @@ along the back edge, the felt tray holding a 2x5 grid of round slots):
 - Finds the base's rim height, its back edge (the hinge line) and the felt floor of the slots.
 - Splits the lid off along the hinge plane (every face above the rim or behind the back wall), measures
   how far it is open, swings it shut about the hinge and stretches it to the base's depth (TRELLIS made
-  it a little short), so the exported Lid is closed at 0 degrees with its origin on the hinge axis:
+  it a little short), then deepens it until the king, standing in its slot, fits under it, so the exported Lid is closed at 0 degrees with its origin on the hinge axis:
   in Godot, rotating Lid about its local X by about -105 degrees opens it.
 - Finds the slot hollows (vertices on the felt floor), fits an even 2x5 grid to them and puts a marker
   Slot_<col>_<row> at each slot centre at floor height, where a piece's foot rests. Seen from the
@@ -44,6 +44,10 @@ COLS, ROWS = 5, 2
 # The widest HD wood foot is the king's, 1.1 piece units across (meshes/king_base.res); on a 6x6
 # board a piece is scaled by (0.44 / 6) / 1.45, so it is 0.056 wide. The hollow leaves felt round it.
 HOLE_DIAMETER = 0.064
+# The tallest piece is the king, 1.48 (its seat) + 0.968 (its head) = 2.448 piece units, at the same
+# scale. The shut lid must clear it standing on the felt, with a little air above its cross.
+TALLEST_PIECE = 2.448 * (0.44 / 6) / 1.45
+HEADROOM = 0.006
 TRIANGLE_BUDGET = 6000
 COLOR_SIZE = 1024
 # Multiplier on the wood's colour (sRGB), and a touch less saturation: dark walnut.
@@ -178,6 +182,31 @@ def close_lid(lid, m):
     lid.data.update()
     return {"reach_before": reach, "stretch": stretch, "tilt_deg": math.degrees(tilt), "lift": sit,
             "residual_slope": slope}
+
+
+def deepen_lid(lid, m, ceiling):
+    """Raises the shut lid's inside ceiling to `ceiling` (source units): the top panel lifts whole and
+    the walls between the rim and the panel stretch to meet it. TRELLIS made the lid shallow, a tray
+    lid that would sit on the pieces' heads."""
+    co = [v.co for v in lid.data.vertices]
+    x_lo, x_hi = min(p.x for p in co), max(p.x for p in co)
+    y_lo, y_hi = min(p.y for p in co), max(p.y for p in co)
+    # The panel's underside: the lowest of the vertices well inside the walls (they are all panel).
+    inner = sorted(p.z for p in co if x_lo + 0.2 * (x_hi - x_lo) < p.x < x_hi - 0.2 * (x_hi - x_lo)
+                   and y_lo + 0.2 * (y_hi - y_lo) < p.y < y_hi - 0.2 * (y_hi - y_lo))
+    under = inner[len(inner) // 10]
+    rim = m["rim"]
+    rise = ceiling - under
+    if rise <= 0:
+        return {"under": under, "rise": 0.0}
+    wall = (under - rim + rise) / (under - rim)
+    for v in lid.data.vertices:
+        if v.co.z > under:
+            v.co.z += rise
+        elif v.co.z > rim:
+            v.co.z = rim + (v.co.z - rim) * wall
+    lid.data.update()
+    return {"under": under, "rise": rise, "wall_stretch": wall}
 
 
 def slot_grid(base, m):
@@ -320,6 +349,7 @@ def main():
     if min(grid["counts"]) < 10:
         raise RuntimeError("a slot hollow was not found on the felt floor: %s" % grid["counts"])
     scale = HOLE_DIAMETER / (2 * grid["hole_radius"])
+    deep = deepen_lid(lid, m, m["floor"] + (TALLEST_PIECE + HEADROOM) / scale)
     # TRELLIS made the case too deep front to back: its round slots came out as ovals about a third
     # longer than wide. Squash the depth until they are round again (the lid is shut by now, so this
     # only shortens it).
@@ -359,7 +389,7 @@ def main():
         "triangles": {k: v[1] for k, v in tris.items()}, "triangles_total": sum(v[1] for v in tris.values()),
         "triangles_source": sum(v[0] for v in tris.values()), "materials": [mt.name for mt in base.data.materials],
         "textures": textures, "felt_faces": felt_faces, "bytes": output.stat().st_size, "scale": scale, "depth_squash": squash,
-        "open_angle_source_deg": math.degrees(m["open_angle"]), "lid": shut,
+        "open_angle_source_deg": math.degrees(m["open_angle"]), "lid": shut, "lid_deepened": deep,
         "base_size_blender_xyz": size, "hinge_blender": list(hinge),
         "slot_pitch": [grid["pitch_x"] * scale, grid["pitch_y"] * scale * squash],
         "slot_hole_diameter": 2 * grid["hole_radius"] * scale, "markers_blender": markers,
