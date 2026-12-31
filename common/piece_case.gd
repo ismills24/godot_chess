@@ -28,7 +28,7 @@ const STAGGER := 0.05
 ## How high a piece arcs over its flight, in the board's units.
 const ARC := 0.1
 ## The case's depth (front to hinge) at full size, and the gap left between it and the board's frame.
-const DEPTH := 0.2
+const DEPTH := 0.305
 const GAP := 0.015
 ## Its default spot is this far toward the player from level with the board's centre, clear of
 ## the opponent's side and the HUD's top-left corner.
@@ -38,7 +38,7 @@ const WOOD := Color("3b2618")
 const FELT := Color("1d5a2c")
 
 ## The case (and the pieces in it) at this fraction of the size it's modelled at.
-var size := 0.6
+var size := 0.39
 ## Moves the case this far (board units, board axes) from its default spot by the board's left edge.
 var offset := Vector3.ZERO
 ## No flights or lid swings: everything jumps to where it ends.
@@ -68,7 +68,8 @@ func setup(chess_set: Node3D, slots: Array) -> void:
 	_held.clear()
 	for slot: Dictionary in slots:
 		var holder := _piece(slot, _slot_point(slot))
-		holder.scale = Vector3.ONE * _case_scale()
+		holder.transform = _rest(slot)
+		unshadow(holder)
 		_held[_key(slot)] = holder
 		var on_board := _board_piece(slot)
 		if on_board:
@@ -184,7 +185,7 @@ func lift_out(slots: Array) -> void:
 		if reduced_motion:
 			done.call()
 			continue
-		last = _fly(holder, land, 1.0, delay)
+		last = _fly(holder, Transform3D(Basis(), land), delay)
 		last.finished.connect(done)
 		delay += STAGGER
 	if last:
@@ -192,8 +193,8 @@ func lift_out(slots: Array) -> void:
 
 
 ## Every slot's piece flies back into its slot, from its square or from beside the board if it was
-## taken (from just above the slot if the board can't say where it is), then the lid shuts over
-## them (it is deep enough for the king).
+## taken (from just above the slot if the board can't say where it is), and lies down in its
+## compartment; then the lid shuts over them.
 func pack_in(slots: Array) -> void:
 	var last: Tween
 	var delay := 0.0
@@ -201,20 +202,19 @@ func pack_in(slots: Array) -> void:
 		if _held.has(_key(slot)):
 			continue
 		var on_board := _board_piece(slot)
-		var from := _slot_point(slot) + Vector3(0, ARC * 1.5, 0)
-		var start_scale := _case_scale()
+		var rest := _rest(slot)
+		var from := Transform3D(Basis.from_scale(Vector3.ONE * _case_scale()), _slot_point(slot) + Vector3(0, ARC * 1.5, 0))
 		if on_board and on_board.is_inside_tree():
-			from = to_local(on_board.global_position)
+			from = Transform3D(Basis(), to_local(on_board.global_position))
 			on_board.visible = false
-			start_scale = 1.0
-		var holder := _piece(slot, from)
-		holder.scale = Vector3.ONE * start_scale
+		var holder := _piece(slot, from.origin)
+		holder.transform = from
+		unshadow(holder)
 		_held[_key(slot)] = holder
 		if reduced_motion:
-			holder.position = _slot_point(slot)
-			holder.scale = Vector3.ONE * _case_scale()
+			holder.transform = rest
 			continue
-		last = _fly(holder, _slot_point(slot), _case_scale(), delay)
+		last = _fly(holder, rest, delay)
 		delay += STAGGER
 	if last:
 		await last.finished
@@ -222,22 +222,26 @@ func pack_in(slots: Array) -> void:
 	_stow()
 
 
-## The shut lid covers the pieces standing in the case: hide them, so they cost no draws.
+## The shut lid covers the pieces lying in the case: hide them, so they cost no draws.
 func _stow() -> void:
 	for holder: Node3D in _held.values():
 		holder.visible = false
 
 
-func _fly(holder: Node3D, to: Vector3, to_scale: float, delay: float) -> Tween:
-	var from := holder.position
-	var from_scale := holder.scale.x
+## Flies `holder` to `to` (this node's space) over an arc, turning and scaling on the way: from
+## standing on the board to lying in its compartment, or back.
+func _fly(holder: Node3D, to: Transform3D, delay: float) -> Tween:
+	var from := holder.transform
+	var from_turn := from.basis.get_rotation_quaternion()
+	var to_turn := to.basis.get_rotation_quaternion()
+	var from_scale := from.basis.get_scale()
+	var to_scale := to.basis.get_scale()
 	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_interval(delay)
 	tween.tween_method(func(t: float) -> void:
-		# Across only in the middle of the flight: a piece rises straight out of its well and drops
-		# straight into it, clear of the well's sides.
-		holder.position = from.lerp(to, smoothstep(0.25, 0.75, t)) + Vector3(0, ARC * sin(t * PI), 0)
-		holder.scale = Vector3.ONE * lerpf(from_scale, to_scale, t),
+		var position := from.origin.lerp(to.origin, smoothstep(0.15, 0.85, t)) + Vector3(0, ARC * sin(t * PI), 0)
+		var turn := Basis(from_turn.slerp(to_turn, smoothstep(0.2, 0.8, t))).scaled(from_scale.lerp(to_scale, t))
+		holder.transform = Transform3D(turn, position),
 		0.0, 1.0, FLIGHT_SECONDS)
 	return tween
 
@@ -290,6 +294,36 @@ func _board_piece(slot: Dictionary) -> Node3D:
 func _slot_point(slot: Dictionary) -> Vector3:
 	var marker := _model.get_node("Slot_%d_%d" % [slot["col"], slot["row"]]) as Node3D
 	return _model.transform * marker.position
+
+
+## Each kind's length (foot to the top of its head) and foot radius, in wood piece units
+## (assets/pieces/wood_hd: the seat plus the head's height; the base mesh's half width).
+const LYING := {"P": [1.50, 0.43], "R": [1.67, 0.48], "N": [1.725, 0.49], "B": [2.116, 0.49],
+		"Q": [2.085, 0.52], "K": [2.448, 0.55]}
+
+
+## A slot's piece lying on its side in its compartment, head to the front (+Z of the model, toward
+## whoever opened it) and foot (its felt pad) to the hinge, centred along the compartment, its foot's rim on the felt. In this node's space.
+func _rest(slot: Dictionary) -> Transform3D:
+	var marker := (_model.get_node("Slot_%d_%d" % [slot["col"], slot["row"]]) as Node3D).position
+	return _model.transform * lying(String(slot["symbol"]), marker, (ChessSet.FOOTPRINT / 6.0) / _set.square)
+
+
+## A piece of `symbol` lying in the compartment whose floor centre is `at`, in the case model's own
+## space, for a holder that is `holder_scale` times a 6x6 board's piece. Shared with the case preview.
+static func lying(symbol: String, at: Vector3, holder_scale: float) -> Transform3D:
+	var dims: Array = LYING.get(symbol.to_upper(), [2.0, 0.5])
+	var unit := (ChessSet.FOOTPRINT / 6.0) / ChessSet.WOOD_SQUARE
+	var foot := at + Vector3(0, dims[1] * unit, -dims[0] * unit * 0.5)
+	return Transform3D(Basis(Vector3.RIGHT, PI * 0.5).scaled(Vector3.ONE * holder_scale), foot)
+
+
+## A piece lying in the case has no contact shadow: it is drawn for a piece standing on a board, and
+## would stand up as a dark disc at the foot. Its piece stops aiming it, too.
+static func unshadow(holder: Node) -> void:
+	for shadow in holder.find_children("Shadow", "MeshInstance3D", true, false):
+		shadow.visible = false
+		shadow.get_parent().set_process(false)
 
 
 ## The pieces' scale in the case against on the board: the case is cut for a 6x6 board's pieces.

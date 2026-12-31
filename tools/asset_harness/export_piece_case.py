@@ -6,28 +6,28 @@ Source: assets/props/piece_case/reference.png (Codex imagegen, prompt beside it)
   blender -b --factory-startup --python-exit-code 1 -P tools/asset_harness/export_piece_case.py -- \
       artifacts/asset_harness/piece_case/reference_1024_cascade_s42_00001_.glb assets/props/piece_case/piece_case.glb
 
-What it does, all measured off the generated mesh (the reference shows the case open, its lid hinged
-along the back edge, the felt tray holding a 2x5 grid of round slots):
-- Finds the base's rim height, its back edge (the hinge line) and the felt floor of the slots.
+What it does (the shell measured off the generated mesh, which shows the case open, its lid hinged
+along the back edge):
+- Finds the base's rim height, its back edge (the hinge line) and its floor.
 - Splits the lid off along the hinge plane (every face above the rim or behind the back wall), measures
   how far it is open, swings it shut about the hinge and stretches it to the base's depth (TRELLIS made
   it a little short), so the exported Lid is closed at 0 degrees with its origin on the hinge axis:
   in Godot, rotating Lid about its local X by about -105 degrees opens it.
-- Sinks the slot hollows into deep wells (the case grows taller below the tray), until the king standing
-  in one fits under the shut lid.
-- Finds the slot hollows (vertices on the felt floor), fits an even 2x5 grid to them and puts a marker
-  Slot_<col>_<row> at each slot centre at floor height, where a piece's foot rests. Seen from the
-  player in front of the case (Godot +Z, the side away from the hinge): col 0 is the left, row 0 the
-  front row (nearest the player), row 1 the row by the hinge.
-- Scales to game units: a slot's hollow is HOLE_DIAMETER wide, so it takes the widest HD piece foot at
-  the size inn/chess_set.gd stands them on a 6x6 board (square 0.44 / 6, pieces at square / 1.45).
-- Decimates to TRIANGLE_BUDGET (6K: the case stands beside the board at about half size, so well under
-  the large-prop budget of docs/PERFORMANCE.md: <= 15K tris, <= 2 materials, <= 1024 textures). Splits
-  TRELLIS's one material in two sharing the same textures, PieceCase (the wood and brass) and
-  PieceCaseFelt (the felt lining, read off the colour map), so a scene can draw the felt and the wood
-  in flat colours with a shader it already has (common/piece_case.gd). Shrinks its textures to 1024 (colour, its wood darkened to walnut) and 512
-  (metal-roughness), written as WebP: Godot cannot read the JPEGs Blender writes, and PNGs would put
-  the GLB well over 1 MB.
+- Scales it to CASE_WIDTH and stretches it front to back to CASE_DEPTH: deep enough for two rows of
+  compartments each as long as a lying king (the pieces lie on their sides, as in a presentation
+  case's trays; common/piece_case.gd lays them). Checks a lying king fits under the shut lid.
+- Cuts out TRELLIS's tray (it made round cups for standing pieces) and builds a felt one: a floor, the
+  walls lined, dividers making a 2x5 grid of compartments. Puts a marker Slot_<col>_<row> at each
+  compartment's floor centre. Seen from the player in front of the case (Godot +Z, the side away
+  from the hinge): col 0 is the left, row 0 the front row, row 1 the row by the hinge.
+- Decimates the shell to TRIANGLE_BUDGET (6K: the case stands beside the board at about half size,
+  well under the large-prop budget of docs/PERFORMANCE.md: <= 15K tris, <= 2 materials, <= 1024
+  textures); the tray adds about 100. Splits TRELLIS's one material in two sharing the same textures,
+  PieceCase (the wood and brass) and PieceCaseFelt (the felt lining, read off the colour map; the tray's
+  faces all sample one felt texel), so a scene can draw the felt and the wood in flat colours with a
+  shader it already has (common/piece_case.gd). Shrinks its textures to 1024 (colour, its wood darkened
+  to walnut) and 512 (metal-roughness), written as WebP: Godot cannot read the JPEGs Blender writes, and
+  PNGs would put the GLB well over 1 MB.
 Origin: the middle of the case's underside, Godot +Y up, the front (away from the hinge) facing +Z.
 """
 import json
@@ -43,13 +43,22 @@ from mathutils import Matrix, Vector
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "artifacts/asset_harness/piece_case"
 COLS, ROWS = 5, 2
-# The widest HD wood foot is the king's, 1.1 piece units across (meshes/king_base.res); on a 6x6
-# board a piece is scaled by (0.44 / 6) / 1.45, so it is 0.056 wide. The hollow leaves felt round it.
-HOLE_DIAMETER = 0.064
-# The tallest piece is the king, 1.48 (its seat) + 0.968 (its head) = 2.448 piece units, at the same
-# scale. The shut lid must clear it standing in its well, with a little air above its cross.
-TALLEST_PIECE = 2.448 * (0.44 / 6) / 1.45
+# Game units. The pieces lie on their sides in felt compartments, foot to the front (like a
+# presentation case's trays). A piece is scaled by (0.44 / 6) / 1.45 on a 6x6 board; the longest
+# lying piece is the king, 1.48 (its seat) + 0.968 (its head) = 2.448 piece units, the widest the
+# king's foot, 1.1 across.
+PIECE_UNIT = (0.44 / 6) / 1.45
+LONGEST_PIECE = 2.448 * PIECE_UNIT
+WIDEST_PIECE = 1.1 * PIECE_UNIT
 HEADROOM = 0.006
+# The case's width, its walls (the TRELLIS wood shell's rim band), the felt dividers and the felt floor.
+CASE_WIDTH = 0.40
+WALL = 0.014
+DIVIDER = 0.004
+FLOOR = 0.012
+# Each compartment: a lying king and a little felt round it.
+COMPARTMENT_LENGTH = LONGEST_PIECE + 0.011
+CASE_DEPTH = ROWS * COMPARTMENT_LENGTH + (ROWS - 1) * DIVIDER + 2 * WALL
 TRIANGLE_BUDGET = 6000
 COLOR_SIZE = 1024
 # Multiplier on the wood's colour (sRGB), and a touch less saturation: dark walnut.
@@ -196,65 +205,93 @@ def lid_ceiling(lid):
     return inner[len(inner) // 10]
 
 
-def deepen_slots(base, m, grid, floor):
-    """Sinks the slot hollows' floors to `floor` (source units), so the pieces stand low enough for the
-    lid to shut over them. TRELLIS cut shallow cups; a real case holds its pieces in deep wells.
-    The felt walls of each hollow stretch down from the tray top; the rest of the case below the tray
-    top (its outer walls and underside) stretches down by the same depth, so the case grows taller
-    and the wells still sit inside it. The rim, the tray top and the lid are left as they were."""
-    depth = m["floor"] - floor
-    if depth <= 0:
-        return {"depth": 0.0}
-    tray, bottom = m["tray"], m["bottom"]
-    well = (tray - floor) / (tray - m["floor"])
-    body = (tray - bottom + depth) / (tray - bottom)
-    rx, ry = grid["hole_radius"] * 1.2, grid["hole_radius_y"] * 1.2
-    sunk = 0
-    for v in base.data.vertices:
-        z = v.co.z
-        if z >= tray:
+def felt_uv(obj, image, inside):
+    """A UV on the felt in the colour map: the median felt face (by brightness) among those `inside`."""
+    width, height = image.size
+    pixels = numpy.empty(len(image.pixels), dtype=numpy.float32)
+    image.pixels.foreach_get(pixels)
+    rgba = pixels.reshape(height, width, 4)
+    uv = obj.data.uv_layers.active.data
+    found = []
+    for poly in obj.data.polygons:
+        if not inside(poly.center):
             continue
-        in_hole = z >= m["floor"] - 0.004 and any(
-            ((v.co.x - cx) / rx) ** 2 + ((v.co.y - cy) / ry) ** 2 < 1.0 for cx in grid["x"] for cy in grid["y"])
-        v.co.z = tray - (tray - z) * (well if in_hole else body)
-        sunk += in_hole
+        u = sum(uv[i].uv[0] for i in poly.loop_indices) / poly.loop_total
+        v = sum(uv[i].uv[1] for i in poly.loop_indices) / poly.loop_total
+        r, g, b, _ = rgba[min(max(int((v % 1.0) * height), 0), height - 1), min(max(int((u % 1.0) * width), 0), width - 1)]
+        if is_felt(r, g, b):
+            found.append((r + g + b, u, v))
+    found.sort()
+    _, u, v = found[len(found) // 2]
+    return u, v
+
+
+def hollow(base, rim):
+    """Cuts out TRELLIS's tray (its round slot hollows and everything inside the walls)."""
+    inner_x, inner_y = CASE_WIDTH / 2 - WALL, CASE_DEPTH / 2 - WALL
+    bm = bmesh.new()
+    bm.from_mesh(base.data)
+    doomed = [f for f in bm.faces if abs(f.calc_center_median().x) < inner_x
+              and abs(f.calc_center_median().y) < inner_y and 0.004 < f.calc_center_median().z < rim + 0.004]
+    bmesh.ops.delete(bm, geom=doomed, context="FACES")
+    bm.to_mesh(base.data)
+    bm.free()
     base.data.update()
-    return {"depth": depth, "well_stretch": well, "body_stretch": body, "hole_vertices": sunk}
+    return len(doomed)
 
 
-def slot_grid(base, m):
-    """Centres of the 2x5 slots: the felt-floor vertices, clustered and fitted to an even grid."""
-    x_lo, x_hi = m["x"]
-    floor = [v.co for v in base.data.vertices if abs(v.co.z - m["floor"]) < 0.004
-             and x_lo + 0.03 < v.co.x < x_hi - 0.03 and m["front"] + 0.03 < v.co.y < m["back"] - 0.03]
-    # k-means from an even grid over the tray.
-    width, depth = x_hi - x_lo, m["back"] - m["front"]
-    centres = [Vector((x_lo + width * (c + 0.5) / COLS, m["front"] + depth * (r + 0.5) / ROWS, 0))
-               for r in range(ROWS) for c in range(COLS)]
-    for _ in range(20):
-        groups = [[] for _ in centres]
-        for p in floor:
-            best = min(range(len(centres)), key=lambda i: (p.x - centres[i].x) ** 2 + (p.y - centres[i].y) ** 2)
-            groups[best].append(p)
-        centres = [Vector((sum(p.x for p in g) / len(g), sum(p.y for p in g) / len(g), 0)) if g else c
-                   for g, c in zip(groups, centres)]
-    # Each hollow's half-width across (x) and front to back (y), ignoring the odd stray vertex.
-    def reach(values):
-        values = sorted(abs(v) for v in values)
-        return values[int(len(values) * 0.98)]
+def build_tray(base, rim, uv):
+    """The felt tray: a floor, the walls lined, and dividers making COLS x ROWS compartments. Every
+    face is on the felt material, its UVs on one felt texel."""
+    inner_x, inner_y = CASE_WIDTH / 2 - WALL, CASE_DEPTH / 2 - WALL
+    top = rim - 0.001
+    bm = bmesh.new()
+    bm.from_mesh(base.data)
+    layer = bm.loops.layers.uv.active
 
-    rx = sum(reach([p.x - c.x for p in g]) for g, c in zip(groups, centres)) / len(groups)
-    ry = sum(reach([p.y - c.y for p in g]) for g, c in zip(groups, centres)) / len(groups)
-    # An even grid: one x per column, one y per row, the pitches fitted by least squares.
-    xs = [sum(centres[r * COLS + c].x for r in range(ROWS)) / ROWS for c in range(COLS)]
-    ys = [sum(centres[r * COLS + c].y for c in range(COLS)) / COLS for r in range(ROWS)]
-    mean_c = (COLS - 1) / 2
-    pitch_x = sum((c - mean_c) * (x - sum(xs) / COLS) for c, x in enumerate(xs)) / sum((c - mean_c) ** 2 for c in range(COLS))
-    x0 = sum(xs) / COLS
-    even_x = [x0 + (c - mean_c) * pitch_x for c in range(COLS)]
-    return {"x": even_x, "y": ys, "pitch_x": pitch_x, "pitch_y": ys[1] - ys[0],
-            "hole_radius": rx, "hole_radius_y": ry, "raw": [tuple(c[:2]) for c in centres],
-            "counts": [len(g) for g in groups]}
+    def quad(a, b, c, d):
+        face = bm.faces.new([bm.verts.new(p) for p in (a, b, c, d)])
+        face.material_index = 1
+        for loop in face.loops:
+            loop[layer].uv = uv
+        return face
+
+    def block(x0, x1, y0, y1, z0, z1):
+        """A box's five visible sides (no underside)."""
+        quad((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))
+        quad((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1))
+        quad((x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1))
+        quad((x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1))
+        quad((x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1))
+
+    # Floor, facing up; the wall linings, facing in.
+    quad((-inner_x, -inner_y, FLOOR), (inner_x, -inner_y, FLOOR), (inner_x, inner_y, FLOOR), (-inner_x, inner_y, FLOOR))
+    quad((-inner_x, -inner_y, FLOOR), (-inner_x, -inner_y, top), (inner_x, -inner_y, top), (inner_x, -inner_y, FLOOR))
+    quad((inner_x, inner_y, FLOOR), (inner_x, inner_y, top), (-inner_x, inner_y, top), (-inner_x, inner_y, FLOOR))
+    quad((-inner_x, inner_y, FLOOR), (-inner_x, inner_y, top), (-inner_x, -inner_y, top), (-inner_x, -inner_y, FLOOR))
+    quad((inner_x, -inner_y, FLOOR), (inner_x, -inner_y, top), (inner_x, inner_y, top), (inner_x, inner_y, FLOOR))
+    # The ledge between the lining and TRELLIS's rim, so no gap shows at the top of the walls.
+    block(-inner_x, inner_x, -inner_y - WALL * 0.5, -inner_y, top - 0.001, top)
+    block(-inner_x, inner_x, inner_y, inner_y + WALL * 0.5, top - 0.001, top)
+    block(-inner_x - WALL * 0.5, -inner_x, -inner_y, inner_y, top - 0.001, top)
+    block(inner_x, inner_x + WALL * 0.5, -inner_y, inner_y, top - 0.001, top)
+    width = (2 * inner_x - (COLS - 1) * DIVIDER) / COLS
+    length = (2 * inner_y - (ROWS - 1) * DIVIDER) / ROWS
+    wall_top = rim - 0.005
+    for c in range(1, COLS):
+        x = -inner_x + c * width + (c - 0.5) * DIVIDER
+        block(x - DIVIDER / 2, x + DIVIDER / 2, -inner_y, inner_y, FLOOR, wall_top)
+    for r in range(1, ROWS):
+        y = -inner_y + r * length + (r - 0.5) * DIVIDER
+        block(-inner_x, inner_x, y - DIVIDER / 2, y + DIVIDER / 2, FLOOR, wall_top)
+    bm.normal_update()
+    bm.to_mesh(base.data)
+    bm.free()
+    base.data.update()
+    centres_x = [-inner_x + width * (c + 0.5) + c * DIVIDER for c in range(COLS)]
+    # Row 0 is the front, Blender -Y (Godot +Z).
+    centres_y = [-inner_y + length * (r + 0.5) + r * DIVIDER for r in range(ROWS)]
+    return centres_x, centres_y, width, length
 
 
 def decimate(obj, budget):
@@ -357,28 +394,32 @@ def main():
     print("measured", json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in m.items()}))
     base, lid = split_lid(obj, m)
     shut = close_lid(lid, m)
-    grid = slot_grid(base, m)
-    print("grid", json.dumps(grid))
-    if min(grid["counts"]) < 10:
-        raise RuntimeError("a slot hollow was not found on the felt floor: %s" % grid["counts"])
-    scale = HOLE_DIAMETER / (2 * grid["hole_radius"])
-    deep = deepen_slots(base, m, grid, lid_ceiling(lid) - (TALLEST_PIECE + HEADROOM) / scale)
-    m["floor"] -= deep["depth"]
-    m["bottom"] -= deep["depth"]
-    # TRELLIS made the case too deep front to back: its round slots came out as ovals about a third
-    # longer than wide. Squash the depth until they are round again (the lid is shut by now, so this
-    # only shortens it).
-    squash = grid["hole_radius"] / grid["hole_radius_y"]
-    # Into game units: origin under the middle of the case, scaled; Blender's -Y (the front) becomes Godot's +Z.
+    # Into game units: origin under the middle of the case, CASE_WIDTH wide and CASE_DEPTH deep (the
+    # height scaled as the width); Blender's -Y (the front) becomes Godot's +Z.
+    scale = CASE_WIDTH / (m["x"][1] - m["x"][0])
+    stretch = CASE_DEPTH / (m["back"] - m["front"]) / scale
     centre = Vector(((m["x"][0] + m["x"][1]) / 2, (m["front"] + m["back"]) / 2, m["bottom"]))
-    place = Matrix.Scale(scale, 4) @ Matrix.Scale(squash, 4, Vector((0, 1, 0))) @ Matrix.Translation(-centre)
+    place = Matrix.Scale(scale, 4) @ Matrix.Scale(stretch, 4, Vector((0, 1, 0))) @ Matrix.Translation(-centre)
     for o in (base, lid):
         o.data.transform(place)
+    rim = (m["rim"] - m["bottom"]) * scale
+    ceiling = lid_ceiling(lid)
+    if FLOOR + WIDEST_PIECE + HEADROOM > ceiling:
+        raise RuntimeError("a lying king does not fit under the lid: %.4f > %.4f" % (FLOOR + WIDEST_PIECE + HEADROOM, ceiling))
     hinge = place @ Vector((0, m["back"], m["rim"]))
     # The lid's origin on the hinge axis.
     lid.data.transform(Matrix.Translation(-hinge))
     lid.location = hinge
+    colour = colour_image(base)
+    inner_x, inner_y = CASE_WIDTH / 2 - WALL, CASE_DEPTH / 2 - WALL
+    uv = felt_uv(base, colour, lambda p: abs(p.x) < inner_x and abs(p.y) < inner_y and p.z > FLOOR)
+    cut = hollow(base, rim)
     tris = {"Base": decimate(base, int(TRIANGLE_BUDGET * 0.72)), "Lid": decimate(lid, int(TRIANGLE_BUDGET * 0.28))}
+    if len(base.data.materials) < 2:
+        felt = base.data.materials[0].copy()
+        felt.name = "PieceCaseFelt"
+        base.data.materials.append(felt)
+    xs, ys, width, length = build_tray(base, rim, uv)
     textures = shrink_textures(base)
     base.data.materials[0].name = "PieceCase"
     felt_faces = split_felt([base, lid], colour_image(base))
@@ -389,7 +430,7 @@ def main():
             empty = bpy.data.objects.new(name, None)
             empty.empty_display_type = "PLAIN_AXES"
             empty.empty_display_size = 0.01
-            empty.location = place @ Vector((grid["x"][c], grid["y"][r], m["floor"]))
+            empty.location = Vector((xs[c], ys[r], FLOOR))
             bpy.context.collection.objects.link(empty)
             markers[name] = [round(v, 4) for v in empty.location]
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -401,13 +442,12 @@ def main():
     report = {
         "source": str(source.relative_to(ROOT)) if source.is_relative_to(ROOT) else str(source),
         "asset": output.relative_to(ROOT).as_posix() if output.is_relative_to(ROOT) else str(output),
-        "triangles": {k: v[1] for k, v in tris.items()}, "triangles_total": sum(v[1] for v in tris.values()),
+        "triangles": {k: v[1] for k, v in tris.items()}, "triangles_total": triangles(base) + triangles(lid),
         "triangles_source": sum(v[0] for v in tris.values()), "materials": [mt.name for mt in base.data.materials],
-        "textures": textures, "felt_faces": felt_faces, "bytes": output.stat().st_size, "scale": scale, "depth_squash": squash,
-        "open_angle_source_deg": math.degrees(m["open_angle"]), "lid": shut, "slots_deepened": deep,
-        "base_size_blender_xyz": size, "hinge_blender": list(hinge),
-        "slot_pitch": [grid["pitch_x"] * scale, grid["pitch_y"] * scale * squash],
-        "slot_hole_diameter": 2 * grid["hole_radius"] * scale, "markers_blender": markers,
+        "textures": textures, "felt_faces": felt_faces, "bytes": output.stat().st_size, "scale": scale,
+        "depth_stretch": stretch, "open_angle_source_deg": math.degrees(m["open_angle"]), "lid": shut,
+        "tray_faces_cut": cut, "rim": rim, "lid_ceiling": ceiling, "compartment": [width, length],
+        "base_size_blender_xyz": size, "hinge_blender": list(hinge), "markers_blender": markers,
         "units": "metres-ish game units; Godot = (x, z, -y) of Blender",
     }
     (WORK / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

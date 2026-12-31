@@ -2,7 +2,7 @@ extends Node3D
 ## The piece case (assets/props/piece_case/piece_case.glb, tools/asset_harness/export_piece_case.py)
 ## on a table, its lid open, three-quarter view. Empty, or with `--filled` a random assortment of the
 ## HD wood pieces (the player's maple side, at the size inn/chess_set.gd stands them on a 6x6 board)
-## in its ten slots, exactly one of them the king. `--seed=N` picks another assortment, `--lid=<deg>`
+## lying in its ten compartments, exactly one of them the king. `--seed=N` picks another assortment, `--lid=<deg>`
 ## sets the lid (0 shut, -105 open).
 ## Stills (not headless; with --out it saves the window and quits):
 ##   Godot --path . --resolution 1600x900 res://experiments/piece_case/PieceCasePreview.tscn -- --out=<png> [--filled] [--seed=N] [--lid=deg]
@@ -10,6 +10,7 @@ extends Node3D
 const CASE := preload("res://assets/props/piece_case/piece_case.glb")
 const WOOD_PIECE := preload("res://assets/pieces/wood_hd/wood_hd_piece.gd")
 const CHESS_SET := preload("res://inn/chess_set.gd")
+const PIECE_CASE := preload("res://common/piece_case.gd")
 ## The lid's open angle about its hinge (local X); 0 is shut.
 const LID_OPEN := -105.0
 ## What fills the other nine slots, drawn at random: an army is mostly pawns.
@@ -53,11 +54,11 @@ func _fill(case: Node3D) -> void:
 		var piece := WOOD_PIECE.new() as Node3D
 		piece.set("piece_kind", kind)
 		piece.set("style", "wood")
-		piece.scale = Vector3.ONE * (square / CHESS_SET.WOOD_SQUARE)
-		# Facing out of the case, toward whoever opened it; the wood knight's head faces +X.
-		piece.rotation.y = deg_to_rad(-90.0 if kind == "knight" else 0.0)
-		piece.position = marker.position
+		# Lying in its compartment, head to the front, as piece_case.gd lays them.
+		var symbol: String = {"pawn": "P", "rook": "R", "knight": "N", "bishop": "B", "queen": "Q", "king": "K"}[kind]
+		piece.transform = PIECE_CASE.lying(symbol, marker.position, square / CHESS_SET.WOOD_SQUARE)
 		case.add_child(piece)
+		PIECE_CASE.unshadow(piece)
 
 
 func _stage() -> void:

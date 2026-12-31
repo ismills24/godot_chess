@@ -30,7 +30,7 @@ const SOUND_ENABLED := false
 ## axes). Set it on a scene whose camera doesn't take that spot in.
 @export var case_offset := Vector3.ZERO
 ## The case's size against the one it's modelled at (common/piece_case.gd), for a scene with less room.
-@export var case_size := 0.6
+@export var case_size := 0.39
 @export var cover_color := Color("080a0c")
 @export var cover_title_color := Color("c9d2c8")
 @export var cover_track_color := Color("1c2226")

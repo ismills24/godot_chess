@@ -254,14 +254,6 @@ func _refill() -> void:
 	for piece: Dictionary in _pieces:
 		entries.append({"piece_id": -1, "symbol": piece["symbol"], "col": piece["col"], "row": piece["row"]})
 	_case.setup(_set, entries)
-	# The case is turned to face the viewer, so turn its pieces with it: they look out of the case,
-	# the knights half turned so their heads show.
-	for piece: Dictionary in _pieces:
-		var holder: Node3D = _case.piece_in(piece["col"], piece["row"])
-		if holder:
-			holder.rotation.y = -_case.rotation.y * (0.5 if piece["symbol"] == "N" else 1.0)
-			# Up out of its well, so the whole piece shows.
-			holder.position = _case.mouth_point(piece["col"], piece["row"])
 
 
 func _on_case_input(event: InputEvent) -> void:
