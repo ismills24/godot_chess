@@ -13,14 +13,21 @@ public static class BlitzRun
 {
     public const string Mode = "blitz";
 
-    public static RunDefinition Build(ulong seed, string rankId, BlitzConfig config, RunDefinition places)
+    /// <summary>The ladder for <paramref name="rankId"/>. With <paramref name="cls"/> the run starts with that class's
+    /// inventory, and a class that drafts its army gets an <c>army-draft</c> stop first; without one, the places'
+    /// inventory.</summary>
+    public static RunDefinition Build(ulong seed, string rankId, BlitzConfig config, RunDefinition places, BlitzClass? cls = null)
     {
+        cls?.Validate(RogueChess.Engine.Content.ContentLibrary.CreateCatalog());
         var rank = config.Ranks.FirstOrDefault(r => r.Id == rankId) ?? throw new FormatException($"Unknown Blitz rank '{rankId}'.");
         EncounterDefinition Place(string id) => places.Encounters.FirstOrDefault(e => e.Id == id)
             ?? throw new FormatException($"Blitz names an encounter '{id}' that run/prototype.json doesn't have.");
         var minibosses = Draw(seed, config.MinibossPool.Select(Place).ToList(), config.Ladder.Count(s => s == "miniboss"));
 
         var stops = new List<EncounterDefinition>();
+        if (cls?.Draft is { } draft)
+            stops.Add(new EncounterDefinition { Id = ArmyDraftHandler.Kind, Name = "Choose your army", Kind = ArmyDraftHandler.Kind,
+                X = 1, Parameters = RunJson.Data(draft) });
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (string kind in config.Ladder)
         {
@@ -39,7 +46,8 @@ public static class BlitzRun
         return new RunDefinition
         {
             Id = $"blitz-{rank.Id}", Width = stops.Count + 1, Height = 1, StartX = 0, StartY = 0,
-            Inventory = RunJson.Copy(places.Inventory), Encounters = stops,
+            Inventory = cls != null ? cls.Inventory().ToPayload() : RunJson.Copy(places.Inventory), Encounters = stops,
+            Class = cls?.Id,
             TimerMs = rank.TimerMs, Mode = Mode, Rank = rank.Id, Linear = true, EndOnLoss = true, Gold = 0,
         };
     }

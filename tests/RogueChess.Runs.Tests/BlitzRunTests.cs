@@ -29,6 +29,89 @@ public class BlitzRunTests
         },
     };
     private static BattleParameters Params(EncounterDefinition e) => RunJson.Decode<BattleParameters>(e.Parameters);
+    private static BlitzClasses Classes() => RunJson.Read<BlitzClasses>(File.ReadAllText(Repo("classes.json")));
+    private static BlitzClass Protagonist() => Classes().Classes.Single(c => c.Id == "protagonist");
+    private static BlitzClass FixedSet() => new()
+    {
+        Id = "fixed", Name = "Fixed", Description = "The default ten.", Relics = new(), Consumables = new() { "fortify-potion" },
+        Pieces = RunInventory.Default().Pieces.ToList(),
+    };
+
+    [Fact]
+    public void The_shipped_classes_are_valid_and_the_protagonist_drafts()
+    {
+        var catalog = RogueChess.Engine.Content.ContentLibrary.CreateCatalog();
+        foreach (var c in Classes().Classes) c.Validate(catalog);
+        var p = Protagonist();
+        Assert.Equal("The Protagonist", p.Name);
+        Assert.Equal(new ArmyDraftParameters(3, 12, 3), p.Draft);
+        Assert.Null(p.Pieces);
+        Assert.Empty(p.Relics);
+        Assert.Equal(new string?[] { "pawn-in-a-bottle" }, p.Consumables);
+    }
+
+    [Fact]
+    public void Protagonist_run_starts_with_the_draft_then_the_ladder()
+    {
+        var plain = BlitzRun.Build(1, "novice", Shipped(), Places());
+        var run = BlitzRun.Build(1, "novice", Shipped(), Places(), Protagonist());
+        Assert.Equal("protagonist", run.Class);
+        Assert.Equal(10, run.Encounters.Count);
+        Assert.Equal((11, 1, 0), (run.Width, run.Height, run.StartX));
+        var draft = run.Encounters[0];
+        Assert.Equal(("army-draft", "army-draft", 1, 0), (draft.Id, draft.Kind, draft.X, draft.Y));
+        Assert.Equal(new ArmyDraftParameters(3, 12, 3), RunJson.Decode<ArmyDraftParameters>(draft.Parameters));
+        for (int i = 0; i < plain.Encounters.Count; i++)
+        {
+            Assert.Equal(plain.Encounters[i].Id, run.Encounters[i + 1].Id);
+            Assert.Equal(i + 2, run.Encounters[i + 1].X);
+        }
+        var inventory = RunInventory.Read(run.Inventory);
+        Assert.Empty(inventory.Pieces);
+        Assert.Equal(new string?[] { null, null, null }, inventory.Relics);
+        Assert.Equal(new string?[] { "pawn-in-a-bottle", null }, inventory.Consumables);
+    }
+
+    [Fact]
+    public void Fixed_set_class_has_no_draft_stop()
+    {
+        var run = BlitzRun.Build(1, "novice", Shipped(), Places(), FixedSet());
+        Assert.Equal(9, run.Encounters.Count);
+        Assert.DoesNotContain(run.Encounters, e => e.Kind == "army-draft");
+        Assert.Equal("fixed", run.Class);
+        var inventory = RunInventory.Read(run.Inventory);
+        Assert.Equal(RunInventory.Default().Pieces, inventory.Pieces);
+        Assert.Equal(new string?[] { "fortify-potion", null }, inventory.Consumables);
+    }
+
+    [Fact]
+    public void Class_with_both_or_neither_army_is_refused()
+    {
+        var catalog = RogueChess.Engine.Content.ContentLibrary.CreateCatalog();
+        Assert.Throws<FormatException>(() => (FixedSet() with { Draft = new(3, 12, 3) }).Validate(catalog));
+        Assert.Throws<FormatException>(() => (FixedSet() with { Pieces = null }).Validate(catalog));
+        Assert.Throws<FormatException>(() => (FixedSet() with { Consumables = new() { "a", "b", "c" } }).Validate(catalog));
+        Assert.Throws<FormatException>(() => (FixedSet() with { Relics = new() { "no-such-relic" } }).Validate(catalog));
+        Assert.Throws<FormatException>(() => BlitzRun.Build(1, "novice", Shipped(), Places(), FixedSet() with { Pieces = null }));
+    }
+
+    [Fact]
+    public void A_protagonist_run_plays_draft_then_first_fight()
+    {
+        var session = RunSession.Start(7, BlitzRun.Build(7, "novice", Shipped(), Places(), Protagonist()));
+        Assert.True(session.Execute(RunCommand.Create("world.move", new WorldMove(1, 0))).Accepted);
+        var offer = session.State.Encounters[0].Data.As<ArmyDraftState>("army-draft").Offers[0];
+        Assert.True(session.Execute(RunCommand.Create(ArmyDraftHandler.PickCommand, new DraftPick(0), "army-draft")).Accepted);
+        var entered = session.Execute(RunCommand.Create("world.move", new WorldMove(2, 0)));
+        Assert.True(entered.Accepted, entered.Reason);
+        var state = session.State;
+        var fight = state.Encounters.Single(e => e.Definition.Id == state.ActiveEncounterId);
+        var catalog = RogueChess.Engine.Content.ContentLibrary.CreateCatalog();
+        BattleHandler.RegisterBoardEffects(catalog, RunJson.Decode<BattleParameters>(fight.Definition.Parameters));
+        var board = RogueChess.Engine.Core.GameState.Restore(fight.Data.As<BattleState>("battle").Position, catalog);
+        Assert.Equal(offer.OrderBy(x => x), board.PiecesOnBoard(RogueChess.Engine.Core.Side.White).Select(p => p.Def.Id).OrderBy(x => x));
+        Assert.Equal(1, RogueChess.Engine.Content.Consumables.PawnInABottle.Instance.Charges(board, RogueChess.Engine.Core.Side.White));
+    }
 
     [Fact]
     public void Ladder_order_and_layout()

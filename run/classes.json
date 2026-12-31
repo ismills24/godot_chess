@@ -1,0 +1,12 @@
+{
+  "classes": [
+    {
+      "id": "protagonist",
+      "name": "The Protagonist",
+      "description": "Pick your army from three, and keep a pawn in a bottle for when it counts.",
+      "relics": [],
+      "consumables": ["pawn-in-a-bottle"],
+      "draft": { "offers": 3, "pieceValue": 12, "minimumPawns": 3 }
+    }
+  ]
+}

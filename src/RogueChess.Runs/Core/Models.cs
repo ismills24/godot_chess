@@ -29,6 +29,9 @@ public sealed record RunDefinition
     /// <summary>The Blitz rank id the run was built for (run/blitz.json), or null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Rank { get; init; }
+    /// <summary>The Blitz class id the run started as (run/classes.json), or null. Bookkeeping only.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Class { get; init; }
     /// <summary>A ladder: you can only step onto the next encounter not yet played, in definition order, and won
     /// encounters are never replayed. The run ends once every encounter is over.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
