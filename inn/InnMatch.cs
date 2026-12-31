@@ -456,6 +456,26 @@ public partial class InnMatch : Node
         if (!IsPlayerTurn() || !Legal().Any(m => m.IsSpell && m.To == target)) return false;
         return Submit(RunCommand.Create("battle.move", new BattleMove(-1, target, Spell: true), _encounterId));
     }
+    /// <summary>The consumable id in inventory slot <paramref name="slot"/>, or null for an empty or missing slot.</summary>
+    private string? ConsumableIn(int slot)
+    {
+        var slots = RunInventory.Read(_session.State.Inventory).Consumables;
+        return slot >= 0 && slot < slots.Count ? slots[slot] : null;
+    }
+    /// <summary>Where the consumable in inventory slot <paramref name="slot"/> can be used right now: [-1] for an
+    /// untargeted one, empty when it isn't your move, the slot is empty or there's nowhere to use it.</summary>
+    public int[] ConsumableTargets(int slot)
+    {
+        if (!IsPlayerTurn() || ConsumableIn(slot) is not { } id) return Array.Empty<int>();
+        return Legal().Where(m => m.IsConsumable && _state.Globals[m.Aux].Def.Id == id).Select(m => m.To).Distinct().ToArray();
+    }
+    /// <summary>Use the consumable in inventory slot <paramref name="slot"/> at <paramref name="target"/> (-1 untargeted).
+    /// A free action: it stays your move. The run spends it at once and undo can't bring it back.</summary>
+    public bool TryUseConsumable(int slot, int target)
+    {
+        if (ConsumableIn(slot) is not { } id || !ConsumableTargets(slot).Contains(target)) return false;
+        return Submit(RunCommand.Create("battle.move", new BattleMove(-1, target, Consumable: id), _encounterId));
+    }
     public bool Undo() => CanUndo() && Submit(RunCommand.Create("battle.undo", new { }, _encounterId));
     public bool Leave()
     {

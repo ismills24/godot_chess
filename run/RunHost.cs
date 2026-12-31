@@ -44,7 +44,11 @@ public partial class RunHost : Control
         ["forge"] = new("res://experiments/forge/Forge.tscn"),
     };
     // Kinds whose view is built in code rather than loaded (see _Ready).
-    private void RegisterCodeViews() => _presentations["shop"] = new(null, BuildShopPage);
+    private void RegisterCodeViews()
+    {
+        _presentations["shop"] = new(null, BuildShopPage);
+        _presentations[ArmyDraftHandler.Kind] = new(null, BuildDraftPage);
+    }
     private static readonly Dictionary<string, string> MapLabels = new(StringComparer.Ordinal)
     {
         ["bartender"] = "The inn",
@@ -54,6 +58,7 @@ public partial class RunHost : Control
         ["rooftop"] = "The rooftop",
         ["forge"] = "The forge",
         ["shop"] = "The shop",
+        [ArmyDraftHandler.Kind] = "Your army",
     };
     /// <summary>A small icon per encounter kind for the maps: what you'll meet there at a glance.</summary>
     private static readonly Dictionary<string, string> KindIcons = new(StringComparer.Ordinal)
@@ -70,6 +75,9 @@ public partial class RunHost : Control
     private Catalog? _catalog;
     private BlitzConfig? _blitz;
     private BlitzConfig Blitz => _blitz ??= RunJson.Read<BlitzConfig>(FileAccess.GetFileAsString(BlitzConfigPath));
+    private const string ClassesPath = "res://run/classes.json";
+    private BlitzClasses? _classes;
+    private BlitzClasses Classes => _classes ??= RunJson.Read<BlitzClasses>(FileAccess.GetFileAsString(ClassesPath));
     // Keep the PackedScene alive across visits; Godot's resource cache uses weak references.
     // Only resources load on a worker. Instantiation and scene-tree work stay on the main thread.
     private readonly Dictionary<string, PackedScene> _loadedScenes = new(StringComparer.Ordinal);
@@ -96,11 +104,13 @@ public partial class RunHost : Control
         _error.AddThemeConstantOverride("outline_size", 6);
         warnings.AddChild(_error);
         string? seedArg = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--run-seed=", StringComparison.Ordinal));
-        // --run-blitz=<rank id> starts a Blitz run at that rank (with --run-seed, or a fixed seed of 1).
+        // --run-blitz=<rank id> starts a Blitz run at that rank (with --run-seed, or a fixed seed of 1), as
+        // --run-class=<class id> (run/classes.json; the first class by default).
         string? blitzArg = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--run-blitz=", StringComparison.Ordinal));
+        string? classArg = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--run-class=", StringComparison.Ordinal))?.Split('=')[1];
         ulong seed = 0;
         bool seeded = seedArg != null && ulong.TryParse(seedArg.Split('=')[1], out seed);
-        if (blitzArg != null) NewRun(seeded ? seed : 1, blitzArg.Split('=')[1]);
+        if (blitzArg != null) NewRun(seeded ? seed : 1, blitzArg.Split('=')[1], classArg);
         else if (seeded) NewRun(seed);
         else ShowLobby();
     }
@@ -186,7 +196,11 @@ public partial class RunHost : Control
         try { foreach (var r in Blitz.Ranks) rank.AddItem(r.Name); }
         catch (Exception e) { Report("Could not read the Blitz ranks: " + e.Message); }
         row.AddChild(rank);
-        mode.ItemSelected += index => rank.Visible = index == 1;
+        var cls = new OptionButton { Name = "Class", CustomMinimumSize = new Vector2(210, 42), Visible = false };
+        try { foreach (var c in Classes.Classes) { cls.AddItem(c.Name); cls.SetItemTooltip(cls.ItemCount - 1, c.Description); } }
+        catch (Exception e) { Report("Could not read the Blitz classes: " + e.Message); }
+        row.AddChild(cls);
+        mode.ItemSelected += index => rank.Visible = cls.Visible = index == 1;
         var seed = new LineEdit { PlaceholderText = "Seed (leave blank for a new one)", CustomMinimumSize = new Vector2(370, 42) };
         row.AddChild(seed);
         Button(row, "New run", () =>
@@ -198,7 +212,8 @@ public partial class RunHost : Control
             if (mode.Selected == 1)
             {
                 if (rank.Selected < 0) { Report("No Blitz ranks to choose from."); return; }
-                NewRun(chosen, Blitz.Ranks[rank.Selected].Id);
+                if (cls.Selected < 0) { Report("No Blitz classes to choose from."); return; }
+                NewRun(chosen, Blitz.Ranks[rank.Selected].Id, Classes.Classes[cls.Selected].Id);
             }
             else NewRun(chosen);
         });
@@ -214,18 +229,27 @@ public partial class RunHost : Control
         _decisionStart = 0;
         ShowCurrent();
     }
-    /// <summary>Starts a run: a Board run (the district map), or with <paramref name="blitzRank"/> a Blitz ladder at that rank.</summary>
-    public void NewRun(ulong seed, string? blitzRank = null)
+    /// <summary>Starts a run: a Board run (the district map), or with <paramref name="blitzRank"/> a Blitz ladder at that
+    /// rank, as class <paramref name="classId"/> (the first class when null). A class that drafts its army opens on the draft.</summary>
+    public void NewRun(ulong seed, string? blitzRank = null, string? classId = null)
     {
         try
         {
             var definition = RunJson.Read<RunDefinition>(FileAccess.GetFileAsString("res://run/prototype.json"));
-            if (blitzRank != null) definition = BlitzRun.Build(seed, blitzRank, Blitz, definition);
+            if (blitzRank != null)
+            {
+                var cls = classId == null ? Classes.Classes.FirstOrDefault()
+                    : Classes.Classes.FirstOrDefault(c => c.Id == classId) ?? throw new FormatException($"Unknown Blitz class '{classId}'.");
+                definition = BlitzRun.Build(seed, blitzRank, Blitz, definition, cls);
+            }
             Session = RunSession.Start(seed, definition);
             _decisionStart = 0;
             _persistence.Flush(Session);
             Report(_persistence.LastError ?? "");
-            ShowWorld();
+            // Choosing your army is the first thing a drafting class does: step straight onto the draft.
+            if (Session.State.NextStop is { Definition.Kind: ArmyDraftHandler.Kind } draft)
+                MoveWorld(draft.Definition.X, draft.Definition.Y);
+            else ShowWorld();
         }
         catch (Exception e) { Report(e.Message); GD.PrintErr(e); }
     }
@@ -444,7 +468,8 @@ public partial class RunHost : Control
         var buttons = new VBoxContainer();
         buttons.AddThemeConstantOverride("separation", 10);
         details.AddChild(buttons);
-        Button(buttons, "Inventory", ShowInventory).Disabled = state.Phase != RunPhase.Overworld;
+        Button(buttons, "Inventory", ShowInventory).Disabled = state.Phase != RunPhase.Overworld
+            || RunInventory.Read(state.Inventory).Pieces.Count == 0;
         Button(buttons, "Save and return to menu", () => { if (SaveNow()) GetTree().ChangeSceneToFile("res://menu/MainMenu.tscn"); });
         Button(buttons, "Run tools", ShowTools);
         Button(buttons, "New run...", ShowLobby);
@@ -490,6 +515,31 @@ public partial class RunHost : Control
         ShowWorld();
     }
     /// <summary>The shop stop. Nothing for sale yet: you can only walk on.</summary>
+    /// <summary>The army draft (placeholder UI): one button per set on offer; picking one makes it your army.</summary>
+    private Node BuildDraftPage()
+    {
+        var (background, box) = BuildPage("Choose your army", "Pick the pieces you'll start the run with. You can rearrange them in your case between games.");
+        var catalog = _catalog ??= ContentLibrary.CreateCatalog();
+        var encounter = Session?.State is { ActiveEncounterId: { } active } state ? state.Encounters.Single(e => e.Definition.Id == active) : null;
+        var offers = encounter?.Data.As<ArmyDraftState>(ArmyDraftHandler.Kind).Offers ?? Array.Empty<IReadOnlyList<string>>();
+        for (int i = 0; i < offers.Count; i++)
+        {
+            int index = i;
+            string text = string.Join(", ", offers[i].GroupBy(id => id).Select(g =>
+                (catalog.FindPiece(g.Key)?.Name ?? g.Key) + (g.Count() > 1 ? $" ×{g.Count()}" : "")));
+            var button = Button(box, text, () =>
+            {
+                if (Session?.State.ActiveEncounterId is not { } id) { ShowWorld(); return; }
+                var result = Session.Execute(RunCommand.Create(ArmyDraftHandler.PickCommand, new DraftPick(index), id), 0, Session.Sequence);
+                if (!result.Accepted) { Report(result.Reason ?? "Could not pick that army."); return; }
+                NotifyCommit(RunPhase.Encounter, result);
+                ShowWorld();
+            });
+            button.Name = $"Offer_{i}";
+        }
+        return background;
+    }
+
     private Node BuildShopPage()
     {
         var (background, box) = BuildPage("The shop", "The shop is closed for now. Pieces, powers and other wares will be sold here soon.");

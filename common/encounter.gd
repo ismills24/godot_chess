@@ -61,6 +61,9 @@ var _spell_slot: SpellSlot
 var _spell_charge: SpellCharge
 ## Choosing where to cast your banked spell: _reach holds its targets.
 var _casting := false
+## Choosing where to use a consumable: the slot being aimed (-1 for none); _reach holds its targets.
+var _aiming := -1
+var _consumables: ItemCards
 var _chosen := -1
 var _reach: Array = []
 var _threat: Array = []
@@ -241,6 +244,7 @@ func _on_refreshed() -> void:
 	_after_refresh()
 	_chosen = -1
 	_casting = false
+	_aiming = -1
 	_refresh_marks()
 	_undo_button.disabled = _finished or not _match.CanUndo()
 	_leave_button.disabled = false
@@ -261,6 +265,7 @@ func _on_moved(from: int, to: int, by_enemy: bool) -> void:
 	_last = [from, to].filter(func(square: int) -> bool: return square >= 0)
 	_chosen = -1
 	_casting = false
+	_aiming = -1
 	_refresh_marks()
 	_refresh_spell()
 	_after_move()
@@ -280,6 +285,7 @@ func _on_game_started(stage: int) -> void:
 	_last = []
 	_chosen = -1
 	_casting = false
+	_aiming = -1
 	_refresh_marks()
 	_refresh_spell()
 	_undo_button.disabled = _finished or not _match.CanUndo()
@@ -353,6 +359,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
+		if _playing and _aiming >= 0:
+			_cancel_aim()
+			_refresh_marks()
+			return
 		if _playing:
 			# In Blitz conceding ends the run, so Escape doesn't; the button says so and does.
 			if not _match.LossEndsRun():
@@ -370,6 +380,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		_chosen = -1
 		_cancel_cast()
+		_cancel_aim()
 		_refresh_marks()
 	elif event is InputEventMouseMotion:
 		var square := _square_under(event.position)
@@ -394,6 +405,13 @@ func _set_zoom(zoom: float) -> void:
 func _click(square: int) -> void:
 	if not _can_play():
 		return
+	if _aiming >= 0:
+		var slot := _aiming
+		var aimed := square in _reach
+		_cancel_aim()
+		if aimed:
+			_match.TryUseConsumable(slot, square)
+			return
 	if _casting:
 		_casting = false
 		if square in _reach:
@@ -419,7 +437,7 @@ func _click(square: int) -> void:
 
 
 func _refresh_marks() -> void:
-	if _chosen < 0 and not _casting:
+	if _chosen < 0 and not _casting and _aiming < 0:
 		_reach = []
 		_threat = []
 	_board.mark(_chosen, _reach, _threat, _last, _match.CheckedKing())
@@ -455,9 +473,10 @@ func _build_hud() -> void:
 	var relics := ItemCards.new()
 	_hud.add_child(relics)
 	relics.show_items(_match.Relics(), "left")
-	var consumables := ItemCards.new()
-	_hud.add_child(consumables)
-	consumables.show_items(_match.Consumables(), "right")
+	_consumables = ItemCards.new()
+	_hud.add_child(_consumables)
+	_consumables.show_items(_match.Consumables(), "right")
+	_consumables.pressed.connect(_on_consumable_pressed)
 	_spell_charge = SpellCharge.new()
 	_spell_charge.setup(_board, _camera)
 	_hud.add_child(_spell_charge)
@@ -514,6 +533,9 @@ func _refresh_spell() -> void:
 	_spell_slot.tooltip_text = (_match.SpellName() + ": " + _match.SpellDescription()
 		+ " Casting doesn't end your turn. Click to choose a target.") if spell != "" else "No spell ready."
 	_spell_charge.show_charges([] if _finished else charges)
+	if _consumables:
+		_consumables.show_items(_match.Consumables(), "right")
+		_consumables.set_selected(_aiming)
 
 
 func _on_spell_pressed() -> void:
@@ -531,6 +553,42 @@ func _on_spell_pressed() -> void:
 	_refresh_marks()
 	_refresh_spell()
 	_say(_match.SpellName() + ": choose a target.")
+
+
+## A consumable card was clicked: an untargeted one is used at once; a targeted one highlights where
+## it can go, and the next click on one of those squares uses it. Clicking the card again cancels.
+func _on_consumable_pressed(slot: int) -> void:
+	if not _can_play():
+		return
+	if _aiming == slot:
+		_cancel_aim()
+		_refresh_marks()
+		return
+	var targets := Array(_match.ConsumableTargets(slot))
+	if targets.is_empty():
+		_say("You can't use that now.")
+		return
+	if targets == [-1]:
+		_match.TryUseConsumable(slot, -1)
+		return
+	_cancel_cast()
+	_chosen = -1
+	_aiming = slot
+	_reach = targets
+	_threat = []
+	_consumables.set_selected(slot)
+	_refresh_marks()
+	_say("Choose a square.")
+
+
+func _cancel_aim() -> void:
+	if _aiming >= 0:
+		_aiming = -1
+		_reach = []
+		_threat = []
+		if _consumables:
+			_consumables.set_selected(-1)
+		_say_turn()
 
 
 func _cancel_cast() -> void:
