@@ -67,3 +67,40 @@ public sealed class FortifyPotion : ConsumableDef
     private static bool Fortifies(IBoardView board, int sq)
         => board.PieceAt(sq) == null && board.TileAt(sq).Def != WallTile.Instance;
 }
+
+/// <summary>
+/// Pawn in a Bottle: place a pawn of yours on any empty square except the opponent's back rank. It arrives
+/// <see cref="Abilities.UncorkedAbility">Uncorked</see>, so it can't move on the turn it comes into play. Walls and
+/// squares a piece can't land on are not offered.
+/// </summary>
+public sealed class PawnInABottle : ConsumableDef
+{
+    public const string Cause = "pawn-in-a-bottle";
+
+    public static readonly PawnInABottle Instance = new();
+
+    private PawnInABottle() : base("pawn-in-a-bottle", "Pawn in a Bottle",
+        "Place a pawn of yours on any empty square except the enemy's back rank. It can't move this turn.",
+        requiresTarget: true, value: 1) { }
+
+    public override void GenerateTargets(IBoardView board, Side owner, List<int> targets)
+    {
+        for (int sq = 0; sq < board.Width * board.Height; sq++)
+            if (Allowed(board, owner, sq)) targets.Add(sq);
+    }
+
+    public override bool Use(IBoardView board, Side owner, int target, List<Proposal> into)
+    {
+        if (target < 0 || target >= board.Width * board.Height || !Allowed(board, owner, target)) return false;
+        into.Add(Proposal.Spawn(StandardPieces.Pawn, owner, target, Cause, new AbilityDef[] { Abilities.UncorkedAbility.Instance }));
+        return true;
+    }
+
+    private static bool Allowed(IBoardView board, Side owner, int sq)
+    {
+        int enemyBack = owner == Side.White ? board.Height - 1 : 0;
+        if (board.RankOf(sq) == enemyBack || board.PieceAt(sq) != null) return false;
+        var tile = board.TileAt(sq).Def;
+        return tile != WallTile.Instance && !tile.BlocksLanding;
+    }
+}

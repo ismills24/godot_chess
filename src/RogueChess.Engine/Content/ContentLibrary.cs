@@ -21,6 +21,7 @@ public static class ContentLibrary
             .AddAbility(PhantomAbility.Instance, "Phantom")
             .AddAbility(PredatorAbility.Instance, "Predator")
             .AddAbility(FrozenAbility.Instance, "Frozen")
+            .AddAbility(UncorkedAbility.Instance, "Uncorked")
             .AddAbility(TrappedAbility.Instance, "Trapped")
             .AddAbility(OnFireAbility.Instance, "OnFire")
             .AddAbility(CasterAbility.FireMage, "FireMage")
@@ -59,6 +60,7 @@ public static class ContentLibrary
             .AddRelic("royal-promotion", RoyalPromotionRelic.For, "RoyalPromotionRelic")
             .AddConsumable(ExtraTurnPotion.Instance, "ExtraTurnPotion")
             .AddConsumable(FortifyPotion.Instance, "FortifyPotion")
+            .AddConsumable(PawnInABottle.Instance, "PawnInABottle")
             // board effects (WallsPlacement, WindGust, CheckerboardWipe, TidalWave, Reinforcements, RandomTiles, ForgeHammer) and their conditions
             .AddBoardEffects()
             // handmade rosters (rosters/*.json, embedded); after the pieces and abilities they name

@@ -211,6 +211,16 @@ public static class DemoScenarios
             "5k/2p3/6/6/6/R4K w - - 0 1", s => FortifyPotion.Instance.Give(s, 1, 0),
             new DemoStep[] { new("use:fortify-potion@a3", "White fortifies row 3: every empty square becomes a wall.", 1.4) }),
 
+        new("pawn-in-a-bottle", "consumables", "Pawn in a Bottle", "Consumable: place a pawn anywhere but the enemy's back rank. It can't move the turn it arrives.",
+            "5k/6/6/6/6/R4K w - - 0 1", s => PawnInABottle.Instance.Give(s, 1, 0),
+            new DemoStep[]
+            {
+                new("use:pawn-in-a-bottle@c4", "White uncorks a pawn on c4: it can't move this turn.", 1.4),
+                new("a1a2", "White still moves, with another piece."),
+                new("f6e6", "Black moves."),
+                new("c4c5", "Next turn the pawn is free to move.", 1.2),
+            }),
+
         // ------------------------------------------------------------------ tiles
         new("wall", "tiles", "Wall", "Sliding pieces stop at a wall. A piece that lands on it breaks it.",
             "5k/6/6/6/6/R4K w - - 0 1", s => s.SetTile(Sq(s, "a4"), WallTile.Instance),
