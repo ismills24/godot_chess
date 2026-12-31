@@ -1,6 +1,7 @@
 extends SceneTree
 ## Drives a Protagonist Blitz run through the real UI and saves stills: the army draft page, the ladder after
-## picking, the first fight after uncorking a Pawn in a Bottle from the HUD, and (optional 4th) the map after conceding. Prints CHECK lines; exits 1 if one
+## picking, the first fight after uncorking a Pawn in a Bottle from the HUD, and (optional 4th) the map after conceding,
+## then presses Play again. Prints CHECK lines; exits 1 if one
 ## fails. Run (not headless):
 ## Godot --path . --resolution 1600x900 --script res://experiments/blitz/check_classes.gd -- <draft.png> <ladder.png> <fight.png> [conceded.png] --run-blitz=novice --run-seed=7 --run-class=protagonist
 
@@ -108,4 +109,18 @@ func _go() -> void:
 	if args.size() > 3:
 		await _frames(5)
 		await _shot(args[3])
+	# Play again starts a fresh run in the same mode, rank and class: a Protagonist opens on the draft again.
+	var again := host.find_child("PlayAgain", true, false) as Button
+	_check(again != null, "the end-of-run menu offers Play again")
+	if again:
+		again.pressed.emit()
+		await _frames(10)
+		var offer := host.find_child("Offer_0", true, false) as Button
+		_check(offer != null, "Play again starts a new Protagonist Blitz run on the army draft")
+		if offer:
+			offer.pressed.emit()
+			await _frames(10)
+			var rank := host.find_child("Rank", true, false) as Label
+			_check(rank != null and rank.text == "Novice", "the new run keeps the rank (%s)" % (rank.text if rank else "none"))
+			_check(host.find_child("Result", true, false) == null, "the new run is still going")
 	quit(1 if _failed else 0)

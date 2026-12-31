@@ -202,7 +202,25 @@ public partial class RunHost : Control
         try { foreach (var c in Classes.Classes) { cls.AddItem(c.Name); cls.SetItemTooltip(cls.ItemCount - 1, c.Description); } }
         catch (Exception e) { Report("Could not read the Blitz classes: " + e.Message); }
         row.AddChild(cls);
-        mode.ItemSelected += index => rank.Visible = cls.Visible = index == 1;
+        // The lobby remembers the last mode, rank and class you picked.
+        var preferences = LoadPreferences();
+        if (preferences.GetValue("lobby", "mode", "board").AsString() == BlitzRun.Mode) mode.Selected = 1;
+        int savedRank = IndexOf(rank, Blitz.Ranks.Select(r => r.Id), preferences.GetValue("lobby", "rank", "").AsString());
+        if (savedRank >= 0) rank.Selected = savedRank;
+        int savedClass = IndexOf(cls, Classes.Classes.Select(c => c.Id), preferences.GetValue("lobby", "class", "").AsString());
+        if (savedClass >= 0) cls.Selected = savedClass;
+        rank.Visible = cls.Visible = mode.Selected == 1;
+        void Remember()
+        {
+            var p = LoadPreferences();
+            p.SetValue("lobby", "mode", mode.Selected == 1 ? BlitzRun.Mode : "board");
+            if (rank.Selected >= 0) p.SetValue("lobby", "rank", Blitz.Ranks[rank.Selected].Id);
+            if (cls.Selected >= 0) p.SetValue("lobby", "class", Classes.Classes[cls.Selected].Id);
+            SavePreferences(p, "lobby choice");
+        }
+        mode.ItemSelected += index => { rank.Visible = cls.Visible = index == 1; Remember(); };
+        rank.ItemSelected += _ => Remember();
+        cls.ItemSelected += _ => Remember();
         var seed = new LineEdit { PlaceholderText = "Seed (leave blank for a new one)", CustomMinimumSize = new Vector2(370, 42) };
         row.AddChild(seed);
         Button(row, "New run", () =>
@@ -223,6 +241,33 @@ public partial class RunHost : Control
         if (System.IO.File.Exists(_store.Path)) Button(page, "Continue saved run", ContinueRun);
         Button(page, "Import trace for replay", ImportTrace);
         Button(page, "Main menu", () => GetTree().ChangeSceneToFile("res://menu/MainMenu.tscn"));
+    }
+    /// <summary>The host's preferences file (save policy, last lobby choice); empty when missing or unreadable.</summary>
+    private ConfigFile LoadPreferences()
+    {
+        var preferences = new ConfigFile();
+        preferences.Load(StoragePath + ".settings.cfg");
+        return preferences;
+    }
+    private void SavePreferences(ConfigFile preferences, string what)
+    {
+        var error = preferences.Save(StoragePath + ".settings.cfg");
+        if (error != Error.Ok) Report($"Could not save the {what}: {error}");
+    }
+    /// <summary>The option index of <paramref name="id"/> among <paramref name="ids"/>, or -1 (also when the list is out of step).</summary>
+    private static int IndexOf(OptionButton options, IEnumerable<string> ids, string id)
+    {
+        int index = ids.ToList().IndexOf(id);
+        return index < options.ItemCount ? index : -1;
+    }
+    /// <summary>Starts a new run, with a fresh seed, in the finished run's mode (and Blitz rank and class).</summary>
+    private void PlayAgain()
+    {
+        if (Session == null) { ShowLobby(); return; }
+        var definition = Session.Trace.Header.Definition;
+        ulong seed = BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8));
+        if (definition.Mode == BlitzRun.Mode && definition.Rank != null) NewRun(seed, definition.Rank, definition.Class);
+        else NewRun(seed);
     }
     /// <summary>Shows an existing session (demo and test captures).</summary>
     public void Open(RunSession session)
@@ -378,6 +423,7 @@ public partial class RunHost : Control
         details.AddChild(new Label { Text = $"Seed {Session.Trace.Header.Seed}", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         foreach (var encounter in state.Encounters)
             details.AddChild(new Label { Text = $"{encounter.Definition.Name}\n{(char)('a' + encounter.Definition.X)}{encounter.Definition.Y + 1} · {encounter.Status}" });
+        if (state.Phase == RunPhase.Ended) Button(details, "Play again", PlayAgain).Name = "PlayAgain";
         Button(details, "Inventory", ShowInventory).Disabled = state.Phase != RunPhase.Overworld;
         Button(details, "Save and return to menu", () => { if (SaveNow()) GetTree().ChangeSceneToFile("res://menu/MainMenu.tscn"); });
         Button(details, "Run tools", ShowTools);
@@ -527,6 +573,7 @@ public partial class RunHost : Control
             heading.AddThemeColorOverride("font_color", new Color("#ebd5aa"));
             buttons.AddChild(heading);
         }
+        if (LadderResult(state) != null) Button(buttons, "Play again", PlayAgain).Name = "PlayAgain";
         Button(buttons, LadderResult(state) == null ? "Resume" : "View the map", ToggleLadderMenu);
         Button(buttons, "Inventory", ShowInventory).Disabled = state.Phase != RunPhase.Overworld
             || RunInventory.Read(state.Inventory).Pieces.Count == 0;
@@ -670,10 +717,9 @@ public partial class RunHost : Control
         policy.ItemSelected += index =>
         {
             _persistence.Policy = (SavePolicy)index;
-            var preferences = new ConfigFile();
+            var preferences = LoadPreferences();
             preferences.SetValue("saving", "policy", (int)index);
-            var error = preferences.Save(StoragePath + ".settings.cfg");
-            if (error != Error.Ok) Report("Could not save the save-policy preference: " + error);
+            SavePreferences(preferences, "save-policy preference");
         };
         page.AddChild(policy);
         Button(page, "Save now", () => SaveNow());
