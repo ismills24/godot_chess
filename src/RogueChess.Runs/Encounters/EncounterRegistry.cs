@@ -39,7 +39,8 @@ public sealed class EncounterRegistry
             .Register("urchins", new BattleHandler(requireInnBoard: true))
             // A regular enemy: a plain battle at the inn's bar, no board effects, any piece or power (Blitz mode).
             .Register("regular", new BattleHandler(requireInnBoard: true))
-            .Register("shop", new ShopHandler());
+            .Register("shop", new ShopHandler())
+            .Register(ArmyDraftHandler.Kind, new ArmyDraftHandler());
         foreach (string kind in PlaceKinds) registry.Register(kind, new BattleHandler(requireInnBoard: true));
         return registry;
     }

@@ -89,7 +89,8 @@ public sealed record RunInventory
                     if (value == null) throw new FormatException($"Inventory ability '{key}' on {p.Piece} has null variables.");
                     else if (!p.Abilities.Contains(key)) throw new FormatException($"Inventory ability variables for '{key}', which {p.Piece} doesn't carry.");
         }
-        if (kings != 1) throw new FormatException($"The inventory needs exactly one king, not {kings}.");
+        // No pieces at all: the army isn't chosen yet (an army draft fills it); it can't fight until then (ToArmy).
+        if (Pieces.Count > 0 && kings != 1) throw new FormatException($"The inventory needs exactly one king, not {kings}.");
         foreach (var r in Relics)
             if (r != null && catalog.FindRelic(r) == null) throw new FormatException($"Unknown inventory relic '{r}'.");
         foreach (var c in Consumables)
@@ -116,12 +117,43 @@ public sealed record RunInventory
     public IReadOnlyList<SlotPiece> ToArmy(Catalog catalog)
     {
         Validate(catalog);
+        if (Pieces.Count == 0) throw new FormatException("Choose your army first.");
         return Pieces.OrderBy(p => p.Row).ThenBy(p => p.Col).Select(p =>
         {
             var abilities = p.Abilities.Select(a => catalog.FindAbility(a)!).ToList();
             Dictionary<AbilityDef, int[]>? vars = p.Vars?.ToDictionary(kv => catalog.FindAbility(kv.Key)!, kv => kv.Value.ToArray());
             return new SlotPiece(new ArmyPiece(catalog.FindPiece(p.Piece)!, abilities, vars), p.Col, p.Row);
         }).ToList();
+    }
+
+    private static readonly Lazy<Catalog> Standard = new(ContentLibrary.CreateCatalog);
+    private static readonly Slot[] PawnSlots =
+        { new(2, 1), new(1, 1), new(3, 1), new(0, 1), new(4, 1), new(1, 0), new(3, 0), new(0, 0), new(4, 0) };
+    private static readonly Slot[] OtherSlots =
+        { new(1, 0), new(3, 0), new(0, 0), new(4, 0), new(2, 1), new(1, 1), new(3, 1), new(0, 1), new(4, 1) };
+
+    /// <summary>This inventory's relics and consumables with <paramref name="pieceIds"/> (no abilities) as its army,
+    /// arranged in the case: the king centred on the back row; pawns on the front row from the centre out, then the
+    /// back row; other pieces, most valuable first, on the back row from the centre out, then any slot left.
+    /// Throws <see cref="FormatException"/> for an unknown piece or more pieces than slots.</summary>
+    public RunInventory Arranged(IEnumerable<string> pieceIds)
+    {
+        var catalog = Standard.Value;
+        var defs = pieceIds.Select(id => catalog.FindPiece(id) ?? throw new FormatException($"Unknown piece '{id}'.")).ToList();
+        if (defs.Count > Columns * Rows) throw new FormatException($"{defs.Count} pieces don't fit the {Columns * Rows}-slot case.");
+        var taken = new HashSet<Slot>();
+        var pieces = new List<InventoryPiece>();
+        void Place(string id, IEnumerable<Slot> order)
+        {
+            var slot = order.First(s => !taken.Contains(s));
+            taken.Add(slot);
+            pieces.Add(new InventoryPiece(id, Array.Empty<string>(), slot.Col, slot.Row));
+        }
+        foreach (var d in defs.Where(d => d.IsRoyal)) Place(d.Id, new[] { new Slot(2, 0) }.Concat(OtherSlots).Concat(PawnSlots));
+        foreach (var d in defs.Where(d => d.IsPawn)) Place(d.Id, PawnSlots.Concat(OtherSlots));
+        foreach (var d in defs.Where(d => !d.IsRoyal && !d.IsPawn).OrderByDescending(d => d.Value).ThenBy(d => d.Id, StringComparer.Ordinal))
+            Place(d.Id, OtherSlots.Concat(PawnSlots));
+        return this with { Pieces = pieces };
     }
 
     /// <summary>The consumables held, one entry per kind in slot order, with how many slots hold it. Validates first.</summary>
