@@ -1,5 +1,5 @@
 extends Label
-## The run clock in a battle's HUD, top right: time left for the whole run (it carries over from game to game and
+## The run clock in a battle's HUD, top centre: time left for the whole run (it carries over from game to game and
 ## only runs on your turn). Reads the live time from the match (InnMatch.TimeLeftMs) every frame; turns red when
 ## it's nearly out, and flashes "+0:05" / "-0:05" when something gives or takes time (InnMatch.TimerChanged).
 ## Hidden when the run has no clock (the scenes' standalone previews).
@@ -24,10 +24,10 @@ func track(match: Node) -> void:
 
 
 func _ready() -> void:
-	_style(self, 34, 30)
+	_style(self, 34, 16)
 	# The "+0:05" under the clock (a plain Label: duplicating this one would copy its script too).
 	_flash = Label.new()
-	_style(_flash, 24, 76)
+	_style(_flash, 24, 62)
 	_flash.modulate.a = 0.0
 	add_sibling.call_deferred(_flash)
 
@@ -40,10 +40,10 @@ static func _style(label: Label, size: int, top: int) -> void:
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_outline_color", Color("140c08"))
 	label.add_theme_constant_override("outline_size", 8)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	label.offset_left = -260
-	label.offset_right = -26
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	label.offset_left = -130
+	label.offset_right = 130
 	label.offset_top = top
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 

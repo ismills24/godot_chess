@@ -487,10 +487,6 @@ public partial class RunHost : Control
             row.Name = anchor == "left" ? "Relics" : "Consumables";
             background.AddChild(row);
             row.Call("show_items", items, anchor);
-            // No run clock on the map: the consumables come up level with the relics and the bar.
-            float height = row.OffsetBottom - row.OffsetTop;
-            row.OffsetTop = 22;
-            row.OffsetBottom = 22 + height;
         }
         if (_decisionStart == 0) _decisionStart = Stopwatch.GetTimestamp();
     }

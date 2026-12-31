@@ -34,8 +34,8 @@ func show_items(items: Array, anchor: String) -> void:
 		set_anchors_preset(Control.PRESET_TOP_LEFT)
 		offset_left = MARGIN
 		offset_right = MARGIN + width
-	# Relics sit in the very corner; consumables hang below the run clock and its "+0:05" flash.
-	offset_top = MARGIN if anchor == "left" else 120.0
+	# Both rows sit in the very corners, level with each other (the run clock is top centre).
+	offset_top = MARGIN
 	offset_bottom = offset_top + CARD_SIZE.y
 
 
