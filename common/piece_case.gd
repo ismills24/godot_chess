@@ -234,7 +234,9 @@ func _fly(holder: Node3D, to: Vector3, to_scale: float, delay: float) -> Tween:
 	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_interval(delay)
 	tween.tween_method(func(t: float) -> void:
-		holder.position = from.lerp(to, t) + Vector3(0, ARC * sin(t * PI), 0)
+		# Across only in the middle of the flight: a piece rises straight out of its well and drops
+		# straight into it, clear of the well's sides.
+		holder.position = from.lerp(to, smoothstep(0.25, 0.75, t)) + Vector3(0, ARC * sin(t * PI), 0)
 		holder.scale = Vector3.ONE * lerpf(from_scale, to_scale, t),
 		0.0, 1.0, FLIGHT_SECONDS)
 	return tween
@@ -257,6 +259,20 @@ func piece_in(col: int, row: int) -> Node3D:
 ## Where slot (`col`, `row`)'s piece stands, in this node's space.
 func slot_point(col: int, row: int) -> Vector3:
 	return _slot_point({"col": col, "row": row})
+
+
+## Where a slot's well opens, level with the top of the case, in this node's space: a piece stood
+## here shows whole, as when it is held up to be looked at (the inventory screen).
+func mouth_point(col: int, row: int) -> Vector3:
+	var base := _model.get_node("Base")
+	var meshes: Array[Node] = base.find_children("*", "MeshInstance3D", true, false)
+	if base is MeshInstance3D:
+		meshes.append(base)
+	var top := 0.0
+	for found: Node in meshes:
+		top = maxf(top, (found as MeshInstance3D).get_aabb().end.y)
+	var at := _model.get_node("Slot_%d_%d" % [col, row]).position as Vector3
+	return _model.transform * Vector3(at.x, top, at.z)
 
 
 ## A piece for `slot` at `at` (this node's space), built as the board builds its own.

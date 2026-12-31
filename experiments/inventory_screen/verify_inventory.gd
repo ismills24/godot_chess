@@ -94,7 +94,7 @@ func _button(under: Node, text: String) -> Button:
 func _slot_on_screen(screen: Node, col: int, row: int) -> Vector2:
 	var case: Node3D = screen.get("_case")
 	var camera: Camera3D = screen.get("_camera")
-	return camera.unproject_position(case.to_global(case.slot_point(col, row)))
+	return camera.unproject_position(case.to_global(case.mouth_point(col, row)))
 
 
 func _mouse(screen: Node, at: Vector2, pressed: bool) -> void:

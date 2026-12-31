@@ -241,8 +241,8 @@ func _build_stage() -> void:
 	_camera = Camera3D.new()
 	_camera.fov = 34
 	stage.add_child(_camera)
-	_camera.position = Vector3(0.0, 0.52, 0.47)
-	_camera.look_at(Vector3(0.0, 0.03, -0.02))
+	_camera.position = Vector3(0.0, 0.64, 0.50)
+	_camera.look_at(Vector3(0.0, 0.12, -0.02))
 	_camera.current = true
 
 
@@ -260,6 +260,8 @@ func _refill() -> void:
 		var holder: Node3D = _case.piece_in(piece["col"], piece["row"])
 		if holder:
 			holder.rotation.y = -_case.rotation.y * (0.5 if piece["symbol"] == "N" else 1.0)
+			# Up out of its well, so the whole piece shows.
+			holder.position = _case.mouth_point(piece["col"], piece["row"])
 
 
 func _on_case_input(event: InputEvent) -> void:
@@ -289,7 +291,7 @@ func _drag_to(point: Vector2) -> void:
 	_describe(_dragging)
 	if not holder:
 		return
-	var height := _case.to_global(_case.slot_point(0, 0)).y + LIFT
+	var height := _case.to_global(_case.mouth_point(0, 0)).y + LIFT
 	var origin := _camera.project_ray_origin(point)
 	var direction := _camera.project_ray_normal(point)
 	if absf(direction.y) > 0.0001:
@@ -297,7 +299,7 @@ func _drag_to(point: Vector2) -> void:
 	var target := _slot_near(point)
 	_marker.visible = target.x >= 0
 	if _marker.visible:
-		_marker.global_position = _case.to_global(_case.slot_point(target.x, target.y)) + Vector3(0, RING_HEIGHT, 0)
+		_marker.global_position = _case.to_global(_case.mouth_point(target.x, target.y)) + Vector3(0, RING_HEIGHT, 0)
 
 
 func _describe(index: int) -> void:
@@ -315,7 +317,7 @@ func _slot_near(point: Vector2) -> Vector2i:
 	var nearest := PICK_RADIUS
 	for col in 5:
 		for row in 2:
-			var at := _camera.unproject_position(_case.to_global(_case.slot_point(col, row)))
+			var at := _camera.unproject_position(_case.to_global(_case.mouth_point(col, row)))
 			if at.distance_to(point) < nearest:
 				nearest = at.distance_to(point)
 				best = Vector2i(col, row)
