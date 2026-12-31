@@ -302,8 +302,8 @@ const LYING := {"P": [1.50, 0.43], "R": [1.67, 0.48], "N": [1.725, 0.49], "B": [
 		"Q": [2.085, 0.52], "K": [2.448, 0.55]}
 
 
-## A slot's piece lying on its side in its compartment, head to the front (+Z of the model, toward
-## whoever opened it) and foot (its felt pad) to the hinge, centred along the compartment, its foot's rim on the felt. In this node's space.
+## A slot's piece lying on its side in its compartment, head to the hinge and foot (its felt pad)
+## to the front (+Z of the model), centred along the compartment, its foot's rim on the felt. In this node's space.
 func _rest(slot: Dictionary) -> Transform3D:
 	var marker := (_model.get_node("Slot_%d_%d" % [slot["col"], slot["row"]]) as Node3D).position
 	return _model.transform * lying(String(slot["symbol"]), marker, (ChessSet.FOOTPRINT / 6.0) / _set.square)
@@ -314,8 +314,8 @@ func _rest(slot: Dictionary) -> Transform3D:
 static func lying(symbol: String, at: Vector3, holder_scale: float) -> Transform3D:
 	var dims: Array = LYING.get(symbol.to_upper(), [2.0, 0.5])
 	var unit := (ChessSet.FOOTPRINT / 6.0) / ChessSet.WOOD_SQUARE
-	var foot := at + Vector3(0, dims[1] * unit, -dims[0] * unit * 0.5)
-	return Transform3D(Basis(Vector3.RIGHT, PI * 0.5).scaled(Vector3.ONE * holder_scale), foot)
+	var foot := at + Vector3(0, dims[1] * unit, dims[0] * unit * 0.5)
+	return Transform3D(Basis(Vector3.RIGHT, -PI * 0.5).scaled(Vector3.ONE * holder_scale), foot)
 
 
 ## A piece lying in the case has no contact shadow: it is drawn for a piece standing on a board, and

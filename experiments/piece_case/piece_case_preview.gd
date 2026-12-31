@@ -54,7 +54,7 @@ func _fill(case: Node3D) -> void:
 		var piece := WOOD_PIECE.new() as Node3D
 		piece.set("piece_kind", kind)
 		piece.set("style", "wood")
-		# Lying in its compartment, head to the front, as piece_case.gd lays them.
+		# Lying in its compartment, head to the hinge, as piece_case.gd lays them.
 		var symbol: String = {"pawn": "P", "rook": "R", "knight": "N", "bishop": "B", "queen": "Q", "king": "K"}[kind]
 		piece.transform = PIECE_CASE.lying(symbol, marker.position, square / CHESS_SET.WOOD_SQUARE)
 		case.add_child(piece)
