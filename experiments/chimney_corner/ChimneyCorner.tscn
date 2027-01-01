@@ -123,6 +123,7 @@ script = ExtResource("2")
 preview_kind = "rooftop"
 encounter_title = "CHIMNEY CORNER"
 case_offset = Vector3(0.71, 0, 0)
+enemy_case_offset = Vector3(0.07, 0, -0.04)
 skip_intro = true
 
 [node name="WorldEnvironment" parent="Stage"]

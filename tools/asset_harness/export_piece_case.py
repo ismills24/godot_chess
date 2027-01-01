@@ -29,6 +29,13 @@ along the back edge):
   to walnut) and 512 (metal-roughness), written as WebP: Godot cannot read the JPEGs Blender writes, and
   PNGs would put the GLB well over 1 MB.
 Origin: the middle of the case's underside, Godot +Y up, the front (away from the hinge) facing +Z.
+
+Enemy cases (common/piece_case.gd, RogueChess.Runs.EnemyCase): `--enemy --cols=N` cuts the same case N
+compartments wide (same compartment size, the walls and the brass corners kept as they are, the shell between
+them stretched), at ENEMY_TRIANGLE_BUDGET, with no textures (the game draws it with the player's case's
+materials: same UVs), to piece_case_<N>.glb by default, e.g.
+  blender -b --factory-startup --python-exit-code 1 -P tools/asset_harness/export_piece_case.py -- \
+      artifacts/asset_harness/piece_case/reference_1024_cascade_s42_00001_.glb assets/props/piece_case/piece_case_8.glb --enemy --cols=8
 """
 import json
 import math
@@ -42,7 +49,10 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "artifacts/asset_harness/piece_case"
-COLS, ROWS = 5, 2
+ROWS = 2
+# Set by args(): the compartments across the case (5: the player's case) and whether to embed the textures.
+COLS = 5
+TEXTURES = True
 # Game units. The pieces lie on their sides in felt compartments, foot to the front (like a
 # presentation case's trays). A piece is scaled by (0.44 / 6) / 1.45 on a 6x6 board; the longest
 # lying piece is the king, 1.48 (its seat) + 0.968 (its head) = 2.448 piece units, the widest the
@@ -52,25 +62,64 @@ LONGEST_PIECE = 2.448 * PIECE_UNIT
 WIDEST_PIECE = 1.1 * PIECE_UNIT
 HEADROOM = 0.006
 # The case's width, its walls (the TRELLIS wood shell's rim band), the felt dividers and the felt floor.
-CASE_WIDTH = 0.40
+BASE_WIDTH = 0.40
 WALL = 0.014
 DIVIDER = 0.004
 FLOOR = 0.012
+# A compartment's width in the 2x5 case, and the band at each end of the case (wall, brass corner) kept rigid
+# when a case of another width stretches the shell between them.
+COMPARTMENT_WIDTH = (BASE_WIDTH - 2 * WALL - 4 * DIVIDER) / 5
+RIGID_END = 0.05
+CASE_WIDTH = BASE_WIDTH
 # Each compartment: a lying king and a little felt round it.
 COMPARTMENT_LENGTH = LONGEST_PIECE + 0.011
 CASE_DEPTH = ROWS * COMPARTMENT_LENGTH + (ROWS - 1) * DIVIDER + 2 * WALL
 TRIANGLE_BUDGET = 6000
+# The enemy's cases (--enemy) are only ever seen beside the board, never up close as the
+# player's is on the inventory screen: half the budget.
+ENEMY_TRIANGLE_BUDGET = 3000
 COLOR_SIZE = 1024
 # Multiplier on the wood's colour (sRGB), and a touch less saturation: dark walnut.
 WOOD_DARKEN = 0.62
 DETAIL_SIZE = 512
 
 
+def case_width(cols):
+    return cols * COMPARTMENT_WIDTH + (cols - 1) * DIVIDER + 2 * WALL
+
+
 def args():
+    global COLS, TEXTURES, CASE_WIDTH, TRIANGLE_BUDGET
     rest = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for flag in rest:
+        if flag.startswith("--cols="):
+            COLS = int(flag.split("=", 1)[1])
+    enemy = "--enemy" in rest
+    TEXTURES = not enemy
+    if enemy:
+        TRIANGLE_BUDGET = ENEMY_TRIANGLE_BUDGET
+    CASE_WIDTH = case_width(COLS)
+    rest = [a for a in rest if not a.startswith("--")]
     source = Path(rest[0]) if rest else WORK / "reference_1024_cascade_s42_00001_.glb"
-    output = Path(rest[1]) if len(rest) > 1 else ROOT / "assets/props/piece_case/piece_case.glb"
+    default = f"piece_case_{COLS}.glb" if enemy else "piece_case.glb"
+    output = Path(rest[1]) if len(rest) > 1 else ROOT / "assets/props/piece_case" / default
     return source.resolve(), output.resolve()
+
+
+def widen(obj):
+    """From BASE_WIDTH to CASE_WIDTH across (x): the RIGID_END band at each end moves out as it is, the rest stretches."""
+    if CASE_WIDTH == BASE_WIDTH:
+        return
+    half, new_half = BASE_WIDTH / 2, CASE_WIDTH / 2
+    inner = half - RIGID_END
+    stretch = (new_half - RIGID_END) / inner
+    for v in obj.data.vertices:
+        x = v.co.x
+        if abs(x) > inner:
+            v.co.x = math.copysign(abs(x) + new_half - half, x)
+        else:
+            v.co.x = x * stretch
+    obj.data.update()
 
 
 def triangles(obj):
@@ -396,12 +445,13 @@ def main():
     shut = close_lid(lid, m)
     # Into game units: origin under the middle of the case, CASE_WIDTH wide and CASE_DEPTH deep (the
     # height scaled as the width); Blender's -Y (the front) becomes Godot's +Z.
-    scale = CASE_WIDTH / (m["x"][1] - m["x"][0])
+    scale = BASE_WIDTH / (m["x"][1] - m["x"][0])
     stretch = CASE_DEPTH / (m["back"] - m["front"]) / scale
     centre = Vector(((m["x"][0] + m["x"][1]) / 2, (m["front"] + m["back"]) / 2, m["bottom"]))
     place = Matrix.Scale(scale, 4) @ Matrix.Scale(stretch, 4, Vector((0, 1, 0))) @ Matrix.Translation(-centre)
     for o in (base, lid):
         o.data.transform(place)
+        widen(o)
     rim = (m["rim"] - m["bottom"]) * scale
     ceiling = lid_ceiling(lid)
     if FLOOR + WIDEST_PIECE + HEADROOM > ceiling:
@@ -435,9 +485,10 @@ def main():
             markers[name] = [round(v, 4) for v in empty.location]
     output.parent.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=str(WORK / "piece_case.blend"))
+    stem = output.stem
+    bpy.ops.wm.save_as_mainfile(filepath=str(WORK / f"{stem}.blend"))
     bpy.ops.export_scene.gltf(filepath=str(output), export_format="GLB", export_apply=True, export_yup=True,
-                              export_image_format="WEBP", export_cameras=False, export_lights=False)
+                              export_image_format="WEBP" if TEXTURES else "NONE", export_cameras=False, export_lights=False)
     size = [(max(v.co[i] for v in base.data.vertices) - min(v.co[i] for v in base.data.vertices)) for i in range(3)]
     report = {
         "source": str(source.relative_to(ROOT)) if source.is_relative_to(ROOT) else str(source),
@@ -450,7 +501,7 @@ def main():
         "base_size_blender_xyz": size, "hinge_blender": list(hinge), "markers_blender": markers,
         "units": "metres-ish game units; Godot = (x, z, -y) of Blender",
     }
-    (WORK / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    (WORK / ("report.json" if stem == "piece_case" else f"report_{stem}.json")).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print("PIECE_CASE", json.dumps(report, indent=2))
 
 

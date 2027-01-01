@@ -48,6 +48,7 @@ preview_kind = "town_gate"
 autoplay_arg = "--town-gate-autoplay"
 encounter_title = "THE TOWN GATE"
 case_offset = Vector3(0.008, 0, 0.07)
+enemy_case_offset = Vector3(-0.04, 0, 0.14)
 
 [node name="WorldEnvironment" parent="Stage"]
 environment = SubResource("Environment_gate")

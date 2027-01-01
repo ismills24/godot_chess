@@ -3,9 +3,10 @@ extends Node3D
 ## on a table, its lid open, three-quarter view. Empty, or with `--filled` a random assortment of the
 ## HD wood pieces (the player's maple side, at the size inn/chess_set.gd stands them on a 6x6 board)
 ## lying in its ten compartments, exactly one of them the king. `--seed=N` picks another assortment, `--lid=<deg>`
-## sets the lid (0 shut, -105 open).
+## sets the lid (0 shut, -105 open). `--enemy=7,9,16` instead lays enemy armies of those sizes (dark pieces)
+## in the cases cut to fit them (RogueChess.Runs.EnemyCase: two rows, the narrowest with a slot each), side by side.
 ## Stills (not headless; with --out it saves the window and quits):
-##   Godot --path . --resolution 1600x900 res://experiments/piece_case/PieceCasePreview.tscn -- --out=<png> [--filled] [--seed=N] [--lid=deg]
+##   Godot --path . --resolution 1600x900 res://experiments/piece_case/PieceCasePreview.tscn -- --out=<png> [--filled] [--seed=N] [--lid=deg] [--enemy=N,...]
 
 const CASE := preload("res://assets/props/piece_case/piece_case.glb")
 const WOOD_PIECE := preload("res://assets/pieces/wood_hd/wood_hd_piece.gd")
@@ -20,6 +21,7 @@ var _out := ""
 var _filled := false
 var _seed := 7
 var _lid := LID_OPEN
+var _enemy: Array[int] = []
 
 
 func _ready() -> void:
@@ -32,7 +34,15 @@ func _ready() -> void:
 			_seed = int(arg.substr(7))
 		elif arg.begins_with("--lid="):
 			_lid = float(arg.substr(6))
+		elif arg.begins_with("--enemy="):
+			for n in arg.substr(8).split(","):
+				_enemy.append(int(n))
 	_stage()
+	if not _enemy.is_empty():
+		_enemies()
+		if _out != "":
+			_capture.call_deferred()
+		return
 	var case := CASE.instantiate() as Node3D
 	add_child(case)
 	(case.get_node("Lid") as Node3D).rotation_degrees.x = _lid
@@ -59,6 +69,55 @@ func _fill(case: Node3D) -> void:
 		piece.transform = PIECE_CASE.lying(symbol, marker.position, square / CHESS_SET.WOOD_SQUARE)
 		case.add_child(piece)
 		PIECE_CASE.unshadow(piece)
+
+
+## Enemy armies of each size in `_enemy`, in their cases side by side, front to the camera.
+func _enemies() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _seed
+	var square: float = CHESS_SET.FOOTPRINT / 6.0
+	var widths: Array[float] = []
+	for count in _enemy:
+		var columns := clampi((count + 1) / 2, 2, 10)
+		widths.append(columns * PIECE_CASE.COMPARTMENT + (columns - 1) * PIECE_CASE.DIVIDER + 2 * PIECE_CASE.WALL)
+	var gap := 0.06
+	var total := gap * (widths.size() - 1)
+	for w in widths:
+		total += w
+	var x := -total * 0.5
+	for index in _enemy.size():
+		var count: int = _enemy[index]
+		var columns := clampi((count + 1) / 2, 2, 10)
+		var case := (load(PIECE_CASE.CASE_FOR_COLUMNS % columns) as PackedScene).instantiate() as Node3D
+		add_child(case)
+		PIECE_CASE.use_case_materials(case)
+		case.position = Vector3(x + widths[index] * 0.5, 0, 0)
+		x += widths[index] + gap
+		(case.get_node("Lid") as Node3D).rotation_degrees.x = _lid
+		var king := rng.randi_range(0, count - 1)
+		for slot in mini(count, columns * 2):
+			var marker := case.get_node("Slot_%d_%d" % [slot % columns, slot / columns]) as Node3D
+			var kind: String = "king" if slot == king else OTHERS[rng.randi_range(0, OTHERS.size() - 1)]
+			var piece := WOOD_PIECE.new() as Node3D
+			piece.set("piece_kind", kind)
+			piece.set("style", "wood")
+			piece.set("dark_wood", true)
+			var symbol: String = {"pawn": "p", "rook": "r", "knight": "n", "bishop": "b", "queen": "q", "king": "k"}[kind]
+			piece.transform = PIECE_CASE.lying(symbol, marker.position, square / CHESS_SET.WOOD_SQUARE)
+			case.add_child(piece)
+			PIECE_CASE.unshadow(piece)
+		var label := Label3D.new()
+		label.text = "%d pieces: 2x%d case" % [count, columns]
+		label.font_size = 64
+		label.pixel_size = 0.0004
+		label.outline_size = 12
+		label.position = Vector3(0, 0.002, 0.2)
+		label.rotation_degrees.x = -90
+		case.add_child(label)
+	var camera := get_viewport().get_camera_3d()
+	var reach := maxf(total, 0.6)
+	camera.position = Vector3(0, reach * 0.62, reach * 0.95)
+	camera.look_at(Vector3(0, 0.03, 0.0))
 
 
 func _stage() -> void:

@@ -10,6 +10,10 @@ extends Node3D
 ## the case are built by the chess set (its active piece style), at the size a 6x6 board stands
 ## them, which is what the case's slots are cut for; case and pieces then stand at `size` of that,
 ## so the open case fits beside the board in the play view.
+## The enemy's case (`enemy`) is the same case cut `columns` compartments wide (assets/props/piece_case/
+## piece_case_<columns>.glb, tools/asset_harness/export_piece_case.py --enemy, drawn with the player's case's
+## materials): it stands along the board's right edge, past the lane where taken pieces stand, at the
+## opponent's end, facing the board. Slots are InnMatch.EnemySlots() entries.
 ## Static between the lift and the pack: no processing, nothing animating.
 ## Its materials compile to a shader the scene already has (docs/PERFORMANCE.md, section 2): the
 ## model's own (colour, roughness and metal maps), else its colour map with a flat normal map, else its
@@ -17,6 +21,9 @@ extends Node3D
 ## no shadow: it sits low on the table, and that keeps it out of the shadow pass.
 
 const CASE := preload("res://assets/props/piece_case/piece_case.glb")
+## The enemy's cases, two rows of 2 to 10 compartments (RogueChess.Runs.EnemyCase), at half the
+## player's case's triangles and without textures.
+const CASE_FOR_COLUMNS := "res://assets/props/piece_case/piece_case_%d.glb"
 const ChessSet := preload("res://inn/chess_set.gd")
 ## The lid's open angle about its hinge (local X); 0 is shut. Just past upright (the model opens
 ## to -105): it leans out less, so the case fits closer to the edge of the play view.
@@ -36,6 +43,15 @@ const FORWARD := 0.03
 ## The case's wood and felt in flat colours, for a scene with no textured material to share a shader with.
 const WOOD := Color("3b2618")
 const FELT := Color("1d5a2c")
+## A compartment's width and the case's end walls, at full size (export_piece_case.py): a case of
+## `columns` compartments is columns * COMPARTMENT + (columns - 1) * DIVIDER + 2 * WALL long.
+const COMPARTMENT := 0.0712
+const DIVIDER := 0.004
+const WALL := 0.014
+## The enemy's case stands this far out past the board's frame, clear of the taken pieces' lane
+## (inn/chess_set.gd, _taken_spot), and this far in from the board's far edge.
+const TAKEN_LANE := 0.1
+const FAR_MARGIN := 0.01
 
 ## The case (and the pieces in it) at this fraction of the size it's modelled at.
 var size := 0.39
@@ -43,6 +59,15 @@ var size := 0.39
 var offset := Vector3.ZERO
 ## No flights or lid swings: everything jumps to where it ends.
 var reduced_motion := false
+## The enemy's case: along the board's right edge at the opponent's end, `columns` compartments wide.
+var enemy := false
+## Compartments across the case (the enemy's; the player's case is always 5).
+var columns := 5
+## The pieces are flying out of the case (lift_out); `lifted` when they have all landed.
+var lifting := false
+signal lifted
+## The 2x5 case's materials, by name, shared by every case of another width.
+static var _case_materials := {}
 var _set: Node3D
 var _model: Node3D
 var _lid: Node3D
@@ -55,13 +80,20 @@ var _held := {}
 func setup(chess_set: Node3D, slots: Array) -> void:
 	_set = chess_set
 	if not _model:
-		_model = CASE.instantiate() as Node3D
+		var scene: PackedScene = load(CASE_FOR_COLUMNS % columns) if enemy else CASE
+		_model = scene.instantiate() as Node3D
 		add_child(_model)
 		_lid = _model.get_node("Lid") as Node3D
+		if enemy:
+			_use_case_materials()
 		_share_shader()
 	# Along the board's left edge, turned so its front (+Z) faces the board; or its right edge.
 	var edge: float = ChessSet.FOOTPRINT * 0.5 + 0.025 + GAP + DEPTH * size * 0.5
 	var at := Vector3(-edge, 0, FORWARD) + offset
+	if enemy:
+		# Past the taken pieces on the right, its far end level with the board's far edge.
+		var far := ChessSet.FOOTPRINT * 0.5 - FAR_MARGIN - length() * size * 0.5
+		at = Vector3(edge + TAKEN_LANE, 0, -maxf(far, FORWARD)) + offset
 	_model.transform = Transform3D(Basis(Vector3.UP, PI * 0.5 * (1.0 if at.x < 0.0 else -1.0)).scaled(Vector3.ONE * size), at)
 	for holder: Node3D in _held.values():
 		holder.queue_free()
@@ -75,6 +107,35 @@ func setup(chess_set: Node3D, slots: Array) -> void:
 		if on_board:
 			on_board.visible = false
 	open(false)
+
+
+## The case's length (along its compartments) at full size.
+func length() -> float:
+	return columns * COMPARTMENT + (columns - 1) * DIVIDER + 2 * WALL
+
+
+## A case of another width comes without textures: it takes the 2x5 case's materials, by name (same UVs).
+func _use_case_materials() -> void:
+	use_case_materials(_model)
+
+
+## Gives `model` (a case of another width) the 2x5 case's materials. Shared with the case preview.
+static func use_case_materials(model: Node3D) -> void:
+	if _case_materials.is_empty():
+		var source := CASE.instantiate()
+		for found in source.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (found as MeshInstance3D).mesh
+			for surface in mesh.get_surface_count():
+				var material := mesh.surface_get_material(surface)
+				if material:
+					_case_materials[material.resource_name] = material
+		source.free()
+	for found in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := found as MeshInstance3D
+		for surface in mesh.mesh.get_surface_count():
+			var material := mesh.mesh.surface_get_material(surface)
+			if material and _case_materials.has(material.resource_name):
+				mesh.set_surface_override_material(surface, _case_materials[material.resource_name])
 
 
 ## Swaps the model's materials for ones whose generated shader the scene already uses, and turns its
@@ -166,6 +227,13 @@ func close(animate := true) -> void:
 ## board if a resumed battle has it taken already), one after another, and the board piece shows as
 ## it lands. A slot whose piece the board doesn't have keeps it.
 func lift_out(slots: Array) -> void:
+	lifting = true
+	await _lift(slots)
+	lifting = false
+	lifted.emit()
+
+
+func _lift(slots: Array) -> void:
 	if _lid.rotation_degrees.x > LID_OPEN + 1.0:
 		await open(not reduced_motion)
 	var last: Tween

@@ -84,6 +84,8 @@ run res://experiments/forge/ForgeHammerDemo.tscn -- --still="$(win "$demos/other
 run res://experiments/piece_case/PieceCasePreview.tscn -- --out="$(win "$demos/assets/piece-case.png")"
 run res://experiments/piece_case/PieceCasePreview.tscn -- --out="$(win "$demos/assets/piece-case-filled.png")" --filled
 run res://experiments/piece_case/PieceCasePreview.tscn -- --out="$(win "$demos/assets/piece-case-closing.png")" --filled --lid=-22
+# The enemy's cases, cut to fit its army (RogueChess.Runs.EnemyCase): 4, 7, 9 and 16 dark pieces.
+run res://experiments/piece_case/PieceCasePreview.tscn -- --out="$(win "$demos/assets/enemy-cases.png")" --enemy=4,7,9,16
 
 for scene in experiments/wood_set/WoodSetPreview experiments/wood_set/WoodBoardPreview experiments/shop/ShopPreview; do
   name=$(basename "$scene" | sed -E 's/Preview$//; s/([a-z])([A-Z])/\1-\2/g' | tr 'A-Z' 'a-z')

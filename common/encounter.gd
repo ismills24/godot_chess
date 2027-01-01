@@ -31,6 +31,9 @@ const SOUND_ENABLED := false
 @export var case_offset := Vector3.ZERO
 ## The case's size against the one it's modelled at (common/piece_case.gd), for a scene with less room.
 @export var case_size := 0.39
+## Where the enemy's case stands, from its default spot along the board's right edge at the
+## opponent's end (board units and axes). It is as big as the player's (case_size).
+@export var enemy_case_offset := Vector3.ZERO
 @export var cover_color := Color("080a0c")
 @export var cover_title_color := Color("c9d2c8")
 @export var cover_track_color := Color("1c2226")
@@ -75,6 +78,8 @@ var _scene_finish := ""
 var _scene_finish_read := false
 ## The run's piece case beside the board (common/piece_case.gd).
 var _case: PieceCase
+## The enemy army's case, cut to fit it (common/piece_case.gd, enemy); null when it has no pieces.
+var _enemy_case: PieceCase
 
 
 func _ready() -> void:
@@ -311,6 +316,8 @@ func _on_finished(winner: String) -> void:
 	_refresh_spell()
 	_finish_encounter(winner)
 	_case.pack_in(_match.InventorySlots())
+	if _enemy_case:
+		_enemy_case.pack_in(_match.EnemySlots())
 
 
 ## The case is built open, the army in it, beside the board where play will have it.
@@ -323,13 +330,33 @@ func _build_case() -> void:
 	$Stage/World.add_child(_case)
 	_case.place(_case_home())
 	_case.setup(_board, _match.InventorySlots())
+	var enemies: Array = _match.EnemySlots()
+	if enemies.is_empty():
+		return
+	_enemy_case = PieceCase.new()
+	_enemy_case.name = "EnemyCase"
+	_enemy_case.enemy = true
+	_enemy_case.columns = _match.EnemyCaseColumns()
+	_enemy_case.offset = enemy_case_offset
+	_enemy_case.size = case_size
+	_enemy_case.reduced_motion = _reduced_motion
+	$Stage/World.add_child(_enemy_case)
+	_enemy_case.place(_case_home())
+	_enemy_case.setup(_board, enemies)
 
 
 ## Play is about to begin: the army lifts out of the case onto its squares (_begin_play waits).
 func _lift_case() -> void:
 	_case.place(_case_home())
 	_case.reduced_motion = _reduced_motion
+	# Both armies lift out together; play waits for the last piece to land.
+	if _enemy_case:
+		_enemy_case.place(_case_home())
+		_enemy_case.reduced_motion = _reduced_motion
+		_enemy_case.lift_out(_match.EnemySlots())
 	await _case.lift_out(_match.InventorySlots())
+	if _enemy_case and _enemy_case.lifting:
+		await _enemy_case.lifted
 
 
 func _can_inspect() -> bool:

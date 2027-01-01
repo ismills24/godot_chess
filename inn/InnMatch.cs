@@ -279,6 +279,32 @@ public partial class InnMatch : Node
         }
         return list;
     }
+    /// <summary>The enemy's case (<see cref="RogueChess.Runs.EnemyCase"/>), one entry per black piece it holds:
+    /// {piece_id, symbol, col, row, square}, filled from the battle's starting position in its first game and from the
+    /// current position in a later one. <c>symbol</c> is the dark FEN letter, or "?" for every piece when the battle has
+    /// fog of war (the case doesn't give away what the fog hides). Empty when the enemy has no pieces.</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> EnemySlots()
+    {
+        var list = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        bool fog = Visibility.VisibleSquares(_state, Side.White) != null;
+        foreach (var slot in RogueChess.Runs.EnemyCase.Map(EnemyCasePosition()))
+        {
+            char symbol = _catalog.FindPiece(slot.Piece)?.Symbol ?? 'p';
+            list.Add(new Godot.Collections.Dictionary { ["piece_id"] = slot.PieceId, ["col"] = slot.Col, ["row"] = slot.Row,
+                ["square"] = slot.Square, ["symbol"] = fog ? "?" : char.ToLowerInvariant(symbol).ToString() });
+        }
+        return list;
+    }
+    /// <summary>How many columns of slots the enemy's case has (it always has two rows).</summary>
+    public int EnemyCaseColumns() => RogueChess.Runs.EnemyCase.Columns(RogueChess.Runs.EnemyCase.Map(EnemyCasePosition()).Count);
+
+    private GameStateSnapshot EnemyCasePosition()
+    {
+        var battle = Encounter().Data.As<BattleState>("battle");
+        // The first game's starting position is its earliest undo point; with none, no move has been played yet.
+        if (battle.Started && battle.Stage == 0) return battle.UndoPositions.Count > 0 ? battle.UndoPositions[0] : battle.Position;
+        return _state.Capture();
+    }
     /// <summary>The run's relic slots, always 3: {} when empty, else {id, name, description}.</summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> Relics() => RelicCards(_catalog, RunInventory.Read(_session.State.Inventory));
 
