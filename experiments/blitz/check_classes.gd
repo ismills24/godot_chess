@@ -51,7 +51,7 @@ func _go() -> void:
 			offers.append(b)
 	_check(offers.size() == 3, "the run opens on the draft with 3 offers (%d)" % offers.size())
 	for b in offers:
-		print("  offer: ", (b as Button).text)
+		print("  offer: ", (b as Button).tooltip_text)
 	await _shot(args[0])
 	if offers.is_empty():
 		quit(1)

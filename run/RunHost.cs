@@ -640,9 +640,11 @@ public partial class RunHost : Control
         for (int i = 0; i < offers.Count; i++)
         {
             int index = i;
-            string text = string.Join(", ", offers[i].GroupBy(id => id).Select(g =>
-                (catalog.FindPiece(g.Key)?.Name ?? g.Key) + (g.Count() > 1 ? $" ×{g.Count()}" : "")));
-            var button = Button(box, text, () =>
+            // Strongest first: the king, then by value.
+            var pieces = offers[i].Select(id => (Id: id, Def: catalog.FindPiece(id)))
+                .OrderByDescending(p => p.Def?.IsRoyal ?? false).ThenByDescending(p => p.Def?.Value ?? 0)
+                .ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
+            var button = Button(box, "", () =>
             {
                 if (Session?.State.ActiveEncounterId is not { } id) { ShowWorld(); return; }
                 var result = Session.Execute(RunCommand.Create(ArmyDraftHandler.PickCommand, new DraftPick(index), id), 0, Session.Sequence);
@@ -651,6 +653,29 @@ public partial class RunHost : Control
                 ShowWorld();
             });
             button.Name = $"Offer_{i}";
+            button.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            button.TooltipText = string.Join(", ", pieces.GroupBy(p => p.Id).Select(g =>
+                (g.First().Def?.Name ?? g.Key) + (g.Count() > 1 ? $" ×{g.Count()}" : "")));
+            var icons = new HBoxContainer { Name = "Pieces", MouseFilter = MouseFilterEnum.Ignore };
+            icons.AddThemeConstantOverride("separation", 2);
+            foreach (var (id, def) in pieces)
+            {
+                string path = $"res://run/icons/piece_{id}.svg";
+                if (ResourceLoader.Exists(path))
+                    icons.AddChild(new TextureRect
+                    {
+                        Texture = GD.Load<Texture2D>(path), CustomMinimumSize = new Vector2(56, 72), MouseFilter = MouseFilterEnum.Ignore,
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    });
+                else icons.AddChild(new Label { Text = def?.Name ?? id, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore });
+            }
+            var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+            foreach (string edge in new[] { "left", "right" }) margin.AddThemeConstantOverride("margin_" + edge, 10);
+            margin.AddChild(icons);
+            button.AddChild(margin);
+            // A Button doesn't size to its children: make it as wide as the row of pieces.
+            button.CustomMinimumSize = new Vector2(pieces.Count * 58 + 20, 72);
+            margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         }
         return background;
     }
