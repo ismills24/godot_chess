@@ -254,8 +254,9 @@ def lid_ceiling(lid):
     return inner[len(inner) // 10]
 
 
-def felt_uv(obj, image, inside):
-    """A UV on the felt in the colour map: the median felt face (by brightness) among those `inside`."""
+def felt_uv(obj, image, inside, wood=False):
+    """A UV on the felt in the colour map: the median felt face (by brightness) among those `inside`; with
+    `wood`, the median wood face instead (neither felt nor brass)."""
     width, height = image.size
     pixels = numpy.empty(len(image.pixels), dtype=numpy.float32)
     image.pixels.foreach_get(pixels)
@@ -268,7 +269,8 @@ def felt_uv(obj, image, inside):
         u = sum(uv[i].uv[0] for i in poly.loop_indices) / poly.loop_total
         v = sum(uv[i].uv[1] for i in poly.loop_indices) / poly.loop_total
         r, g, b, _ = rgba[min(max(int((v % 1.0) * height), 0), height - 1), min(max(int((u % 1.0) * width), 0), width - 1)]
-        if is_felt(r, g, b):
+        brass = r > 0.45 and g > r * 0.72 and b < g * 0.6
+        if (not is_felt(r, g, b) and not brass) if wood else is_felt(r, g, b):
             found.append((r + g + b, u, v))
     found.sort()
     _, u, v = found[len(found) // 2]
@@ -289,20 +291,22 @@ def hollow(base, rim):
     return len(doomed)
 
 
-def build_tray(base, rim, uv):
+def build_tray(base, rim, uv, wall_uv=None):
     """The felt tray: a floor, the walls lined, and dividers making COLS x ROWS compartments. Every
-    face is on the felt material, its UVs on one felt texel."""
+    face is on the felt material, its UVs on one felt texel; the linings, ledges and dividers on
+    `wall_uv` if given (a wood texel: wooden dividers, so the compartments read under flat light)."""
+    wall_uv = wall_uv or uv
     inner_x, inner_y = CASE_WIDTH / 2 - WALL, CASE_DEPTH / 2 - WALL
     top = rim - 0.001
     bm = bmesh.new()
     bm.from_mesh(base.data)
     layer = bm.loops.layers.uv.active
 
-    def quad(a, b, c, d):
+    def quad(a, b, c, d, texel=None):
         face = bm.faces.new([bm.verts.new(p) for p in (a, b, c, d)])
         face.material_index = 1
         for loop in face.loops:
-            loop[layer].uv = uv
+            loop[layer].uv = texel or wall_uv
         return face
 
     def block(x0, x1, y0, y1, z0, z1):
@@ -314,7 +318,7 @@ def build_tray(base, rim, uv):
         quad((x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1))
 
     # Floor, facing up; the wall linings, facing in.
-    quad((-inner_x, -inner_y, FLOOR), (inner_x, -inner_y, FLOOR), (inner_x, inner_y, FLOOR), (-inner_x, inner_y, FLOOR))
+    quad((-inner_x, -inner_y, FLOOR), (inner_x, -inner_y, FLOOR), (inner_x, inner_y, FLOOR), (-inner_x, inner_y, FLOOR), uv)
     quad((-inner_x, -inner_y, FLOOR), (-inner_x, -inner_y, top), (inner_x, -inner_y, top), (inner_x, -inner_y, FLOOR))
     quad((inner_x, inner_y, FLOOR), (inner_x, inner_y, top), (-inner_x, inner_y, top), (-inner_x, inner_y, FLOOR))
     quad((-inner_x, inner_y, FLOOR), (-inner_x, inner_y, top), (-inner_x, -inner_y, top), (-inner_x, -inner_y, FLOOR))
@@ -462,14 +466,19 @@ def main():
     lid.location = hinge
     colour = colour_image(base)
     inner_x, inner_y = CASE_WIDTH / 2 - WALL, CASE_DEPTH / 2 - WALL
-    uv = felt_uv(base, colour, lambda p: abs(p.x) < inner_x and abs(p.y) < inner_y and p.z > FLOOR)
+    inside = lambda p: abs(p.x) < inner_x and abs(p.y) < inner_y and p.z > FLOOR
+    uv = felt_uv(base, colour, inside)
+    # The enemy's case stands at the far end of the board, often in flat, dim light where felt walls
+    # vanish into the felt floor (the TRELLIS felt is all one shade): its compartment walls and dividers
+    # are the case's wood. (The player's case, nearer the camera and its light, reads with felt ones.)
+    wall_uv = felt_uv(base, colour, lambda p: True, wood=True) if not TEXTURES else None
     cut = hollow(base, rim)
     tris = {"Base": decimate(base, int(TRIANGLE_BUDGET * 0.72)), "Lid": decimate(lid, int(TRIANGLE_BUDGET * 0.28))}
     if len(base.data.materials) < 2:
         felt = base.data.materials[0].copy()
         felt.name = "PieceCaseFelt"
         base.data.materials.append(felt)
-    xs, ys, width, length = build_tray(base, rim, uv)
+    xs, ys, width, length = build_tray(base, rim, uv, wall_uv)
     textures = shrink_textures(base)
     base.data.materials[0].name = "PieceCase"
     felt_faces = split_felt([base, lid], colour_image(base))
